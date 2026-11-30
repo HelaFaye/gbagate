@@ -208,7 +208,7 @@ static void agent_frame(agent_t *a) {
     a->mbn -= k;
 
     int free = MB - a->mbn;
-    if (!a->said_once || memcmp(&a->said, &a->me, sizeof a->me) != 0 ||
+    if (!a->said_once || !mmo_state_equal(&a->said, &a->me) ||
         a->said_received != a->received || a->said_free != free) {
         mmo_msg_t s = { .type = MMO_STATE, .n = 6, .w = {
             (uint16_t)(a->me.group << 8 | a->me.num), (uint16_t)a->me.x, (uint16_t)a->me.y,
@@ -388,7 +388,35 @@ static void test_crowd(void) {
     check("nothing left queued", mmo_relay_pending(&r), 0);
 }
 
+/* Two states that say the same, whatever their padding holds, are equal;
+ * any one field different, and they are not. */
+static void test_state_equal(void) {
+    printf("state comparison\n");
+    union { mmo_state_t st; uint8_t raw[sizeof(mmo_state_t)]; } a, b;
+    memset(a.raw, 0x00, sizeof a.raw);
+    memset(b.raw, 0xA5, sizeof b.raw);          /* different padding bytes */
+    a.st = (mmo_state_t){ 0, 9, 7, -3, 2, 3, 1 };
+    b.st.group = 0; b.st.num = 9; b.st.x = 7; b.st.y = -3; b.st.facing = 2; b.st.elevation = 3; b.st.gender = 1;
+    check("the same fields, padding apart: equal", mmo_state_equal(&a.st, &b.st), 1);
+    check("... while memcmp would call them different (there is padding)",
+          sizeof(mmo_state_t) > 9 && memcmp(a.raw, b.raw, sizeof a.raw) != 0, 1);
+    mmo_state_t c = a.st;
+    int each = 1;
+    for (int f = 0; f < 7; f++) {
+        c = a.st;
+        switch (f) {
+        case 0: c.group++; break;      case 1: c.num++; break;
+        case 2: c.x++; break;          case 3: c.y--; break;
+        case 4: c.facing++; break;     case 5: c.elevation++; break;
+        default: c.gender ^= 1; break;
+        }
+        each &= !mmo_state_equal(&a.st, &c);
+    }
+    check("any one field different: not equal", each, 1);
+}
+
 int main(void) {
+    test_state_equal();
     test_link();
     test_net();
     test_relay();
