@@ -101,7 +101,9 @@ static bool command(mba_client_t *c, uint32_t cmd, uint32_t arg0, uint32_t arg1,
 
 /* ---- files ----------------------------------------------------------------- */
 
-/* saves/<code>-<n>.sav, n one past the highest there */
+/* saves/<code>-<n>.sav, n one past the highest the listing shows, then on past
+ * any name that exists: the listing holds MAX_FILES names, not necessarily the
+ * highest, and a write to an existing name would replace that backup. */
 static void next_backup_path(const applet_env_t *env) {
     char names[MAX_FILES][APPLET_FILE_NAME];
     const size_t n = env->file_list(SAVE_DIR, ".sav", names, MAX_FILES);
@@ -113,7 +115,10 @@ static void next_backup_path(const applet_env_t *env) {
             if (k > top) top = k;
         }
     }
-    snprintf(s_path, sizeof s_path, SAVE_DIR "/%s-%03d.sav", s_code, top + 1);
+    for (int k = top + 1;; k++) {
+        snprintf(s_path, sizeof s_path, SAVE_DIR "/%s-%03d.sav", s_code, k);
+        if (env->file_size(s_path) < 0) break;              /* not there: free */
+    }
 }
 
 /* the .sav files of exactly this save's size */

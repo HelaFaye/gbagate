@@ -28,6 +28,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ws_owner.h"
 #include "esp_check.h"
 #include "esp_crt_bundle.h"
 #include "esp_event.h"
@@ -405,7 +406,7 @@ static esp_err_t post_save(httpd_req_t *req) {
 
 static esp_err_t ws_gblink(httpd_req_t *req) {
     if (req->method == HTTP_GET) {
-        s_gblink_fd = httpd_req_to_sockfd(req);   /* the newest host wins */
+        ws_owner_take(&s_gblink_fd, httpd_req_to_sockfd(req));   /* the newest host wins */
         ESP_LOGI(TAG, "/gblink host connected");
         return ESP_OK;
     }
@@ -422,7 +423,9 @@ static esp_err_t ws_gblink(httpd_req_t *req) {
     if (f.type == HTTPD_WS_TYPE_BINARY && httpd_req_to_sockfd(req) == s_gblink_fd) {
         gblink_net_on_receive(buf, f.len);
     } else if (f.type == HTTPD_WS_TYPE_CLOSE) {
-        s_gblink_fd = -1;
+        /* only the owner's close releases /gblink: a host replaced earlier,
+         * closing now, must not cut off the one that replaced it */
+        ws_owner_release(&s_gblink_fd, httpd_req_to_sockfd(req));
     }
     return ESP_OK;
 }
@@ -439,7 +442,7 @@ bool gblink_net_write(const uint8_t *data, size_t len) {
         .len = len,
     };
     if (httpd_ws_send_frame_async(s_httpd, fd, &f) != ESP_OK) {
-        s_gblink_fd = -1;
+        ws_owner_release(&s_gblink_fd, fd);   /* this host only: another may have replaced it */
         return false;
     }
     return true;
@@ -686,7 +689,7 @@ esp_err_t net_resume(bool want_hotspot) {
     s_started = true;
     s_sta_connected = false;
     s_ip[0] = '\0';
-    s_gblink_fd = -1;
+    ws_owner_take(&s_gblink_fd, WS_NO_OWNER);
     if (s_cfg.ssid[0]) {
         apply_sta();
     } else {
@@ -754,7 +757,7 @@ esp_err_t net_suspend(void) {
     }
 
     httpd_handle_t server = s_httpd;
-    s_gblink_fd = -1;
+    ws_owner_take(&s_gblink_fd, WS_NO_OWNER);
     s_httpd = NULL;
     if (server) {
         esp_err_t e = httpd_stop(server);

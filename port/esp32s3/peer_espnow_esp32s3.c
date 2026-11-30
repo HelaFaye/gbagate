@@ -37,7 +37,10 @@
 #include "esp_timer.h"
 #include "esp_wifi.h"
 
+#include "freertos/FreeRTOS.h"
+
 #include "gbl_peer.h"
+#include "peer_lock.h"
 #include "gblink_port.h"
 #include "net_esp32s3.h"
 
@@ -47,9 +50,12 @@ static const char *TAG = "peer_now";
 #define PEER_CHANNEL 1
 
 static const uint8_t BCAST[ESP_NOW_ETH_ALEN] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
-static uint8_t  s_peer[ESP_NOW_ETH_ALEN];
-static volatile bool s_locked;   /* s_peer is written before this is set */
-static volatile int64_t s_last_rx_us;
+/* Which board the cable is locked to (src/peer_lock.h). The Wi-Fi task's
+ * receive callback and the cable's thread both use it, so every access is in
+ * this critical section: the MAC, the flag and the 64-bit time change as one.
+ * ESP-NOW's own calls (add, delete, send) stay outside it. */
+static peer_lock_t s_pl;
+static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static bool     s_up;
 static bool     s_peer_running;
 static uint8_t  s_mode = 0x01;
@@ -67,42 +73,79 @@ static esp_err_t add_peer(const uint8_t *mac) {
 
 static void rx_cb(const esp_now_recv_info_t *info, const uint8_t *d, int len) {
     if (len < 15 || len > (int)GBL_PEER_MAX_DATAGRAM || d[0] != 'G' || d[1] != 'P') return;
-    int64_t now = esp_timer_get_time();
-    if (s_locked && now - s_last_rx_us > (int64_t)GBL_PEER_TIMEOUT_MS * 1000) {
-        s_locked = false;   /* the locked peer went quiet: open the cable again */
+    const int64_t now = esp_timer_get_time();
+    portENTER_CRITICAL(&s_mux);
+    /* a lock gone quiet lapses here: the cable is open again */
+    const bool pass = peer_lock_rx(&s_pl, info->src_addr, now);
+    portEXIT_CRITICAL(&s_mux);
+    if (pass) gblink_peer_radio_rx_from(d, (size_t)len, info->src_addr);
+}
+
+/* On the cable's thread: delete the entries of peers let go of, so the table
+ * (20 entries) never fills with boards that came and went. */
+static void reclaim(void) {
+    uint8_t mac[ESP_NOW_ETH_ALEN], live[ESP_NOW_ETH_ALEN];
+    for (;;) {
+        portENTER_CRITICAL(&s_mux);
+        const bool got = peer_lock_take_stale(&s_pl, mac);
+        portEXIT_CRITICAL(&s_mux);
+        if (!got) break;
+        if (esp_now_is_peer_exist(mac)) esp_now_del_peer(mac);
     }
-    if (s_locked && memcmp(info->src_addr, s_peer, ESP_NOW_ETH_ALEN) != 0) return;
-    if (s_locked) s_last_rx_us = now;
-    gblink_peer_radio_rx_from(d, (size_t)len, info->src_addr);
+    portENTER_CRITICAL(&s_mux);
+    const bool sweep = peer_lock_take_overflow(&s_pl);
+    const bool locked = peer_lock_dest(&s_pl, live);
+    portEXIT_CRITICAL(&s_mux);
+    if (!sweep) return;
+    /* stale entries were lost from the ring: delete every unicast entry but
+     * the locked peer's, gathered first (no deleting while fetching) */
+    uint8_t list[ESP_NOW_MAX_TOTAL_PEER_NUM][ESP_NOW_ETH_ALEN];
+    int n = 0;
+    esp_now_peer_info_t p;
+    for (bool head = true; n < ESP_NOW_MAX_TOTAL_PEER_NUM && esp_now_fetch_peer(head, &p) == ESP_OK; head = false) {
+        if (memcmp(p.peer_addr, BCAST, ESP_NOW_ETH_ALEN) == 0) continue;
+        if (locked && memcmp(p.peer_addr, live, ESP_NOW_ETH_ALEN) == 0) continue;
+        memcpy(list[n++], p.peer_addr, ESP_NOW_ETH_ALEN);
+    }
+    for (int k = 0; k < n; k++) esp_now_del_peer(list[k]);
 }
 
 /* On the cable's thread: gbl_peer took a datagram from src. */
 void gblink_peer_radio_accepted(const uint8_t src[6]) {
-    if (s_locked) {
-        if (memcmp(src, s_peer, ESP_NOW_ETH_ALEN) == 0) s_last_rx_us = esp_timer_get_time();
-        return;
-    }
-    memcpy(s_peer, src, ESP_NOW_ETH_ALEN);
-    esp_err_t e = add_peer(s_peer);
+    reclaim();
+    portENTER_CRITICAL(&s_mux);
+    const bool made = peer_lock_accept(&s_pl, src, esp_timer_get_time());
+    portEXIT_CRITICAL(&s_mux);
+    if (!made) return;
+    const esp_err_t e = add_peer(src);
     if (e != ESP_OK) {
         ESP_LOGW(TAG, "could not add locked peer: %s", esp_err_to_name(e));
+        portENTER_CRITICAL(&s_mux);
+        peer_lock_release(&s_pl);           /* broadcast again; reclaim finds no entry to delete */
+        portEXIT_CRITICAL(&s_mux);
         return;
     }
-    s_last_rx_us = esp_timer_get_time();
-    __atomic_store_n(&s_locked, true, __ATOMIC_RELEASE);
-    ESP_LOGI(TAG, "cable locked to " MACSTR, MAC2STR(s_peer));
+    ESP_LOGI(TAG, "cable locked to " MACSTR, MAC2STR(src));
 }
 
 bool gblink_peer_radio_send(const uint8_t *d, size_t n) {
     if (!s_up) return false;
-    return esp_now_send(s_locked ? s_peer : BCAST, d, n) == ESP_OK;
+    reclaim();
+    uint8_t to[ESP_NOW_ETH_ALEN];
+    portENTER_CRITICAL(&s_mux);
+    const bool locked = peer_lock_dest(&s_pl, to);
+    portEXIT_CRITICAL(&s_mux);
+    return esp_now_send(locked ? to : BCAST, d, n) == ESP_OK;
 }
 
 esp_err_t wireless_cable_stop_checked(void);
 
 esp_err_t peer_espnow_start(void) {
     if (s_up) {
-        s_locked = false;
+        portENTER_CRITICAL(&s_mux);
+        peer_lock_release(&s_pl);
+        portEXIT_CRITICAL(&s_mux);
+        reclaim();
         return ESP_OK;
     }
 
@@ -130,8 +173,9 @@ esp_err_t peer_espnow_start(void) {
                       esp_err_to_name(cleanup));
         return e;
     }
-    s_locked = false;
-    memset(s_peer, 0, sizeof s_peer);
+    portENTER_CRITICAL(&s_mux);
+    peer_lock_init(&s_pl, (int64_t)GBL_PEER_TIMEOUT_MS * 1000);   /* a fresh table: nothing stale */
+    portEXIT_CRITICAL(&s_mux);
     return ESP_OK;
 }
 
@@ -162,9 +206,10 @@ esp_err_t wireless_cable_stop_checked(void) {
         return ESP_ERR_TIMEOUT;
     }
     s_peer_running = false;
-    s_locked = false;
-    memset(s_peer, 0, sizeof s_peer);
-    s_last_rx_us = 0;
+    /* esp_now_deinit below empties the peer table, so nothing is left to reclaim */
+    portENTER_CRITICAL(&s_mux);
+    peer_lock_init(&s_pl, (int64_t)GBL_PEER_TIMEOUT_MS * 1000);
+    portEXIT_CRITICAL(&s_mux);
 
     if (s_up) {
         esp_err_t e = esp_now_deinit();
@@ -204,7 +249,8 @@ void wireless_cable_stop(void) {
 }
 
 bool wireless_cable_peer_mac(uint8_t mac[6]) {
-    if (!s_locked) return false;
-    memcpy(mac, s_peer, 6);
-    return true;
+    portENTER_CRITICAL(&s_mux);
+    const bool locked = peer_lock_dest(&s_pl, mac);
+    portEXIT_CRITICAL(&s_mux);
+    return locked;
 }

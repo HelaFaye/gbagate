@@ -117,18 +117,26 @@ static bool file_write(const char *path, uint32_t off, const void *buf, size_t n
     return ok;
 }
 static int by_name(const void *a, const void *b) { return strcmp(a, b); }
+/* Like the board's (gate_app.c): stops at max names, then sorts those. On the
+ * card's FAT a directory reads in the order its files were made, so the
+ * newest backups (the highest numbers) are the ones cut off; the host's own
+ * order is arbitrary, so this keeps the lowest names, the same worst case,
+ * every time. */
 static size_t file_list(const char *dir, const char *suffix, char names[][APPLET_FILE_NAME], size_t max) {
     char p[256]; full(p, sizeof p, dir);
     DIR *d = opendir(p);
+    static char all[256][APPLET_FILE_NAME];
     size_t n = 0;
     if (!d) return 0;
-    for (struct dirent *e; (e = readdir(d)) && n < max;) {
+    for (struct dirent *e; (e = readdir(d)) && n < 256;) {
         const size_t l = strlen(e->d_name), sl = strlen(suffix);
         if (l >= sl && strcmp(e->d_name + l - sl, suffix) == 0 && l < APPLET_FILE_NAME)
-            memcpy(names[n++], e->d_name, l + 1);
+            memcpy(all[n++], e->d_name, l + 1);
     }
     closedir(d);
-    qsort(names, n, APPLET_FILE_NAME, by_name);
+    qsort(all, n, APPLET_FILE_NAME, by_name);
+    if (n > max) n = max;
+    memcpy(names, all, n * APPLET_FILE_NAME);
     return n;
 }
 
@@ -253,6 +261,29 @@ int main(void) {
     check("restores", run_until("restored edited.sav", 80));
     check("the cartridge now holds the edited save", memcmp(g_sram, edited, sizeof edited) == 0);
     check("and the save it replaced is saves/BPEE-003.sav", file_is("saves/BPEE-003.sav", keep, sizeof keep));
+
+    printf("save tool: many backups, more than a listing holds\n");
+    /* 40 more backups (004..043), each with a marker: a listing returns 24
+     * names, in no promised order, so the highest may not be among them */
+    for (int k = 4; k <= 43; k++) {
+        char name[48], mark[16];
+        snprintf(name, sizeof name, "saves/BPEE-%03d.sav", k);
+        snprintf(mark, sizeof mark, "keep-%03d", k);
+        put_file(name, (const uint8_t *)mark, sizeof mark);
+    }
+    press(APPLET_IN_MOVE, -1);                                   /* back to Back up */
+    press(APPLET_IN_MOVE, -1);
+    press(APPLET_IN_CONFIRM, 0);
+    check("backs up past all 43: saves/BPEE-044.sav", run_until("saved BPEE-044", 40) &&
+          file_size("saves/BPEE-044.sav") == 0x8000);
+    bool kept = true;
+    for (int k = 4; k <= 43; k++) {
+        char name[48], mark[16];
+        snprintf(name, sizeof name, "saves/BPEE-%03d.sav", k);
+        snprintf(mark, sizeof mark, "keep-%03d", k);
+        kept &= file_is(name, (const uint8_t *)mark, sizeof mark);
+    }
+    check("... and not one of the 40 was written over", kept);
 
     printf("save tool: refusals\n");
     applet_save_tool.exit();
