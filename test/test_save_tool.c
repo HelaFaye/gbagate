@@ -117,18 +117,25 @@ static bool file_write(const char *path, uint32_t off, const void *buf, size_t n
     return ok;
 }
 static int by_name(const void *a, const void *b) { return strcmp(a, b); }
+/* Like the board's: at most max names, sorted. The board stops reading the folder at
+ * max, in the folder's own order, which is unspecified (on FAT, usually creation
+ * order); here the cut is made in name order, so which names are left out is fixed:
+ * the test can count on a truncated listing missing this game's backups. */
 static size_t file_list(const char *dir, const char *suffix, char names[][APPLET_FILE_NAME], size_t max) {
     char p[256]; full(p, sizeof p, dir);
     DIR *d = opendir(p);
+    static char all[256][APPLET_FILE_NAME];
     size_t n = 0;
     if (!d) return 0;
-    for (struct dirent *e; (e = readdir(d)) && n < max;) {
+    for (struct dirent *e; (e = readdir(d)) && n < 256;) {
         const size_t l = strlen(e->d_name), sl = strlen(suffix);
         if (l >= sl && strcmp(e->d_name + l - sl, suffix) == 0 && l < APPLET_FILE_NAME)
-            memcpy(names[n++], e->d_name, l + 1);
+            memcpy(all[n++], e->d_name, l + 1);
     }
     closedir(d);
-    qsort(names, n, APPLET_FILE_NAME, by_name);
+    qsort(all, n, APPLET_FILE_NAME, by_name);
+    if (n > max) n = max;
+    memcpy(names, all, n * APPLET_FILE_NAME);
     return n;
 }
 
@@ -253,6 +260,45 @@ int main(void) {
     check("restores", run_until("restored edited.sav", 80));
     check("the cartridge now holds the edited save", memcmp(g_sram, edited, sizeof edited) == 0);
     check("and the save it replaced is saves/BPEE-003.sav", file_is("saves/BPEE-003.sav", keep, sizeof keep));
+
+    printf("save tool: a backup never takes an existing name\n");
+    /* More .sav files than file_list() returns (MAX_FILES, 24): unrelated games, and
+     * this game's numbers past the listing's guess, with a gap. Whichever 24 the
+     * folder gives, the next backup must be a new file, and every old one intact. */
+    static const uint8_t marker[16] = "keep this file!";
+    char name[64];
+    for (int k = 1; k <= 30; k++) {
+        snprintf(name, sizeof name, "saves/AXVE-%03d.sav", k);
+        put_file(name, marker, sizeof marker);
+    }
+    for (int k = 4; k <= 12; k++) {
+        if (k == 8) continue;                                   /* a gap at 8 */
+        snprintf(name, sizeof name, "saves/BPEE-%03d.sav", k);
+        put_file(name, marker, sizeof marker);
+    }
+    check("after a restore the menu is on Back up", strstr(page(), "> Back up") != NULL);
+    press(APPLET_IN_CONFIRM, 0);
+    check("backs up again", run_until("saved BPEE-", 40));
+    bool intact = true;
+    for (int k = 4; k <= 12; k++) {
+        snprintf(name, sizeof name, "saves/BPEE-%03d.sav", k);
+        if (k != 8) intact &= file_is(name, marker, sizeof marker);
+    }
+    for (int k = 1; k <= 30; k++) {
+        snprintf(name, sizeof name, "saves/AXVE-%03d.sav", k);
+        intact &= file_is(name, marker, sizeof marker);
+    }
+    intact &= file_is("saves/BPEE-001.sav", keep, sizeof keep) &&
+              file_is("saves/BPEE-002.sav", keep, sizeof keep) &&
+              file_is("saves/BPEE-003.sav", keep, sizeof keep);  /* the backups made above */
+    check("every existing .sav is untouched", intact);
+    char made[32] = "", path[64] = "";
+    const char *saved = strstr(page(), "saved BPEE-");
+    if (saved) sscanf(saved, "saved %31[^| ]", made);           /* the page's lines end in | */
+    snprintf(path, sizeof path, "saves/%s", made);
+    check("the backup is a new name (not 001-012 but the gap at 008, or 013 on)",
+          strcmp(made, "BPEE-008.sav") == 0 || strcmp(made, "BPEE-013.sav") >= 0);
+    check("... holding the cartridge's save", file_is(path, edited, sizeof edited));
 
     printf("save tool: refusals\n");
     applet_save_tool.exit();

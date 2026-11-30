@@ -101,8 +101,16 @@ static bool command(mba_client_t *c, uint32_t cmd, uint32_t arg0, uint32_t arg1,
 
 /* ---- files ----------------------------------------------------------------- */
 
-/* saves/<code>-<n>.sav, n one past the highest there */
-static void next_backup_path(const applet_env_t *env) {
+#define BACKUP_MAX 9999   /* saves/<code>-<n>.sav: n runs to this */
+
+/*
+ * saves/<code>-<n>.sav, a name no file has yet. The listing gives a first guess (one
+ * past the highest n it shows), but file_list() returns at most MAX_FILES names and
+ * stops reading the folder there, so it may not show the highest: each candidate is
+ * checked with file_size() before it's taken. file_write() at offset 0 truncates, so
+ * taking a name that exists would destroy that backup. False if every n is taken.
+ */
+static bool next_backup_path(const applet_env_t *env) {
     char names[MAX_FILES][APPLET_FILE_NAME];
     const size_t n = env->file_list(SAVE_DIR, ".sav", names, MAX_FILES);
     int top = 0;
@@ -110,10 +118,19 @@ static void next_backup_path(const applet_env_t *env) {
     for (size_t i = 0; i < n; i++) {
         if (strncmp(names[i], s_code, cl) == 0 && names[i][cl] == '-') {
             const int k = atoi(names[i] + cl + 1);
-            if (k > top) top = k;
+            if (k > top && k <= BACKUP_MAX) top = k;
         }
     }
-    snprintf(s_path, sizeof s_path, SAVE_DIR "/%s-%03d.sav", s_code, top + 1);
+    for (int k = top + 1; k <= BACKUP_MAX; k++) {
+        snprintf(s_path, sizeof s_path, SAVE_DIR "/%s-%03d.sav", s_code, k);
+        if (env->file_size(s_path) < 0) return true;
+    }
+    for (int k = 1; k <= top; k++) {                 /* a gap below the guess */
+        snprintf(s_path, sizeof s_path, SAVE_DIR "/%s-%03d.sav", s_code, k);
+        if (env->file_size(s_path) < 0) return true;
+    }
+    s_path[0] = '\0';
+    return false;
 }
 
 /* the .sav files of exactly this save's size */
@@ -197,7 +214,10 @@ static void step_header(mba_client_t *c) {
 }
 
 static void begin_backup(const applet_env_t *env, bool before_restore) {
-    next_backup_path(env);
+    if (!next_backup_path(env)) {
+        fail("no free backup name");
+        return;
+    }
     s_restore_after = before_restore;
     s_state = S_BACKUP_READ;
     s_msg[0] = '\0';
@@ -256,6 +276,7 @@ static void step_write(const applet_env_t *env, mba_client_t *c) {
     }
     if (++s_chunk * SVT_SECTOR < s_blk.save_size) return;
     say(true, "restored %s", s_restore + sizeof SAVE_DIR);
+    s_cursor = ACT_BACKUP;              /* the menu again: the list's index means nothing there */
     s_state = S_READY;
 }
 
