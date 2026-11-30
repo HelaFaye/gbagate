@@ -51,6 +51,7 @@
 #include "radio_mode_esp32s3.h"
 #include "settings.h"
 #include "wifi_cfg.h"
+#include "ws_host.h"
 
 static const char *TAG = "net";
 
@@ -405,7 +406,7 @@ static esp_err_t post_save(httpd_req_t *req) {
 
 static esp_err_t ws_gblink(httpd_req_t *req) {
     if (req->method == HTTP_GET) {
-        s_gblink_fd = httpd_req_to_sockfd(req);   /* the newest host wins */
+        s_gblink_fd = ws_host_connected(s_gblink_fd, httpd_req_to_sockfd(req));   /* the newest wins */
         ESP_LOGI(TAG, "/gblink host connected");
         return ESP_OK;
     }
@@ -422,7 +423,8 @@ static esp_err_t ws_gblink(httpd_req_t *req) {
     if (f.type == HTTPD_WS_TYPE_BINARY && httpd_req_to_sockfd(req) == s_gblink_fd) {
         gblink_net_on_receive(buf, f.len);
     } else if (f.type == HTTPD_WS_TYPE_CLOSE) {
-        s_gblink_fd = -1;
+        /* Only the active host's close: a host this one replaced may close later */
+        s_gblink_fd = ws_host_closed(s_gblink_fd, httpd_req_to_sockfd(req));
     }
     return ESP_OK;
 }
