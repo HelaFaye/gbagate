@@ -173,7 +173,7 @@ static void own_state(mmo_relay_t *r, const mmo_msg_t *m) {
     bool first = !r->agent_seen;
     r->agent_seen = true;
     bool moved_map = r->have_me && !same_map(&s, &r->me);
-    bool changed = !r->have_me || memcmp(&s, &r->me, sizeof s) != 0;
+    bool changed = !r->have_me || !mmo_state_equal(&s, &r->me);
     r->me = s;
     r->have_me = true;
 

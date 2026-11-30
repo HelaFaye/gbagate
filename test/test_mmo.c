@@ -208,7 +208,7 @@ static void agent_frame(agent_t *a) {
     a->mbn -= k;
 
     int free = MB - a->mbn;
-    if (!a->said_once || memcmp(&a->said, &a->me, sizeof a->me) != 0 ||
+    if (!a->said_once || !mmo_state_equal(&a->said, &a->me) ||
         a->said_received != a->received || a->said_free != free) {
         mmo_msg_t s = { .type = MMO_STATE, .n = 6, .w = {
             (uint16_t)(a->me.group << 8 | a->me.num), (uint16_t)a->me.x, (uint16_t)a->me.y,

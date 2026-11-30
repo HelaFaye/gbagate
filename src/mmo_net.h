@@ -49,6 +49,12 @@ typedef struct {
     uint8_t gender;         /* 0 male (Brendan), 1 female (May)       */
 } mmo_state_t;
 
+/* Field by field: the struct has padding, whose bytes memcmp() would compare too */
+static inline bool mmo_state_equal(const mmo_state_t *a, const mmo_state_t *b) {
+    return a->group == b->group && a->num == b->num && a->x == b->x && a->y == b->y &&
+           a->facing == b->facing && a->elevation == b->elevation && a->gender == b->gender;
+}
+
 typedef struct {
     uint8_t     type;
     uint8_t     pid;        /* MN_WELCOME, MN_PLAYER, MN_GONE         */
