@@ -210,3 +210,11 @@ Cutting a release — version bump, regenerated files, the per-release changelog
 - Missing deps → `python3 tools/get_deps.py FAMILY`.
 - Unknown board → check `hw/bsp/FAMILY/boards/`.
 - `objcopy` errors in full builds are often non-critical; retry the single example.
+
+## Upstream and dependency review for this vendored component
+
+- The component manifest identifies the source as `espressif/tinyusb`, with upstream commit `7049c58a0e895acc92c6407574b05b5536eddfc8` and component version `0.21.0~1`. Confirm these values from the current manifest before relying on them; update this note whenever the pin changes.
+- The project-level `dependencies.lock` currently records `espressif/esp_tinyusb` `1.7.6~2`, `espressif/tinyusb` `0.21.0~1`, and ESP-IDF `6.0.2` for `esp32s3`. Review the upstream component repository and Espressif Component Registry independently; do not assume the ESP-IDF wrapper and TinyUSB core have identical release cadence.
+- While this component remains in use, check upstream TinyUSB and Espressif component releases at least monthly, and again before changing USB class, descriptor, endpoint, DCD, FIFO, or ESP-IDF integration code. Compare exact pins and preserve local changes; avoid updating vendored files without checking their provenance.
+- After a dependency update, run the relevant TinyUSB unit/pre-commit checks from this directory and the GBAGate firmware build/integration tests from the repository root. Use `qemu_esp32` for modeled ESP32-S3 USB peripheral/firmware paths only when coverage exists; validate real USB enumeration, electrical behavior, and host interoperability on hardware.
+- Keep this nested AGENTS.md current when component pins, upstream repositories, commands, target coverage, or recurring integration failures change. Do not let local guidance drift away from the manifest or lockfile.
