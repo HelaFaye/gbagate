@@ -11,13 +11,7 @@
  *                      locked to, so it cannot keep the cable from pairing.
  *   Letting go         gblink_peer_start() or GBL_PEER_TIMEOUT_MS of silence
  *                      unlocks, so a board that is switched for another finds
- *                      the new one. The peer let go is deleted from ESP-NOW's
- *                      peer table before the next lock (on the cable's
- *                      thread), so the table doesn't fill with every board
- *                      ever paired.
- *   Shared state       the lock (src/peer_lock.h) is used by the Wi-Fi task's
- *                      receive callback and the cable's thread: every access
- *                      holds s_mux; the driver is called outside it.
+ *                      the new one.
  *   Strangers          only 'G' 'P' datagrams of the right size are passed
  *                      on; gbl_peer checks the rest (version, CRC, mode,
  *                      epoch). A third board in the same mode cannot take a
@@ -42,12 +36,13 @@
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
+
 #include "freertos/FreeRTOS.h"
 
 #include "gbl_peer.h"
+#include "peer_lock.h"
 #include "gblink_port.h"
 #include "net_esp32s3.h"
-#include "peer_lock.h"
 
 static const char *TAG = "peer_now";
 
@@ -55,10 +50,12 @@ static const char *TAG = "peer_now";
 #define PEER_CHANNEL 1
 
 static const uint8_t BCAST[ESP_NOW_ETH_ALEN] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
-/* The peer state (src/peer_lock.h), shared by the Wi-Fi task's receive callback and the
- * cable's thread: every access holds s_mux, and the driver is called outside it */
+/* Which board the cable is locked to (src/peer_lock.h). The Wi-Fi task's
+ * receive callback and the cable's thread both use it, so every access is in
+ * this critical section: the MAC, the flag and the 64-bit time change as one.
+ * ESP-NOW's own calls (add, delete, send) stay outside it. */
+static peer_lock_t s_pl;
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
-static peer_lock_t  s_pl;
 static bool     s_up;
 static bool     s_peer_running;
 static uint8_t  s_mode = 0x01;
@@ -74,63 +71,81 @@ static esp_err_t add_peer(const uint8_t *mac) {
     return esp_now_add_peer(&p);
 }
 
-/* Delete a released peer from ESP-NOW's table (a task, never the receive callback) */
-static void drop_peer(const uint8_t mac[6]) {
-    if (!esp_now_is_peer_exist(mac)) return;
-    esp_err_t e = esp_now_del_peer(mac);
-    if (e != ESP_OK) ESP_LOGW(TAG, "could not drop old peer " MACSTR ": %s", MAC2STR(mac), esp_err_to_name(e));
-}
-
-/* On the Wi-Fi task. The locked peer's silence past the timeout opens the cable again
- * (it is deleted from the table later, on the cable's thread). */
 static void rx_cb(const esp_now_recv_info_t *info, const uint8_t *d, int len) {
     if (len < 15 || len > (int)GBL_PEER_MAX_DATAGRAM || d[0] != 'G' || d[1] != 'P') return;
     const int64_t now = esp_timer_get_time();
     portENTER_CRITICAL(&s_mux);
-    const bool pass = peer_lock_rx(&s_pl, info->src_addr, now, (int64_t)GBL_PEER_TIMEOUT_MS * 1000);
+    /* a lock gone quiet lapses here: the cable is open again */
+    const bool pass = peer_lock_rx(&s_pl, info->src_addr, now);
     portEXIT_CRITICAL(&s_mux);
     if (pass) gblink_peer_radio_rx_from(d, (size_t)len, info->src_addr);
 }
 
-/* On the cable's thread: gbl_peer took a datagram from src. */
-void gblink_peer_radio_accepted(const uint8_t src[6]) {
-    uint8_t stale[ESP_NOW_ETH_ALEN];
-    portENTER_CRITICAL(&s_mux);
-    const bool lock = peer_lock_accepted(&s_pl, src, esp_timer_get_time());
-    const bool drop = lock && peer_lock_reclaim(&s_pl, src, stale);
-    portEXIT_CRITICAL(&s_mux);
-    if (!lock) return;
-    if (drop) drop_peer(stale);                 /* the peer a timeout released */
-    esp_err_t e = add_peer(src);
-    if (e != ESP_OK) {
-        ESP_LOGW(TAG, "could not add locked peer: %s", esp_err_to_name(e));
-        return;
+/* On the cable's thread: delete the entries of peers let go of, so the table
+ * (20 entries) never fills with boards that came and went. */
+static void reclaim(void) {
+    uint8_t mac[ESP_NOW_ETH_ALEN], live[ESP_NOW_ETH_ALEN];
+    for (;;) {
+        portENTER_CRITICAL(&s_mux);
+        const bool got = peer_lock_take_stale(&s_pl, mac);
+        portEXIT_CRITICAL(&s_mux);
+        if (!got) break;
+        if (esp_now_is_peer_exist(mac)) esp_now_del_peer(mac);
     }
     portENTER_CRITICAL(&s_mux);
-    const bool took = peer_lock_take(&s_pl, src, esp_timer_get_time());
+    const bool sweep = peer_lock_take_overflow(&s_pl);
+    const bool locked = peer_lock_dest(&s_pl, live);
     portEXIT_CRITICAL(&s_mux);
-    if (took) ESP_LOGI(TAG, "cable locked to " MACSTR, MAC2STR(src));
+    if (!sweep) return;
+    /* stale entries were lost from the ring: delete every unicast entry but
+     * the locked peer's, gathered first (no deleting while fetching) */
+    uint8_t list[ESP_NOW_MAX_TOTAL_PEER_NUM][ESP_NOW_ETH_ALEN];
+    int n = 0;
+    esp_now_peer_info_t p;
+    for (bool head = true; n < ESP_NOW_MAX_TOTAL_PEER_NUM && esp_now_fetch_peer(head, &p) == ESP_OK; head = false) {
+        if (memcmp(p.peer_addr, BCAST, ESP_NOW_ETH_ALEN) == 0) continue;
+        if (locked && memcmp(p.peer_addr, live, ESP_NOW_ETH_ALEN) == 0) continue;
+        memcpy(list[n++], p.peer_addr, ESP_NOW_ETH_ALEN);
+    }
+    for (int k = 0; k < n; k++) esp_now_del_peer(list[k]);
+}
+
+/* On the cable's thread: gbl_peer took a datagram from src. */
+void gblink_peer_radio_accepted(const uint8_t src[6]) {
+    reclaim();
+    portENTER_CRITICAL(&s_mux);
+    const bool made = peer_lock_accept(&s_pl, src, esp_timer_get_time());
+    portEXIT_CRITICAL(&s_mux);
+    if (!made) return;
+    const esp_err_t e = add_peer(src);
+    if (e != ESP_OK) {
+        ESP_LOGW(TAG, "could not add locked peer: %s", esp_err_to_name(e));
+        portENTER_CRITICAL(&s_mux);
+        peer_lock_release(&s_pl);           /* broadcast again; reclaim finds no entry to delete */
+        portEXIT_CRITICAL(&s_mux);
+        return;
+    }
+    ESP_LOGI(TAG, "cable locked to " MACSTR, MAC2STR(src));
 }
 
 bool gblink_peer_radio_send(const uint8_t *d, size_t n) {
     if (!s_up) return false;
+    reclaim();
     uint8_t to[ESP_NOW_ETH_ALEN];
     portENTER_CRITICAL(&s_mux);
-    const bool unicast = peer_lock_target(&s_pl, to);
+    const bool locked = peer_lock_dest(&s_pl, to);
     portEXIT_CRITICAL(&s_mux);
-    return esp_now_send(unicast ? to : BCAST, d, n) == ESP_OK;
+    return esp_now_send(locked ? to : BCAST, d, n) == ESP_OK;
 }
 
 esp_err_t wireless_cable_stop_checked(void);
 
 esp_err_t peer_espnow_start(void) {
     if (s_up) {
-        uint8_t stale[ESP_NOW_ETH_ALEN];
         portENTER_CRITICAL(&s_mux);
         peer_lock_release(&s_pl);
-        const bool drop = peer_lock_reclaim(&s_pl, NULL, stale);
         portEXIT_CRITICAL(&s_mux);
-        if (drop) drop_peer(stale);
+        reclaim();
         return ESP_OK;
     }
 
@@ -159,7 +174,7 @@ esp_err_t peer_espnow_start(void) {
         return e;
     }
     portENTER_CRITICAL(&s_mux);
-    peer_lock_init(&s_pl);
+    peer_lock_init(&s_pl, (int64_t)GBL_PEER_TIMEOUT_MS * 1000);   /* a fresh table: nothing stale */
     portEXIT_CRITICAL(&s_mux);
     return ESP_OK;
 }
@@ -191,8 +206,9 @@ esp_err_t wireless_cable_stop_checked(void) {
         return ESP_ERR_TIMEOUT;
     }
     s_peer_running = false;
+    /* esp_now_deinit below empties the peer table, so nothing is left to reclaim */
     portENTER_CRITICAL(&s_mux);
-    peer_lock_init(&s_pl);            /* esp_now_deinit() below empties the peer table */
+    peer_lock_init(&s_pl, (int64_t)GBL_PEER_TIMEOUT_MS * 1000);
     portEXIT_CRITICAL(&s_mux);
 
     if (s_up) {
@@ -234,7 +250,7 @@ void wireless_cable_stop(void) {
 
 bool wireless_cable_peer_mac(uint8_t mac[6]) {
     portENTER_CRITICAL(&s_mux);
-    const bool locked = peer_lock_target(&s_pl, mac);
+    const bool locked = peer_lock_dest(&s_pl, mac);
     portEXIT_CRITICAL(&s_mux);
     return locked;
 }

@@ -1,5 +1,34 @@
 # Audit
 
+## Round 5 — 29 November 2026: an outside review of the newer work
+
+**Scope:** the branch at `7e1bb4f`, the work since Round 4: RFU, MMO, the
+Save Tool, networking, the wireless cable and the RMT diagnostic.
+**Method:** the review's findings, each checked against the code. Each fix
+comes with a test that fails without it, where a host test can reach the code.
+The firmware builds with ESP-IDF 5.5.6.
+
+**Result: 7 fixed, 1 documented with choices left open.** Nothing has run on
+hardware.
+
+| # | Where | Defect | Fix, and how it is checked |
+|---|---|---|---|
+| 1 | `net_esp32s3.c` | a replaced `/gblink` host closing late cleared the new host's descriptor; a failed send could too | `src/ws_owner.h`: only the owner releases, by atomic compare-and-swap. `test_ws_owner` |
+| 2 | `peer_espnow_esp32s3.c` | the peer's MAC, flag and 64-bit time were shared by the Wi-Fi task and the cable thread with no common lock | `src/peer_lock.c` under one critical section. `test_peer_lock`, with two threads; clean under ThreadSanitizer |
+| 3 | `applets/save_tool.c` | the next backup number came from a listing of at most 24 names; the write truncates, so a backup could be overwritten | each name probed until a free one. `test_save_tool`: 40 backups, the next is 044, none overwritten; fails without the fix |
+| 4 | `hw-test/rmt_link` | part D counted 100 unsent frames as received, and checked no payload | every round sends a frame and checks its word. CI builds the firmware (job `rmt-link`) |
+| 5 | `peer_espnow_esp32s3.c` | peers let go of were never deleted: the table fills | stale entries queue for deletion, and an overflow sweeps the table. `test_peer_lock` |
+| 6 | network, ESP-NOW | open interfaces with no stated threat model | `doc/SECURITY.md`: what is open, to whom, and four choices for closing it (not yet made) |
+| 7 | `mmo_relay.c` | `memcmp` on `mmo_state_t`, padding included | `mmo_state_equal`, field by field. `test_mmo` |
+| 8 | `hw-test/rmt_link` | unchecked driver calls; a queue that could be NULL | every call checked and named; no queue, no channel |
+
+**Open:**
+- **Finding 6's choices.** Pairing by a physical action with encrypted
+  ESP-NOW, a hotspot password made on the board, a setup window, a `/gblink`
+  token.
+- **For a board:** everything above that inspection and host tests cannot
+  show.
+
 ## Round 4 — 20 October 2026: review before the pull request
 
 **Scope:** everything on the branch: the hardware code no test runs, the

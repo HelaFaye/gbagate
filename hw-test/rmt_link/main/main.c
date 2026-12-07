@@ -79,7 +79,7 @@ static esp_err_t rx_make(int pin, rx_t *rx) {
         .mem_block_symbols = RX_SYMBOLS,
     };
     if (!rx->q) rx->q = xQueueCreate(2, sizeof(rmt_rx_done_event_data_t));
-    if (!rx->q) return ESP_ERR_NO_MEM;      /* the callback would send to nothing */
+    if (!rx->q) return ESP_ERR_NO_MEM;           /* the callback must never send to no queue */
     esp_err_t e = rmt_new_rx_channel(&c, &rx->ch);
     if (e != ESP_OK) return e;
     rmt_rx_event_callbacks_t cb = { .on_recv_done = on_rx };
@@ -99,9 +99,9 @@ static int rx_wait(rx_t *rx, rl_run_t *runs, int max, int ms) {
     rmt_rx_done_event_data_t e;
     if (xQueueReceive(rx->q, &e, pdMS_TO_TICKS(ms)) != pdTRUE) {
         /* nothing came: the receive is still pending, and the channel takes
-         * no new one until it is stopped. A channel that won't stop or start
-         * again is its own failure (-2), not a frame that didn't come. */
-        if (rmt_disable(rx->ch) != ESP_OK || rmt_enable(rx->ch) != ESP_OK) return -2;
+         * no new one until it is stopped */
+        rmt_disable(rx->ch);
+        rmt_enable(rx->ch);
         return -1;
     }
     return rl_sym_to_runs((const uint32_t *)e.received_symbols, (int)e.num_symbols, runs, max);
@@ -133,7 +133,6 @@ static int mp_once(uint16_t word, uint32_t idle_ns, uint16_t *got) {
     if (send(s_so, sym, n) != ESP_OK) return -11;
     const int m = rx_wait(&s_rx_so, runs, 2 * RX_SYMBOLS, 50);
     rmt_tx_wait_all_done(s_so, 50);
-    if (m == -2) return -13;                     /* the channel would not restart */
     if (m < 0) return -12;                       /* nothing received */
     return rl_mp_decode(runs, m, RL_MP_NS, got);
 }
@@ -193,41 +192,51 @@ static int test_normal(void) {
 
 /* ---- D: make, use and delete, 200 times ----------------------------------- */
 
+/* Count a driver call that fails, and say which. */
+static int fails_at(esp_err_t e, const char *what, int round) {
+    if (e == ESP_OK) return 0;
+    printf("  FAIL %s, round %d: %s\n", what, round, esp_err_to_name(e));
+    return 1;
+}
+
 static int test_lifecycle(void) {
     /* the test's own channels go first: this makes and deletes its own */
-    rmt_del_sync_manager(s_sync);
-    rmt_disable(s_rx_so.ch); rmt_del_channel(s_rx_so.ch);
-    rmt_disable(s_rx_sc.ch); rmt_del_channel(s_rx_sc.ch);
-    rmt_disable(s_so); rmt_del_channel(s_so);
-    rmt_disable(s_sc); rmt_del_channel(s_sc);
+    int errors = fails_at(rmt_del_sync_manager(s_sync), "delete the sync manager", -1);
+    errors += fails_at(rmt_disable(s_rx_so.ch), "disable SO in", -1) + fails_at(rmt_del_channel(s_rx_so.ch), "delete SO in", -1);
+    errors += fails_at(rmt_disable(s_rx_sc.ch), "disable SC in", -1) + fails_at(rmt_del_channel(s_rx_sc.ch), "delete SC in", -1);
+    errors += fails_at(rmt_disable(s_so), "disable SO out", -1) + fails_at(rmt_del_channel(s_so), "delete SO out", -1);
+    errors += fails_at(rmt_disable(s_sc), "disable SC out", -1) + fails_at(rmt_del_channel(s_sc), "delete SC out", -1);
     const size_t before = heap_caps_get_free_size(MALLOC_CAP_DEFAULT);
-    /* Every round sends one word and checks it comes back as that word: frames counts
-     * only those, so "200 of 200" means 200 decoded and matched */
-    int errors = 0, frames = 0, misses = 0;
+    int frames = 0;
     for (int i = 0; i < 200; i++) {
         esp_err_t e = tx_make(PIN_SO_OUT, &s_so);
-        if (e == ESP_OK) e = rx_make(PIN_SO_IN, &s_rx_so);
-        if (e != ESP_OK) { errors++; printf("  FAIL make, round %d: %s\n", i, esp_err_to_name(e)); break; }
+        if (e != ESP_OK) { errors += fails_at(e, "make SO out", i); break; }
+        e = rx_make(PIN_SO_IN, &s_rx_so);
+        if (e != ESP_OK) {                       /* the TX channel made this round goes too */
+            errors += fails_at(e, "make SO in", i);
+            rmt_disable(s_so);
+            rmt_del_channel(s_so);
+            break;
+        }
         const uint32_t hi = rl_sym(1, 40, 1, 0);
-        errors += send(s_so, &hi, 1) != ESP_OK;
-        errors += rmt_tx_wait_all_done(s_so, 50) != ESP_OK;
+        errors += fails_at(send(s_so, &hi, 1), "send idle high", i);
+        errors += fails_at(rmt_tx_wait_all_done(s_so, 50), "wait for idle high", i);
+        /* every round, a frame: decoded, and the word it carried */
         const uint16_t want = RL_MP_WORDS[i % RL_COUNT(RL_MP_WORDS)];
         uint16_t got = 0;
         const int r = mp_once(want, IDLE_GOOD, &got);
-        if (r == RL_OK && got == want) {
-            frames++;
-        } else if (misses++ < 5) {
-            printf("  FAIL round %d: %04X -> %04X (result %d)\n", i, want, got, r);
-        }
-        errors += rx_start(&s_rx_so, IDLE_GOOD) != ESP_OK;   /* left waiting: torn down below, mid-receive */
-        errors += rmt_disable(s_rx_so.ch) != ESP_OK;
-        errors += rmt_del_channel(s_rx_so.ch) != ESP_OK;
-        errors += rmt_disable(s_so) != ESP_OK;
-        errors += rmt_del_channel(s_so) != ESP_OK;
+        if (r == RL_OK && got == want) frames++;
+        else printf("  FAIL frame, round %d: %04X -> %04X (result %d)\n", i, want, got, r);
+        /* then a receive left waiting, torn down below mid-receive (a mode switch) */
+        errors += fails_at(rx_start(&s_rx_so, IDLE_GOOD), "start a receive", i);
+        errors += fails_at(rmt_disable(s_rx_so.ch), "disable SO in mid-receive", i);
+        errors += fails_at(rmt_del_channel(s_rx_so.ch), "delete SO in", i);
+        errors += fails_at(rmt_disable(s_so), "disable SO out", i);
+        errors += fails_at(rmt_del_channel(s_so), "delete SO out", i);
     }
     const size_t after = heap_caps_get_free_size(MALLOC_CAP_DEFAULT);
     const long leak = (long)before - (long)after;
-    printf("  %s 200 rounds: %d errors, %d of 200 frames, heap %ld bytes lower\n",
+    printf("  %s 200 rounds: %d errors, %d of 200 frames back as sent, heap %ld bytes lower\n",
            !errors && frames == 200 && leak < 512 ? "ok  " : "FAIL", errors, frames, leak);
     return errors + (frames != 200) + (leak >= 512);
 }

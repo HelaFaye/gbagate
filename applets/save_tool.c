@@ -103,13 +103,10 @@ static bool command(mba_client_t *c, uint32_t cmd, uint32_t arg0, uint32_t arg1,
 
 #define BACKUP_MAX 9999   /* saves/<code>-<n>.sav: n runs to this */
 
-/*
- * saves/<code>-<n>.sav, a name no file has yet. The listing gives a first guess (one
- * past the highest n it shows), but file_list() returns at most MAX_FILES names and
- * stops reading the folder there, so it may not show the highest: each candidate is
- * checked with file_size() before it's taken. file_write() at offset 0 truncates, so
- * taking a name that exists would destroy that backup. False if every n is taken.
- */
+/* saves/<code>-<n>.sav, n one past the highest the listing shows, then on past
+ * any name that exists: the listing holds MAX_FILES names, not necessarily the
+ * highest, and a write to an existing name would replace that backup. Below the
+ * guess if the numbers above it are all taken; false if every n is. */
 static bool next_backup_path(const applet_env_t *env) {
     char names[MAX_FILES][APPLET_FILE_NAME];
     const size_t n = env->file_list(SAVE_DIR, ".sav", names, MAX_FILES);
@@ -123,9 +120,9 @@ static bool next_backup_path(const applet_env_t *env) {
     }
     for (int k = top + 1; k <= BACKUP_MAX; k++) {
         snprintf(s_path, sizeof s_path, SAVE_DIR "/%s-%03d.sav", s_code, k);
-        if (env->file_size(s_path) < 0) return true;
+        if (env->file_size(s_path) < 0) return true;        /* not there: free */
     }
-    for (int k = 1; k <= top; k++) {                 /* a gap below the guess */
+    for (int k = 1; k <= top; k++) {                        /* a gap below the guess */
         snprintf(s_path, sizeof s_path, SAVE_DIR "/%s-%03d.sav", s_code, k);
         if (env->file_size(s_path) < 0) return true;
     }
