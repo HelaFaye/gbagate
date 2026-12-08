@@ -370,7 +370,12 @@ Tested:
   - With the server's departures removed, it fails.
 - `test/mgba/novaboot_adapter.py`: the same with Emeralds. The agent
   (`test/mgba/mmo_agent.py`) is a game Task speaking the link words, and
-  the players walk overworld_sync.py's routes. It needs the ROM.
+  the players walk overworld_sync.py's routes. It needs the ROM
+  (`EMERALD_ROM=... make mgba-novaboot`, `PLAYERS=4` for four). First run
+  8 December 2026, qemu_esp32 c9c2477: all checks pass with two and with
+  four Emeralds in Littleroot, each through its own board (every game shows
+  every other player in place and facing their way, at most a step behind
+  while walking; no overflow, bad frame or resend; 2419 words a board).
 
 Stand-ins, said as such:
 - The test script moves the agent's words between its EWRAM rings and the

@@ -84,7 +84,7 @@ EXTRA_screens  = -Iapplets $(wildcard applets/*.c)
 SUITES := chipgate link bridge hw ui chipdb encoder panel slot chipview \
           render multiboot catalog variant menu mbe2e mcp romview settings uiset ir input controls board modes frame usbdesc peer screens applets events wificfg json celio mbagent mprelay mpbus mponline gbprinter printer_mode touchpad mmo radio_mode rfu_rf save_tool ws_owner peer_lock
 
-.PHONY: all strict lint clean chipdb gblink gblink-asan compat screens agent-emu agent-image mgba-shim mgba-emerald mmo-adapter
+.PHONY: all strict lint clean chipdb gblink gblink-asan compat screens agent-emu agent-image mgba-shim mgba-emerald mmo-adapter mgba-novaboot
 all: $(addprefix run-,$(SUITES)) gblink agent-emu rfu-capture-test rmt-link-host
 	@./qemu/lint.sh
 
@@ -130,6 +130,13 @@ mgba-emerald: mgba-shim
 # build as CI does it), model GBAs, qemu/mmo_server.py (doc/MMO.md).
 mmo-adapter:
 	@python3 -I qemu/test_mmo_adapter.py $(BUILD)/mmo-adapter
+
+# The same with Emeralds, the user's ROM (never in the tree): after
+# mgba-shim and the hybrid build. PLAYERS: 2 (the default) to 4.
+#   EMERALD_ROM=/path/to/emerald.gba make mgba-novaboot
+mgba-novaboot: mgba-shim
+	@test/mgba/fetch_symbols.sh
+	@python3 -I test/mgba/novaboot_adapter.py "$(EMERALD_ROM)" $(BUILD)/novaboot $(PLAYERS)
 
 # After a change to rom/agent.c or agent_proto.h: rebuild the image and the
 # C array the firmware embeds (lint checks the two are current).
