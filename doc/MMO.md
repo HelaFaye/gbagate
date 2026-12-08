@@ -369,18 +369,41 @@ Tested:
   - no mailbox overflow, no bad frame at either end, no word resent.
   - With the server's departures removed, it fails.
 - `test/mgba/novaboot_adapter.py`: the same with Emeralds. The agent
-  (`test/mgba/mmo_agent.py`) is a game Task speaking the link words, and
-  the players walk overworld_sync.py's routes. It needs the ROM
+  (`test/mgba/mmo_agent.py`) is a game Task speaking the link words over
+  the GBA's own serial port, and the players walk overworld_sync.py's
+  routes. It needs the ROM
   (`EMERALD_ROM=... make mgba-novaboot`, `PLAYERS=4` for four). First run
   8 December 2026, qemu_esp32 c9c2477: all checks pass with two and with
   four Emeralds in Littleroot, each through its own board (every game shows
   every other player in place and facing their way, at most a step behind
   while walking; no overflow, bad frame or resend; 2419 words a board).
+  The same day, with the agent's own SIO driver: all checks pass again,
+  every transfer one interrupt in the agent, no word dropped.
+
+**The agent's SIO driver.** The agent is a Multi-Play child (slot 1) on
+the board's cable; the board is the parent (slot 0) and clocks every
+transfer. Its serial interrupt handler takes the board's word from
+SIOMULTI0 into a 128-word ring and loads its next word, or idle, into
+SIOMLT_SEND; framing and the mailbox stay at frame time, in the task.
+Emerald installs its own `SerialCB` as the serial callback at boot and
+never removes it; it parks its link by turning the serial interrupt off.
+So the port is the game's while its cable link is open (`sLinkOpen`) or it
+runs the wireless adapter (`gWirelessCommType`), and the agent's otherwise.
+The agent claims it (Multi-Play, interrupt on, its handler as the callback);
+if the game opens its link, the handler gives the callback back to
+`SerialCB` on the first interrupt and passes that interrupt on. Checked
+with the game's own `OpenLink` and `CloseLink`: the port goes to the game
+and comes back, and the agent's transfers resume. Each check fails when
+the agent never enables its interrupt, or never gives the port back.
+While the game holds the port, the board's words to the agent are lost;
+the board does not yet know the game took it.
 
 Stand-ins, said as such:
-- The test script moves the agent's words between its EWRAM rings and the
-  board's bridge, standing in for the GBA's serial hardware. The agent's own
-  SIO driver, sharing the port with the game's link code, is step 1 below.
+- The cable: each mGBA core is alone on its own cable under an outside
+  parent (`test/mgba/mgba_multi.c`, external-parent mode). Each transfer
+  latches the GBA's SIOMLT_SEND, exchanges it for the board's word through
+  the board's bridge, and completes with mGBA's own cycle count and the
+  serial interrupt; the script sets the pace, six transfers a frame.
 - The server tunnel is a UART. A board's own network, WiFi as Link: Online
   has, is to come, and until then no real board offers the mode.
 

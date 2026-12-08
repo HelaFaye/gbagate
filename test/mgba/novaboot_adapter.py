@@ -11,13 +11,16 @@ players: 2 (the default) to 4, an emulated adapter for each.
 
 What is real: the games (mGBA cores), the agent in each (a game Task,
 test/mgba/mmo_agent.py: its player's MMO_STATE out, the board's commands
-into its mailbox, run with the game's own functions), the board's firmware
-and drivers (QEMU, the hybrid image), the link_proto bridge and the server
-tunnel, the server. What stands in: the GBA's serial hardware -- this script
-moves the agent's words between its EWRAM rings and the board's bridge,
-six words each way a frame (the agent's own SIO driver is to come) -- and,
-for the board, the server tunnel (a UART, where a board would use its
-network). The town is quieted as overworld_sync.py quiets it.
+into its mailbox, run with the game's own functions; its words on the GBA's
+own serial port, a Multi-Play child with its own interrupt handler, sharing
+the port with the game's link code), the board's firmware and drivers
+(QEMU, the hybrid image), the link_proto bridge and the server tunnel, the
+server. What stands in: the cable between the GBA's SIO and the board's
+bridge -- each game alone on its own cable under an outside parent
+(mgba_multi.c, external-parent mode), whose transfers, six a frame, this
+script exchanges with the board -- and, for the board, the server tunnel (a
+UART, where a board would use its network). The town is quieted as
+overworld_sync.py quiets it.
 
 Checked, on every game, for every other player:
   - their figure appears, on their tile, facing their way;
@@ -44,8 +47,19 @@ import mmo_adapter as MA       # noqa: E402
 import mmo_server as MS        # noqa: E402
 
 PER_FRAME = 6                  # link transfers a frame, each way
+GAP_QUANTA = 45                # mgba_multi.c quanta (1024 cycles) between them: 274 a frame
 
 fails = 0
+
+# One of the game's own link calls (FN: OpenLink, CloseLink), from the main
+# loop, then back to the overworld.
+LINK_CALL = r'''
+typedef void (*fn)(void);
+void entry(void) {
+    *(volatile unsigned *)(SYM_gMain + 4) = SYM_CB2_Overworld | 1;
+    ((fn)(FN | 1))();
+}
+'''
 
 
 def check(what, ok, detail=None):
@@ -66,21 +80,11 @@ def hook(g):
     c.call_once(OS.CREATE, base=E.FREE_EWRAM + 0xE00, defines={'AGENT_ENTRY': hex(A.AGENT | 1)})
 
 
-def link(games, boards):
-    """The serial hardware's stand-in: words between each agent and its board."""
-    for g, b in zip(games, boards):
-        for _ in range(PER_FRAME):
-            back = b.transfer(A.tx_pop(g.c))
-            if not A.rx_push(g.c, back):
-                raise RuntimeError('game %d: the agent\'s RX ring is full' % g.i)
-
-
-def frame(m, games, boards, srv, keys):
+def frame(m, games, srv, keys):
     m.run(1, keys)
     OS.keep_quiet(games)
     for g in games:
         hook(g)
-    link(games, boards)
     srv.poll(0)
 
 
@@ -102,6 +106,8 @@ def main(rom, out, n):
         hook(g)
 
     boards, srv = [], MS.Server()
+    m.ext_parent(lambda i, w: boards[i].transfer(w), GAP_QUANTA)
+    m.attach()
     try:
         boards = [MA.Adapter(i, out) for i in range(n)]
         for b in boards:
@@ -118,9 +124,11 @@ def main(rom, out, n):
         for b in boards:                       # the sessions idled during set-up
             b.transfer(0)
             b.resent = 0
+        frame(m, games, srv, [0] * n)          # each agent claims its port
+        m.ext_clock(True)
 
         for _ in range(60):
-            frame(m, games, boards, srv, [0] * n)
+            frame(m, games, srv, [0] * n)
         seen = all(g.figure(k) for g in games for k in range(n) if k != g.i)
         check('every game shows every other player', seen,
               [[bool(g.figure(k)) for k in range(n)] for g in games])
@@ -129,7 +137,7 @@ def main(rom, out, n):
         routes = OS.ROUTES[:n]
         frames = max(sum(t for _, t in r) for r in routes) + 1
         for f in range(frames + 150):
-            frame(m, games, boards, srv, [OS.keys_at(r, f) for r in routes])
+            frame(m, games, srv, [OS.keys_at(r, f) for r in routes])
             if f < frames:
                 for g in games:
                     for k in range(n):
@@ -148,10 +156,43 @@ def main(rom, out, n):
                       fig is not None and fig[:3] == (p[2], p[3], p[4]) and not fig[4],
                       (fig, p[2:5]))
         counts = [A.counts(g.c) for g in games]
+        check('every agent holds the serial port, as a Multi-Play child', all(c['own_port'] for c in counts), counts)
+        cables = [m.ext_stats(g.i) for g in games]
+        check('every transfer reached its agent: one interrupt each, its GBA on the bus',
+              all(x[1] == 0 and c['transfers'] == x[0] & 0xFFFF for x, c in zip(cables, counts)),
+              (cables, [c['transfers'] for c in counts]))
+        check('no word lost to a full RX ring', not any(c['rx_dropped'] for c in counts), counts)
         check('no agent mailbox overflowed', not any(c['overflow'] for c in counts), counts)
         check('no bad frame reached an agent', not any(c['bad'] for c in counts), counts)
         check('none reached the server', srv.bad_frames() == 0, srv.bad_frames())
         check('no word had to be sent again', not any(b.resent for b in boards), [b.resent for b in boards])
+
+        # The port, shared: the game opens its own cable link on game 0 (as
+        # the Cable Club does), and closes it again.
+        c, gm = games[0].c, games[0].c.sym['gMain']
+        game_cb = c.sym['SerialCB'] | 1
+        c.call_once(LINK_CALL, defines={'FN': hex(c.sym['OpenLink'])})
+        for _ in range(3):
+            frame(m, games, srv, [0] * n)
+        mine, cable = A.counts(c)['transfers'], m.ext_stats(0)[0]
+        for _ in range(10):
+            frame(m, games, srv, [0] * n)
+        k = A.counts(c)
+        check('the game opens its link: the agent gives the port back (SerialCB the callback)',
+              c.r8(c.sym['sLinkOpen']) == 1 and c.r32(gm + 0x18) == game_cb and not k['own_port'],
+              (c.r8(c.sym['sLinkOpen']), hex(c.r32(gm + 0x18)), k['own_port']))
+        check('... and the transfers go to the game, not the agent',
+              k['transfers'] == mine and m.ext_stats(0)[0] > cable, (k['transfers'] - mine, m.ext_stats(0)[0] - cable))
+        c.call_once(LINK_CALL, defines={'FN': hex(c.sym['CloseLink'])})
+        for _ in range(3):
+            frame(m, games, srv, [0] * n)
+        mine = A.counts(c)['transfers']
+        for _ in range(10):
+            frame(m, games, srv, [0] * n)
+        k = A.counts(c)
+        check('the game closes its link: the agent claims the port again, its transfers resume',
+              c.r8(c.sym['sLinkOpen']) == 0 and k['own_port'] and c.r32(gm + 0x18) != game_cb
+              and k['transfers'] - mine >= 10 * PER_FRAME - 1, (k['own_port'], k['transfers'] - mine))
         print('    words %s; server: %s in, %s out' % ([b.words for b in boards], srv.received, srv.sent))
         for g in games:
             g.c.shot(os.path.join(out, 'novaboot-adapter-%d.png' % g.i))

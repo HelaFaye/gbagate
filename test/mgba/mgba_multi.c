@@ -369,12 +369,69 @@ static void boards_step(void) {
     }
 }
 
+/* ---- external-parent mode: each core alone on its own cable, a Multi-Play
+ * child in slot 1; the parent in slot 0 is outside, an emulated board,
+ * reached through the caller's callback (test/mgba/novaboot_adapter.py: the
+ * board's link bridge on qemu_esp32). The parent clocks: once the caller
+ * turns the clock on, a transfer starts every g_ext_gap_q quanta. At its
+ * start the child's SIOMLT_SEND is latched and exchanged for the parent's
+ * word, all four slots read FFFFh with Busy set; at its end (mGBA's cycles
+ * for two units at 115200 bd) SIOMULTI0-3 hold parent, child, FFFFh, FFFFh,
+ * the ID is 1 and the child takes its serial interrupt if enabled. A child
+ * not in Multi-Play mode is not on the bus: the parent's transfer still
+ * happens, with FFFFh for it. ---------------------------------------------- */
+
+typedef uint16_t (*ext_fn)(int core, uint16_t child_word);
+static bool     g_ext, g_ext_clock;
+static ext_fn   g_ext_cb;
+static uint32_t g_ext_gap_q;
+static struct cable KX[MAXC];
+static uint32_t g_ext_absent[MAXC];
+
+static void ext_cable(int i) {
+    struct GBA *g = gba(i);
+    struct cable *k = &KX[i];
+    const bool multi = in_multi(i);
+    if (multi) g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~0x000C) | 0x0004 | 0x0008);
+    if (!k->busy && g_ext_clock && g_quantum >= k->next_q) {
+        k->next_q = g_quantum + g_ext_gap_q;
+        const uint16_t mine = multi ? g->memory.io[REG_SIOMLT_SEND >> 1] : 0xFFFF;
+        const uint16_t theirs = g_ext_cb(i, mine);
+        if (!multi) { g_ext_absent[i]++; k->transfers++; return; }
+        k->words[0] = theirs;
+        k->words[1] = mine;
+        k->words[2] = k->words[3] = 0xFFFF;
+        g->sio.siocnt |= 0x0080;
+        for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = 0xFFFF;
+        k->busy = true;
+        k->quanta_left = (k_cycles[3][1] + QUANTUM - 1) / QUANTUM;
+    } else if (k->busy && --k->quanta_left <= 0) {
+        k->busy = false;
+        if (in_multi(i)) {
+            for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = k->words[s];
+            g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (1 << 4));
+            if (g->sio.siocnt & 0x4000) GBARaiseIRQ(g, GBA_IRQ_SIO, 0);
+        }
+        k->transfers++;
+    }
+}
+
+static void ext_step(void) {
+    g_quantum++;
+    for (int i = 0; i < N; i++) ext_cable(i);
+}
+
 static void arrive(bool leaving) {
     pthread_mutex_lock(&g_mx);
     if (leaving) g_active--;
     else g_arrived++;
     if (g_arrived >= g_active) {
-        if (g_bus && g_active > 0) { if (g_boards) boards_step(); else if (g_relay) relay_step(); else bus_step(); }
+        if (g_bus && g_active > 0) {
+            if (g_ext) ext_step();
+            else if (g_boards) boards_step();
+            else if (g_relay) relay_step();
+            else bus_step();
+        }
         g_arrived = 0;
         g_gen++;
         pthread_cond_broadcast(&g_cv);
@@ -400,7 +457,9 @@ static uint16_t multi_write(struct GBASIODriver *d, uint32_t address, uint16_t v
     pthread_mutex_lock(&g_mx);
     const uint16_t keep = gba(u->idx)->sio.siocnt & (0x0004 | 0x0008 | 0x0030);
     bool busy;
-    if (g_boards) {
+    if (g_ext) {
+        busy = KX[u->idx].busy;                /* a child: Start is the parent's */
+    } else if (g_boards) {
         struct board *b = &BD[g_core_board[u->idx]];
         struct cable *k = &b->k;
         const bool parent = b->bus_on && b->layout.first == 0 && g_core_port[u->idx] == 1;
@@ -615,5 +674,30 @@ int m_core_slot(int i) {
 void m_bus_plug(unsigned mask) {
     pthread_mutex_lock(&g_mx);
     g_plugged = (uint8_t)mask;
+    pthread_mutex_unlock(&g_mx);
+}
+
+/* External-parent mode, before m_bus_attach: cb(core, child's word) gives
+ * the parent's word for each transfer, which starts every gap_quanta once
+ * the clock is on. cb runs with every core parked. */
+void m_ext_mode(ext_fn cb, uint32_t gap_quanta) {
+    g_ext = true;
+    g_ext_cb = cb;
+    g_ext_gap_q = gap_quanta ? gap_quanta : 1;
+    memset(KX, 0, sizeof KX);
+}
+
+void m_ext_clock(int on) {
+    pthread_mutex_lock(&g_mx);
+    g_ext_clock = on != 0;
+    for (int i = 0; i < N; i++) KX[i].next_q = g_quantum;
+    pthread_mutex_unlock(&g_mx);
+}
+
+/* Core i's cable: transfers, and those its GBA was not on the bus for. */
+void m_ext_stats(int i, uint32_t out[2]) {
+    pthread_mutex_lock(&g_mx);
+    out[0] = KX[i].transfers;
+    out[1] = g_ext_absent[i];
     pthread_mutex_unlock(&g_mx);
 }

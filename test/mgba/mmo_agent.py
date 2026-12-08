@@ -14,15 +14,27 @@ RunTasks calls it every frame). Each frame it:
   - says MMO_STATE when its player, its count of commands or its free slots
     change.
 
-Its words go through two rings in free EWRAM. What moves them to and from
-the board is the test (adapter_link() below), standing in for the GBA's
-serial hardware: the agent's own SIO driver, sharing the port with the
-game's link code (doc/MMO.md, step 1), is to come.
+Its words go over the GBA's own serial port: the agent is a Multi-Play
+child (slot 1) on the board's cable, the board its parent (slot 0), which
+clocks every transfer. Its serial interrupt handler, serial() below, takes
+the board's word from SIOMULTI0 into the RX ring and puts the agent's next
+word (or IDLE) in SIOMLT_SEND for the transfer after; the task does the
+rest at frame time.
+
+Sharing the port with the game's link code: Emerald sets its own
+SerialCB as the serial callback at boot and leaves it there, parking its
+link by turning the serial interrupt off (DisableSerial). So the port is
+the game's while its cable link is open (sLinkOpen) or it runs the wireless
+adapter (gWirelessCommType); otherwise the agent claims it: Multi-Play,
+115200 bd, the interrupt on, serial() as the callback. If the game opens
+its link, serial() hands the callback back to SerialCB on the first
+interrupt and passes that interrupt on, and the task does not claim the
+port again until the game has closed its link.
 
 Layout, in the 4 KB of free EWRAM (emerald.FREE_EWRAM):
-  +0x100 the agent's code       +0xD00 the mailbox (overworld_sync.py's)
-  +0xD80 TX ring: head, tail, 32 words (the agent writes, the link reads)
-  +0xF00 RX ring: head, tail, 32 words (the link writes, the agent reads)
+  +0x100 the agent's code       +0xA00 RX ring: head, tail, 128 words
+  +0xD00 the mailbox (overworld_sync.py's)
+  +0xD80 TX ring: head, tail, 32 words (the task writes, serial() sends)
   +0xF48 the frame decoder      +0xF70 counters and what was last said
 """
 import emerald as E
@@ -31,14 +43,17 @@ AGENT = E.FREE_EWRAM + 0x100
 AGENT_MAX = 0x700
 MAILBOX = E.FREE_EWRAM + 0xD00
 TXRING = E.FREE_EWRAM + 0xD80
-RXRING = E.FREE_EWRAM + 0xF00
+RXRING = E.FREE_EWRAM + 0xA00
 DECODER = E.FREE_EWRAM + 0xF48
 COUNTS = E.FREE_EWRAM + 0xF70
-RING = 32
+RING = 32                     # TX ring, words
+RXN = 128                     # RX ring, words: ~20 frames at six a frame
 IDLE = 0x0000
 
-# COUNTS: received, overflow, bad, last map, said once, then the 6 words said
+# COUNTS: received, overflow, bad, last map, said once, the 6 words said,
+# then RX words dropped (ring full), the port is ours, transfers seen
 C_RECEIVED, C_OVERFLOW, C_BAD, C_MAP, C_SAID = 0, 1, 2, 3, 4
+C_RXDROP, C_OWN, C_XFERS = 11, 12, 13
 
 SRC = r'''
 typedef unsigned char u8;
@@ -56,6 +71,21 @@ typedef void (*rm_fn)(void *);
 #define D  ((volatile u16 *)DECODER)       /* have, n, type, sum, w[15] */
 #define C  ((volatile u16 *)COUNTS)        /* received, overflow, bad, map, said, said[6] */
 #define NMB 8
+#define RXN 128
+#define REG16(a) (*(volatile u16 *)(a))
+#define SIOMULTI0   REG16(0x04000120)
+#define SIOCNT      REG16(0x04000128)
+#define SIOMLT_SEND REG16(0x0400012A)
+#define RCNT        REG16(0x04000134)
+#define INTR_SERIAL 0x80
+#define SERIAL_CB   (*(volatile unsigned *)(SYM_gMain + 0x18))   /* gMain.serialCallback */
+typedef void (*intr_fn)(u16);
+
+void entry(u8 task);
+static void serial(void);
+static int game_has_port(void) {
+    return *(volatile u8 *)SYM_sLinkOpen || *(volatile u8 *)SYM_gWirelessCommType;
+}
 
 static void tx(u16 w) {
     u16 t = TX[1];
@@ -113,6 +143,21 @@ void entry(u8 task) {
     const u8 group = sb[4], num = sb[5];
     const u16 map = (u16)(group << 8 | num);
 
+    /* The port: the game's while its link is open, else ours. */
+    if (game_has_port()) {
+        if (SERIAL_CB == (unsigned)serial) SERIAL_CB = SYM_SerialCB | 1;
+        C[12] = 0;
+    } else if (SERIAL_CB != (unsigned)serial || (SIOCNT & 0x7000) != 0x6000 || (RCNT & 0x8000)) {
+        ((intr_fn)(SYM_DisableInterrupts | 1))(INTR_SERIAL);
+        RCNT = 0;
+        SIOCNT = 0x2000;                   /* Multi-Play */
+        SIOCNT = 0x2000 | 0x4000 | 3;      /* its interrupt, 115200 bd (the parent's sets the pace) */
+        SIOMLT_SEND = 0;
+        SERIAL_CB = (unsigned)serial;
+        ((intr_fn)(SYM_EnableInterrupts | 1))(INTR_SERIAL);
+        C[12] = 1;
+    }
+
     if (C[3] != map) {                     /* a new map: the game dropped every figure */
         C[3] = map;
         MB[0] = 0;
@@ -121,7 +166,7 @@ void entry(u8 task) {
 
     while (RX[0] != RX[1]) {               /* the board's words */
         u16 h = RX[0];
-        hear(RX[2 + (h & 31)], group, num);
+        hear(RX[2 + (h & (RXN - 1))], group, num);
         RX[0] = (u16)(h + 1);
     }
 
@@ -168,13 +213,40 @@ void entry(u8 task) {
         C[4] = 1;
     }
 }
+
+/* The serial interrupt (gMain.serialCallback, from the game's SerialIntr):
+ * a transfer is done. The board's word into the RX ring, ours for the next
+ * transfer into SIOMLT_SEND. */
+static void serial(void) {
+    if (game_has_port()) {                 /* the game opened its link: give it back */
+        SERIAL_CB = SYM_SerialCB | 1;
+        C[12] = 0;
+        ((fn)(SYM_SerialCB | 1))();
+        return;
+    }
+    const u16 w = SIOMULTI0;
+    const u16 t = RX[1];
+    if ((u16)(t - RX[0]) < RXN) {
+        RX[2 + (t & (RXN - 1))] = w;
+        RX[1] = (u16)(t + 1);
+    } else {
+        C[11]++;
+    }
+    u16 out = IDLE, h = TX[0];
+    if (h != TX[1]) {
+        out = TX[2 + (h & 31)];
+        TX[0] = (u16)(h + 1);
+    }
+    SIOMLT_SEND = out;
+    C[13]++;
+}
 '''
 
 
 def build(sym):
     code = E.build_thumb(SRC, AGENT, sym, {'MAILBOX': hex(MAILBOX), 'TXRING': hex(TXRING),
                                            'RXRING': hex(RXRING), 'DECODER': hex(DECODER),
-                                           'COUNTS': hex(COUNTS)})
+                                           'COUNTS': hex(COUNTS), 'IDLE': hex(IDLE)})
     assert len(code) <= AGENT_MAX, 'the agent outgrew its room (%d bytes)' % len(code)
     return code
 
@@ -184,30 +256,12 @@ def install(core, code):
     core.write(AGENT, code)
     core.write(MAILBOX, bytes(2 + 12 * 8))
     core.write(TXRING, bytes(4 + 2 * RING))
-    core.write(RXRING, bytes(4 + 2 * RING))
+    core.write(RXRING, bytes(4 + 2 * RXN))
     core.write(DECODER, bytes(0x28))
     core.write(COUNTS, bytes(0x20))
 
 
-def tx_pop(core):
-    """The agent's next word for the board, or IDLE."""
-    h, t = core.r16(TXRING), core.r16(TXRING + 2)
-    if h == t:
-        return IDLE
-    w = core.r16(TXRING + 4 + 2 * (h & (RING - 1)))
-    core.w16(TXRING, (h + 1) & 0xFFFF)
-    return w
-
-
-def rx_push(core, w):
-    """A word from the board, for the agent. False if its ring is full."""
-    h, t = core.r16(RXRING), core.r16(RXRING + 2)
-    if ((t - h) & 0xFFFF) >= RING:
-        return False
-    core.w16(RXRING + 4 + 2 * (t & (RING - 1)), w)
-    core.w16(RXRING + 2, (t + 1) & 0xFFFF)
-    return True
-
-
 def counts(core):
-    return {'received': core.r16(COUNTS), 'overflow': core.r16(COUNTS + 2), 'bad': core.r16(COUNTS + 4)}
+    return {'received': core.r16(COUNTS), 'overflow': core.r16(COUNTS + 2), 'bad': core.r16(COUNTS + 4),
+            'rx_dropped': core.r16(COUNTS + 2 * C_RXDROP), 'own_port': core.r16(COUNTS + 2 * C_OWN),
+            'transfers': core.r16(COUNTS + 2 * C_XFERS)}

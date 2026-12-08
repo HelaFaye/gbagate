@@ -78,6 +78,10 @@ def build_thumb(src, base, sym, defines=None):
                         '-ffreestanding', '-fno-builtin', '-c', c, '-o', o] +
                        ['-D%s=%s' % kv for kv in d.items()], check=True)
         subprocess.run(['ld.lld', '-Ttext=%#x' % base, '-e', 'entry', o, '-o', elf], check=True)
+        nm = subprocess.run(['llvm-nm', elf], check=True, capture_output=True, text=True).stdout
+        at = [int(l.split()[0], 16) for l in nm.splitlines() if l.split()[-1] == 'entry']
+        if at != [base]:                       # callers jump to base: entry must be first
+            raise RuntimeError('entry is at %s, not %#x' % ([hex(a) for a in at], base))
         subprocess.run(['llvm-objcopy', '-O', 'binary', '-j', '.text', '-j', '.rodata', '-j', '.data',
                         elf, bin_], check=True)
         return open(bin_, 'rb').read()
@@ -195,10 +199,44 @@ class Multi:
     def attach(self):
         self.lib.m_bus_attach()
 
+    EXT_FN = ctypes.CFUNCTYPE(ctypes.c_uint16, ctypes.c_int, ctypes.c_uint16)
+
+    def ext_parent(self, exchange, gap_quanta):
+        """Each core alone on its own cable, as the child in slot 1, under a
+        parent outside: exchange(core, child_word) -> parent_word, one call
+        a transfer (mgba_multi.c, external-parent mode). Before attach();
+        the clock starts with ext_clock(True). An exception in exchange is
+        kept and raised by the run it happened in."""
+        self.ext_error = None
+
+        def cb(i, w):
+            if self.ext_error is not None:
+                return 0xFFFF
+            try:
+                return exchange(i, w) & 0xFFFF
+            except BaseException as e:        # noqa: B036 -- carried to run()
+                self.ext_error = e
+                return 0xFFFF
+        self._ext_cb = self.EXT_FN(cb)         # kept: the library holds the pointer
+        self.lib.m_ext_mode(self._ext_cb, gap_quanta)
+
+    def ext_clock(self, on):
+        self.lib.m_ext_clock(1 if on else 0)
+
+    def ext_stats(self, i):
+        """Core i's cable: (transfers, those its GBA was not on the bus for)."""
+        out = (ctypes.c_uint32 * 2)()
+        self.lib.m_ext_stats(i, out)
+        return out[0], out[1]
+
     def run(self, frames, keys=None):
         for i, k in enumerate(keys or [0] * self.n):
             self.lib.m_keys(i, k)
         self.lib.m_run(frames)
+        e = getattr(self, 'ext_error', None)
+        if e is not None:
+            self.ext_error = None
+            raise e
 
     def trace(self, max_n=65536):
         """Every transfer so far: a list of (w0, w1, w2, w3)."""

@@ -55,8 +55,11 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
 - The relay, link framing, server tunnel and test server run end to end
   through emulated adapters: with model GBAs in CI (`make mmo-adapter`), and
   with two and four real Emeralds locally (`make mgba-novaboot`, 8 December
-  2026: all checks pass). Still stand-ins: the agent's words are moved by the
-  test script, not its own SIO driver, and the server tunnel is a UART.
+  2026: all checks pass). The agent now drives the GBA's serial port itself,
+  a Multi-Play child that gives the port to the game's link code while it is
+  open (checked with OpenLink/CloseLink). Still stand-ins: the cable is
+  mGBA's register model clocked by the test, not a GBA on the board's pins,
+  and the server tunnel is a UART.
 - Custom maps from porymap: designed (`doc/MMO.md`, "Custom maps"), not built.
   First step is an emulator experiment that needs the ROM.
 - The production server: see `doc/MMO.md`, "The server".
