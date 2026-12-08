@@ -66,13 +66,16 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
 
 ### Emulator (qemu_esp32)
 
-Pinned at 21d8244 in `qemu/accurate.sh`. The fork's head (d9d9d0b) adds the
-four gbagate boards, both UARTs on TCP and Wi-Fi start-up (a station starts and
-scans; no frames, so no network and no ESP-NOW). Built and tried: on it the
-hybrid image's display does not come up (`lcd: no memory for the framebuffer`)
-and TinyUSB does not start, so the touch tests cannot reach the menu; whether
-that is the new emulator or the 3.0 firmware is not yet separated. The pin
-moves only once our QEMU tests pass on it.
+Pinned at c9c2477 (8 December 2026) in `qemu/accurate.sh`, the head of the
+fork's `claude/determined-cray-ubv8bw`; its `master` lacks the patches. On it
+CI checks both boot tests (touch carrier, devkit), the two-adapter overworld,
+the carrier-touch mGBA regression, and now `qemu/boards.sh`: qemu_esp32's own
+checks of all three boards (`firmware/gbagate/boards_check.py`) run against
+this tree, which adds the SuperMini (mini image, button expander) and the
+devkit's encoder-only Settings path. The fork's newer models, the GPIO logic
+analyzer (0029) and the UART, RMT, LEDC, GP-SPI and I2C signals on their pins
+(0035-0039), are not used by a gbagate check yet; the RMT link waveform is the
+obvious first one.
 
 ### Waiting on someone
 

@@ -251,6 +251,28 @@ jobs:
           fi
           ./qemu/accurate.sh boot gate carrier-touch
           ./qemu/accurate.sh boot gate devkit
+      # qemu_esp32's own checks of all three boards, on this tree: adds the
+      # SuperMini and the devkit's encoder-only Settings path (qemu/README.md)
+      - name: the three boards, by qemu_esp32's checks
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh" >/dev/null
+          if command -v ccache >/dev/null; then
+            export IDF_CCACHE_ENABLE=1 CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=400M
+          fi
+          ./qemu/boards.sh
+      - name: upload board check logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: qemu-boards-${{ github.run_id }}
+          path: |
+            build/qemu-boards/run/*/*.log
+            build/qemu-boards/run/*/*.txt
+            build/qemu-boards/run/*/*.ppm
+          if-no-files-found: ignore
+          retention-days: 14
       - name: build hybrid carrier-touch UART bridge firmware
         timeout-minutes: 20
         shell: bash

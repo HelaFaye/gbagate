@@ -515,7 +515,7 @@ the devkit, the ST7735.
 
 qemu/README.md lists the bugs this has found.
 
-The current pin is `14147077e6a2961a0e92013948186252ea794720`. Since `662e627`, QEMU adds the ICM-45686 model correction (patch 0027): 20-bit gyro sensitivity scaling and FIFO data becoming available from power-up. Its SlimeVR SuperMini test verifies two sensors' calibration and rotation independently. The gbagate carrier-touch and devkit integration checks are rerun against this pin by CI.
+The current pin is `c9c24771bc6ea6e86dd4ded26f1f4df612d8e683` (branch `claude/determined-cray-ubv8bw`). Since `14147077`, QEMU adds an SDR model of the S3's radio (0028), a GPIO logic analyzer writing VCD for PulseView (0029), I2SPI and fan-hub models for SlimeVR (0030, 0031, 0033), CCOUNT at the clock the SYSTEM registers select (0032, 0034), and the UART, RMT, LEDC, GP-SPI and I2C signals driven onto their pins (0035-0039). None of these changed a gbagate result. CI reruns the carrier-touch and devkit checks, the two-adapter overworld, the mGBA regression and `qemu/boards.sh` (the fork's own three-board checks, the SuperMini included) against this pin.
 
 **Still needed before the test can run.** First, from the emulator (watch
 the fork for these):

@@ -49,6 +49,23 @@ and in the log. Screenshots land in `build/hw-gate-<board>/accurate/`.
 CI runs both boards (the `emulator` job), with the QEMU build cached per fork
 commit.
 
+```
+./qemu/boards.sh                               # or: boards.sh supermini
+```
+
+This runs qemu_esp32's own checks of gbagate (`firmware/gbagate/boards_check.py`
+in the clone `accurate.sh build` makes) against this tree rather than the
+commit the fork tests. It covers all three boards: the SuperMini's mini image
+(button expander at 0x21, a press of "down" changes the screen), the devkit by
+its encoder alone (Settings > input to the five-way, then B leaves Settings),
+and the touch carrier; on every board all tasks start, the card mounts, there
+is a picture and no panic or reset. It needs ESP-IDF exported and `make rom`.
+Its logs land in `build/qemu-boards/`. CI runs it after the boot checks.
+
+The QMP socket lives under `build/`; a checkout path long enough to push it past
+the 108-byte Unix socket limit fails with `OSError: [Errno 22]` at the QMP
+greeting. Use a shorter path (a symlink works).
+
 It has already found two firmware bugs:
 - The ST7735 driver sent each pixel low byte first, so every colour on the
   glass was wrong.
