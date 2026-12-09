@@ -29,7 +29,7 @@ FLASH = os.environ.get('GBAGATE_HYBRID_FLASH',
 
 
 class Adapter:
-    BASE_PORT = 5600
+    BASE_PORT = int(os.environ.get('GBAGATE_MMO_PORT', '5600'))   # board i: +10 i (link), +1 (server)
 
     def __init__(self, i, out, flash=FLASH):
         self.i = i

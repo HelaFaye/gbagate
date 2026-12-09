@@ -11,7 +11,10 @@
  *     a time, turned in place, placed again after a stall or a warp, and
  *     removed when they leave;
  *   - commands go to the agent no faster than its mailbox has room for: its
- *     MMO_STATE says how many it has received and how many slots are free.
+ *     MMO_STATE says how many it has received and how many slots are free;
+ *   - the server's MN_PLACE (a step of ours it refused: the tile was another
+ *     player's) becomes MMO_PLACE, ahead of the queue and outside the
+ *     credits; only the newest one is kept.
  *
  * When this board's own player changes map, the game has dropped every
  * figure: the queue is emptied and the players on the new map are spawned
@@ -73,7 +76,11 @@ typedef struct {
     uint8_t     free;            /* its mailbox slots free, last said */
     bool        agent_seen;
 
-    uint32_t    words, states, commands, overflows;
+    bool        place_pending;   /* an MN_PLACE not yet sent on       */
+    mmo_state_t place;
+
+    uint32_t    words, states, commands, overflows, places;
+    int         max_queued;      /* the queue's high-water mark      */
 } mmo_relay_t;
 
 /* Says MN_HELLO through send. */

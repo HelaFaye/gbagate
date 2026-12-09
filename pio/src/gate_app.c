@@ -25,6 +25,7 @@
 #include "freertos/task.h"   /* vTaskDelay */
 #include "freertos/semphr.h"
 #include "esp_rom_sys.h"     /* esp_rom_delay_us, for the memory agent */
+#include "esp_cpu.h"         /* esp_cpu_get_cycle_count: the relay's cost */
 
 #include "chipdb.h"
 #include "chipgate.h"
@@ -513,10 +514,35 @@ static volatile bool     s_mmo_on;
 static SemaphoreHandle_t s_mmo_lock;
 static void novaboot_gather(ui_novaboot_t *o);   /* for the mode's page */
 
+/* The relay's cost, in CPU cycles under its lock (the part of the board's
+ * work that grows with the players in sight): for the scale test's stats
+ * line (mode_tick_novaboot), measured with the lock held. */
+static uint64_t s_mmo_cycles;
+static uint32_t s_mmo_cycles_max;
+static uint32_t s_mmo_stats_ms;
+
+static inline void mmo_cost(uint32_t c0) {
+    const uint32_t d = esp_cpu_get_cycle_count() - c0;
+    s_mmo_cycles += d;
+    if (d > s_mmo_cycles_max) {
+        s_mmo_cycles_max = d;
+    }
+}
+
 /* The server's transport: the hybrid emulator image's UART tunnel
  * (port/esp32s3/mmo_uart_esp32s3.c). Weak: no other image has one. */
 void mmo_net_send(const mn_msg_t *m);
 __attribute__((weak)) void mmo_net_send(const mn_msg_t *m) { (void)m; }
+
+/* The board is the agent's Multi-Play parent and sets the link's pace: a
+ * transfer every NOVABOOT_LINK_PERIOD_US at most, 12 a frame (a frame is
+ * 16743 us). Six a frame fell behind with 16 players in sight, 12 kept up
+ * (test/mgba/novaboot_scale.py, doc/MMO.md). The PHY's (gba_link_esp32s3.c);
+ * weak, a no-op, where there is none (the QEMU images, where the test's
+ * cable stands in for it). */
+#define NOVABOOT_LINK_PERIOD_US 1395u
+void gba_link_gate_parent(uint32_t period_us);
+__attribute__((weak)) void gba_link_gate_parent(uint32_t period_us) { (void)period_us; }
 
 static void mmo_send(void *ctx, const mn_msg_t *m) {
     (void)ctx;
@@ -528,7 +554,9 @@ void mmo_from_server(const mn_msg_t *m) {
         return;
     }
     xSemaphoreTake(s_mmo_lock, portMAX_DELAY);
+    const uint32_t c0 = esp_cpu_get_cycle_count();
     mmo_relay_net(&s_mmo, m);
+    mmo_cost(c0);
     xSemaphoreGive(s_mmo_lock);
 }
 
@@ -566,7 +594,9 @@ void gba_link_service(void) {
 
     if (s_mmo_on) {
         xSemaphoreTake(s_mmo_lock, portMAX_DELAY);
+        const uint32_t c0 = esp_cpu_get_cycle_count();
         uint16_t back = mmo_relay_word(&s_mmo, from_game);
+        mmo_cost(c0);
         xSemaphoreGive(s_mmo_lock);
         src->stage(back);
         s_transfers++;
@@ -1918,8 +1948,12 @@ static bool mode_enter_novaboot(void *ctx, cg_game_t game, bool has_game) {
     }
     xSemaphoreTake(s_mmo_lock, portMAX_DELAY);
     mmo_relay_init(&s_mmo, mmo_send, NULL);    /* says hello to the server */
+    s_mmo_cycles = 0;
+    s_mmo_cycles_max = 0;
+    s_mmo_stats_ms = 0;
     s_mmo_on = true;
     xSemaphoreGive(s_mmo_lock);
+    gba_link_gate_parent(NOVABOOT_LINK_PERIOD_US);
     ESP_LOGI(TAG, "novaboot: the agent's words to the server");
     return true;
 }
@@ -1927,9 +1961,43 @@ static bool mode_enter_novaboot(void *ctx, cg_game_t game, bool has_game) {
 static void mode_exit_novaboot(void *ctx) {
     (void)ctx;
     s_mmo_on = false;
+    gba_link_gate_parent(0);       /* the gate is a child again */
 }
 
-static void mode_tick_novaboot(void *ctx) { (void)ctx; }
+/* Every two seconds, the relay's counters on the console: what the scale
+ * test (test/mgba/novaboot_scale.py) reads, and a bench log on a board.
+ * The counts run on; max_queued and max_cycles are since the line before. */
+static void mode_tick_novaboot(void *ctx) {
+    (void)ctx;
+    const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
+    if (!s_mmo_on || !s_mmo_lock || now - s_mmo_stats_ms < 2000) {
+        return;
+    }
+    s_mmo_stats_ms = now;
+    xSemaphoreTake(s_mmo_lock, portMAX_DELAY);
+    int here = 0;
+    for (int i = 0; i < MMO_MAX_PLAYERS; i++) {
+        here += s_mmo.peer[i].shown;
+    }
+    const uint32_t words = s_mmo.words, commands = s_mmo.commands, overflows = s_mmo.overflows;
+    const uint32_t bad = s_mmo.rx.bad, places = s_mmo.places;
+    const int queued = mmo_relay_pending(&s_mmo), max_queued = s_mmo.max_queued;
+    const uint64_t cycles = s_mmo_cycles;
+    const uint32_t cycles_max = s_mmo_cycles_max;
+    s_mmo.max_queued = 0;                   /* the high-water marks: per line */
+    s_mmo_cycles_max = 0;
+    xSemaphoreGive(s_mmo_lock);
+    /* used only by the log, which a build can compile out */
+    (void)here; (void)words; (void)commands; (void)overflows; (void)bad; (void)places;
+    (void)queued; (void)max_queued; (void)cycles; (void)cycles_max;
+    ESP_LOGI(TAG, "novaboot stats: here %d words %lu commands %lu queued %d max_queued %d "
+             "overflows %lu bad %lu places %lu relay_cycles %llu max_cycles %lu "
+             "heap_free %lu heap_min %lu",
+             here, (unsigned long)words, (unsigned long)commands, queued, max_queued,
+             (unsigned long)overflows, (unsigned long)bad, (unsigned long)places,
+             (unsigned long long)cycles, (unsigned long)cycles_max,
+             (unsigned long)esp_get_free_heap_size(), (unsigned long)esp_get_minimum_free_heap_size());
+}
 
 static void novaboot_gather(ui_novaboot_t *o) {
     memset(o, 0, sizeof *o);

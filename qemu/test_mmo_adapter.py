@@ -9,7 +9,8 @@ The model GBA keeps the in-game agent's contract (test/mgba/mmo_agent.py,
 and test/test_mmo.c's model): its player's MMO_STATE out, the board's
 commands into a mailbox of eight, run in order, a walk holding back what
 follows it for 16 frames, a spawn only for its own map, the mailbox emptied
-on a change of map. The words go through the real link_proto bridge on
+on a change of map, and MMO_PLACE (outside the mailbox): its player put
+where the server has it, on its own map. The words go through the real link_proto bridge on
 UART1, the relay (src/mmo_relay.c) in the firmware, and the server tunnel on
 UART2. test/mgba/novaboot_adapter.py does the same with Emerald.
 
@@ -21,8 +22,12 @@ Checked:
     on their tile facing their way;
   - one goes to another map: the other's figure of them goes, and comes back
     where they are when they return;
+  - collisions: both step onto the same free tile in the same frame; the
+    server takes one, refuses the other and puts it back, and each sees the
+    other where they are, never on one tile; at different elevations (a
+    bridge over a path) both steps stand;
   - nothing lost: no mailbox overflow, no bad frame at either end, no
-    resent word, nothing refused by the server.
+    resent word.
 """
 import os
 import sys
@@ -95,6 +100,7 @@ class ModelGBA:
         self.fig = {}                     # lid -> [x, y, facing, busy]
         self.tx = []
         self.said = None
+        self.placed = 0
 
     def word_out(self):
         return self.tx.pop(0) if self.tx else 0
@@ -102,6 +108,10 @@ class ModelGBA:
     def word_in(self, w):
         f = self.rx.word(w)
         if not f:
+            return
+        if f[0] == 6:                                   # MMO_PLACE: not a mailbox command
+            if len(f[1]) == 4 and f[1][0] == (self.map[0] << 8 | self.map[1]):
+                self.x, self.y, self.placed = f[1][1], f[1][2], self.placed + 1
             return
         self.received = (self.received + 1) & 0x7FFF
         if len(self.mb) >= self.MB:
@@ -153,13 +163,20 @@ class ModelGBA:
 
 # ---- the run ------------------------------------------------------------------
 
-def frames(boards, gbas, srv, n, per=6, step=None):
+PER_FRAME = 12      # link transfers a frame: the board's pace (NOVABOOT_LINK_PERIOD_US)
+
+
+def frames(boards, gbas, srv, n, per=PER_FRAME, step=None):
+    """The board is the parent: its word goes first in a transfer, so the
+    GBA gets the word the board answered the transfer before."""
     for f in range(n):
         if step:
             step(f)
         for b, g in zip(boards, gbas):
             for _ in range(per):
-                g.word_in(b.transfer(g.word_out()))
+                w = g.word_out()
+                g.word_in(getattr(b, 'parent_word', 0))
+                b.parent_word = b.transfer(w)
             g.frame()
         srv.poll(0)
 
@@ -238,11 +255,36 @@ def main(out):
         check('and A sees B where B is', gbas[0].figure(1) == (gbas[1].x, gbas[1].y, gbas[1].facing),
               gbas[0].figure(1))
 
+        # Collisions: both step onto the free tile between them at once.
+        a, b = gbas
+        a.x, a.y, b.x, b.y = 7, 9, 9, 9
+        frames(boards, gbas, srv, 40)
+        a.x, a.facing, b.x, b.facing = 8, 4, 8, 3
+        frames(boards, gbas, srv, 60)
+        refused = [x.refused for x in srv.boards]
+        check('both step onto one tile: the server refuses one (%s)' % refused, sorted(refused) == [0, 1], refused)
+        check('... puts it back where it was, and the other keeps the tile',
+              sorted([(a.x, a.y), (b.x, b.y)]) == [(8, 9), (9, 9)] or sorted([(a.x, a.y), (b.x, b.y)]) == [(7, 9), (8, 9)],
+              [(a.x, a.y), (b.x, b.y)])
+        check('... told once, outside the mailbox', a.placed + b.placed == 1, (a.placed, b.placed))
+        check('... and each sees the other where they are',
+              a.figure(1)[:2] == (b.x, b.y) and b.figure(0)[:2] == (a.x, a.y), (a.figure(1), b.figure(0)))
+        # A bridge: at elevations that do not collide, one tile holds both.
+        a.x, a.y, b.x, b.y = 7, 9, 9, 9
+        frames(boards, gbas, srv, 40)
+        b.elev = 4
+        a.x, b.x = 8, 8
+        frames(boards, gbas, srv, 60)
+        check('at elevations 3 and 4 both steps stand', (a.x, b.x) == (8, 8) and sum(x.refused for x in srv.boards) == 1,
+              ((a.x, b.x), [x.refused for x in srv.boards]))
+
         check('no agent mailbox overflowed', not any(g.overflow for g in gbas),
               [g.overflow for g in gbas])
         check('no bad frame reached a GBA', not any(g.rx.bad for g in gbas), [g.rx.bad for g in gbas])
         check('none reached the server', srv.bad_frames() == 0, srv.bad_frames())
         check('no word had to be sent again', not any(b.resent for b in boards), [b.resent for b in boards])
+        check('the server sent every message whole', not any(x.send_failed for x in srv.boards),
+              [x.send_failed for x in srv.boards])
         print('    %s words; server: %s in, %s out' % ([b.words for b in boards], srv.received, srv.sent))
         for b in boards:
             b.shot(os.path.join(out, 'board%d-novaboot.ppm' % b.i))

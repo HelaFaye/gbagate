@@ -16,6 +16,9 @@
  *   MN_PLAYER   another player, where the server last saw them: pid, state.
  *               Sent when it changes, for players on the same map.
  *   MN_GONE     pid: no longer on this board's map, or no longer playing
+ *   MN_PLACE    where this board's player is, as the server has it: a step
+ *               it refused (onto a tile another player holds), so the
+ *               player is put back there
  */
 
 #ifndef MMO_NET_H
@@ -38,6 +41,7 @@ typedef enum {
     MN_WELCOME = 0x81,
     MN_PLAYER  = 0x82,
     MN_GONE    = 0x83,
+    MN_PLACE   = 0x84,
 } mn_type_t;
 
 /* Where a player is: what MMO_STATE carries, as the server sees it. */
@@ -61,7 +65,7 @@ typedef struct {
     uint8_t     pid;        /* MN_WELCOME, MN_PLAYER, MN_GONE         */
     uint8_t     max;        /* MN_WELCOME                             */
     uint8_t     version;    /* MN_HELLO                               */
-    mmo_state_t st;         /* MN_STATE, MN_PLAYER                    */
+    mmo_state_t st;         /* MN_STATE, MN_PLAYER, MN_PLACE          */
 } mn_msg_t;
 
 #define MN_MAX_FRAMED 48

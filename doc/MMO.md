@@ -287,13 +287,13 @@ more set-up before this point. Once it runs, the test checks:
 - one wins and one loses;
 - both come back to the same overworld spot.
 
-**Open question: should other players be solid?** As object events they
-are, so a player standing on a doormat blocks the door for everyone, and a
-crowd can wall a corridor off. The test's players step off the mat. An
-MMO usually lets players pass through each other. Here that means a
-figure the player's own movement ignores: one of the game's collision
-checks (`GetCollisionAtCoords` and the object-event collision under it),
-patched in RAM by the loader to skip figures.
+**Other players are solid** (decided December 2026). As object events
+they already block the player, as the game's own NPCs do; a player standing
+on a doormat blocks the door, and a crowd can wall a corridor off (the
+tests' players step off the mat). What the game cannot see is a race: a
+figure is drawn about a step late, so two players can step onto the same
+free tile at once, each game seeing it empty. The server settles it
+(Netcode, "Authority"; "Collisions" under Through the emulated adapter).
 
 What it took:
 - **Not `gMain.callback2`.** The overworld's input (`CB1_Overworld`) only
@@ -332,7 +332,8 @@ Emerald (agent)  --link words-->  board: Link: NovaBoot  --mmo_net-->  server
   - The agent sends `MMO_STATE`: its player, plus how many commands it has
     received and how many mailbox slots are free.
   - The board sends the commands the agent already runs: `MMO_SPAWN` (for
-    one map), `MMO_MOVE` and `MMO_REMOVE`.
+    one map), `MMO_MOVE` and `MMO_REMOVE`; and `MMO_PLACE`, its own player
+    put back after a refused step (Collisions, below).
 - **The relay** (`src/mmo_relay.c`) is the server stand-in's logic, moved
   to the board, as section 3 says. It spawns a figure when a player arrives
   on this map, walks it a step at a time, turns it in place, places it
@@ -344,7 +345,7 @@ Emerald (agent)  --link words-->  board: Link: NovaBoot  --mmo_net-->  server
 - **Board to server** (`src/mmo_net.h`): SLIP frames with a CRC.
   - Board to server: `MN_HELLO`, and `MN_STATE` on every change.
   - Server to board: `MN_WELCOME` (a player id), `MN_PLAYER` for the
-    players on this board's map, and `MN_GONE`.
+    players on this board's map, `MN_GONE`, and `MN_PLACE` (a refused step).
   - Interest is the map; chunks come when maps get crowded.
 - **The mode:** Link: NovaBoot (a working name) in the Link chooser. It is offered only
   where the board has a way to the server (`HW_CAP_SERVER`). Today that is
@@ -382,7 +383,20 @@ Tested:
 
 **The agent's SIO driver.** The agent is a Multi-Play child (slot 1) on
 the board's cable; the board is the parent (slot 0) and clocks every
-transfer. Its serial interrupt handler takes the board's word from
+transfer. GBATEK, SIO Multi-Player Mode: the unit whose SI is low is the
+parent, and the board as parent holds its SO, the GBA's SI, high. The
+parent "blindly sends data regardless of whether childs have already
+processed old data/supplied new data", so the board keeps the pace: the
+PHY (`port/esp32s3/gba_link_esp32s3.c`, the gate client as parent, set by
+`gba_link_gate_parent()` on entering the mode) starts a transfer once the
+relay has staged its next word, SD reads high (every unit ready: a GBA not
+in Multi-Play does not drive it) and `NOVABOOT_LINK_PERIOD_US` has passed
+since the last, twelve a frame; a transfer no child answered (FFFFh) is
+not passed on, and the same word goes again. Until 9 December 2026 the
+firmware left the gate a child here, and the GBA would have come up as the
+parent: the tests' cable had the board as parent, which is how this was
+missed. The board as parent is not yet run on a board or on qemu_esp32's
+pins. The agent's serial interrupt handler takes the board's word from
 SIOMULTI0 into a 128-word ring and loads its next word, or idle, into
 SIOMLT_SEND; framing and the mailbox stay at frame time, in the task.
 Emerald installs its own `SerialCB` as the serial callback at boot and
@@ -401,11 +415,39 @@ the board does not yet know the game took it.
 Stand-ins, said as such:
 - The cable: each mGBA core is alone on its own cable under an outside
   parent (`test/mgba/mgba_multi.c`, external-parent mode). Each transfer
-  latches the GBA's SIOMLT_SEND, exchanges it for the board's word through
-  the board's bridge, and completes with mGBA's own cycle count and the
-  serial interrupt; the script sets the pace, six transfers a frame.
+  latches the GBA's SIOMLT_SEND and sends it to the board through the
+  board's bridge, carries the word the board answered the transfer before
+  (the parent's word goes first, so it cannot answer this one), and
+  completes with mGBA's own cycle count and the serial interrupt. A GBA not
+  in Multi-Play is not passed to the board. The script keeps the board's
+  pace, twelve transfers a frame.
 - The server tunnel is a UART. A board's own network, WiFi as Link: Online
   has, is to come, and until then no real board offers the mode.
+
+**Collisions.** The server owns positions. A step onto a tile another
+player holds, on the same map and at an elevation the game would call a
+collision (equal, or either 0 or 15: `AreElevationsCompatible`), is
+refused: it is not passed on, and that board is sent `MN_PLACE` with the
+tile the server has. The relay sends it on as `MMO_PLACE`, ahead of the
+queued commands and outside the mailbox's credits; only the newest one is
+kept. Once its player stands still (the game's own test,
+`gPlayerAvatar.tileTransitionState`), the agent puts the player back with
+`MovePlayerToMapCoords` and moves the camera and map with
+`MoveCameraAndRedrawMap`. Until the board reports its player back on that
+tile, every step it reports is refused the same way, so a refused player
+cannot walk on past the one it bumped into. A warp is not checked: the
+server has no map data yet, nor any collision but players'.
+
+Tested: `test_mmo` (the place goes ahead of a full queue, outside the
+credits, the newest of two, not for another map); `test_mmo_adapter.py`
+(both model players onto one tile at once: one refused and put back, each
+sees the other in place; at elevations 3 and 4 both stand);
+`novaboot_adapter.py` (two Emeralds step onto the tile between them in the
+same frame: the server takes one, the other game puts its player back, its
+camera and map with it, and each shows the other where they are). Each
+fails with the relay holding the place behind the queue, the server's
+check off, or the agent ignoring the place: without it both Emeralds'
+players end on one tile.
 
 Found on the way: each link transfer through QEMU's TCP serial sockets
 took 25-50 ms. Nagle's algorithm met delayed ACKs, and the UART transport
@@ -511,7 +553,8 @@ Still to do:
   which a word a frame carries (`test_mmo`). 59 are about four. Figures can
   take a cheaper message than tier 1 -- a 1-byte index and 2 bits of
   direction, or position snapshots every few frames -- or the agent takes
-  more words a frame. Measure it in the scale test below before choosing.
+  more words a frame. The scale test below chose the latter: twelve
+  transfers a frame carry 15 figures at walking pace.
 
 ## How many players in sight: the scale test
 
@@ -571,6 +614,46 @@ route. For each N, measure:
 
 The limit is the first N where any of these crosses its line. The table
 above says where to look first.
+
+### Results so far (9 December 2026)
+
+`test/mgba/novaboot_scale.py`: one Emerald through the hybrid touch
+carrier on qemu_esp32 (the board's own relay, the agent on the GBA's serial
+port), and a crowd of N - 1 players the test server walks at walking pace on
+random routes over the passable tiles of one screen of Littleroot Town,
+their steps checked for collisions like anyone's: N players in sight,
+the GBA's own among them. 480 frames for each N.
+"Late" is the share of samples with a figure more than a step behind its
+player; the limit is the first N over 5% late, two steps behind, a figure
+not drawn, or any overflow or bad frame.
+
+| what changed | N=8 | N=12 | N=16 |
+|---|---|---|---|
+| 6 transfers a frame, each step at walking pace | 0% | 18.9% | 70.2% |
+| 6 a frame, a figure with another step queued catches up at run speed | 0% | 0.6% | 30.3% |
+| 12 a frame, the same (the pace chosen) | 0% | 0% | 0% |
+| 12 a frame, the board as parent (its word from the transfer before) | 0% | 0% | 0% |
+
+What the steps showed:
+- **The figures.** A figure played each step at walking pace, 16 frames,
+  and only then took its next: a figure behind could never catch up. Now
+  the agent plays a step at run speed (8 frames, `WALK_FAST_*`) while the
+  same figure has another queued behind it, and per figure in order.
+- **The link.** At six transfers a frame the steps of 15 figures did not
+  fit; at twelve they do, with the worst lag one step at every N. The
+  board's PHY clocks twelve (`NOVABOOT_LINK_PERIOD_US`); a transfer of
+  two units at 115200 bd takes about 0.4 ms of the 1.4 ms between them.
+- **The board.** No overflow, no bad frame, the heap flat. The relay's
+  queue for the agent (`MMO_QUEUE`, 32 commands) peaks at about two
+  commands a figure: 15 at N=8, 22 at N=12, 31 at N=16. That is
+  the next limit: past it a player's step is dropped and its position is
+  sent again once there is room (`resync`), so a figure jumps. Its cycle
+  counts are QEMU's (`-icount`) and include time the relay's task was
+  preempted holding the lock; they are for comparing N, not for reading.
+
+No figure went undrawn at any N. N=16 is 15 figures, every object event
+Emerald has for them (tier 1 above): more players in sight need the
+sprite-only figures of tier 2, which the agent does not draw yet.
 
 ## Custom maps: authoring, format, loading
 

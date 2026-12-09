@@ -377,9 +377,13 @@ static void boards_step(void) {
  * start the child's SIOMLT_SEND is latched and exchanged for the parent's
  * word, all four slots read FFFFh with Busy set; at its end (mGBA's cycles
  * for two units at 115200 bd) SIOMULTI0-3 hold parent, child, FFFFh, FFFFh,
- * the ID is 1 and the child takes its serial interrupt if enabled. A child
- * not in Multi-Play mode is not on the bus: the parent's transfer still
- * happens, with FFFFh for it. ---------------------------------------------- */
+ * the ID is 1 and the child takes its serial interrupt if enabled. The
+ * parent sends first, so its word is the one the board staged after the
+ * transfer before (gba_link_esp32s3.c, the gate as parent): the callback's
+ * answer to this transfer goes out in the next. A child not in Multi-Play
+ * mode is not on the bus: the parent's transfer still happens, reads FFFFh
+ * for it, and the board, seeing no child, does not take it (the callback is
+ * not called) and sends the same word again. ------------------------------ */
 
 typedef uint16_t (*ext_fn)(int core, uint16_t child_word);
 static bool     g_ext, g_ext_clock;
@@ -387,6 +391,7 @@ static ext_fn   g_ext_cb;
 static uint32_t g_ext_gap_q;
 static struct cable KX[MAXC];
 static uint32_t g_ext_absent[MAXC];
+static uint16_t g_ext_next[MAXC];   /* the parent's word for the next transfer */
 
 static void ext_cable(int i) {
     struct GBA *g = gba(i);
@@ -395,10 +400,10 @@ static void ext_cable(int i) {
     if (multi) g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~0x000C) | 0x0004 | 0x0008);
     if (!k->busy && g_ext_clock && g_quantum >= k->next_q) {
         k->next_q = g_quantum + g_ext_gap_q;
-        const uint16_t mine = multi ? g->memory.io[REG_SIOMLT_SEND >> 1] : 0xFFFF;
-        const uint16_t theirs = g_ext_cb(i, mine);
         if (!multi) { g_ext_absent[i]++; k->transfers++; return; }
-        k->words[0] = theirs;
+        const uint16_t mine = g->memory.io[REG_SIOMLT_SEND >> 1];
+        k->words[0] = g_ext_next[i];
+        g_ext_next[i] = g_ext_cb(i, mine);
         k->words[1] = mine;
         k->words[2] = k->words[3] = 0xFFFF;
         g->sio.siocnt |= 0x0080;
@@ -685,6 +690,7 @@ void m_ext_mode(ext_fn cb, uint32_t gap_quanta) {
     g_ext_cb = cb;
     g_ext_gap_q = gap_quanta ? gap_quanta : 1;
     memset(KX, 0, sizeof KX);
+    memset(g_ext_next, 0, sizeof g_ext_next);
 }
 
 void m_ext_clock(int on) {

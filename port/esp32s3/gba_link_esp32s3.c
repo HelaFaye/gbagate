@@ -37,6 +37,10 @@
  *
  * Roles on the ESP32-S3
  * ---------------------
+ * The gate client is a child unless gba_link_gate_parent() says otherwise:
+ * Link: NovaBoot's in-game agent is a child on the board's cable, and the
+ * board, its parent, sets the pace (doc/MMO.md).
+ *
  * Child: a GPIO interrupt on SC falling, on core 1, IRAM, does the whole
  * exchange (~330 us) -- the answer must already be staged, so the client is
  * asked for it right after the previous word completes (see link_phy.h for
@@ -187,6 +191,12 @@ static portMUX_TYPE            s_mux = portMUX_INITIALIZER_UNLOCKED;
 /* Counters for the diagnostics screen. */
 static volatile uint32_t s_words_done, s_rx_dropped, s_late_stage;
 static volatile bool     s_stage_fresh;
+
+/* The gate client as parent: a transfer every s_gate_period_us at most; 0
+ * makes it a child. s_gate_absent counts transfers no child answered. */
+static volatile uint32_t s_gate_period_us;
+static volatile uint32_t s_gate_absent, s_gate_not_ready;
+static uint32_t          s_gate_next;             /* cycle count: the next may start */
 
 /* ---- four players on the carrier's chain (src/mp_bus.c, doc/CARRIER.md) ---------- */
 
@@ -375,6 +385,51 @@ static void IRAM_ATTR phy_task(void *arg) {
             continue;
         }
 
+        if (mode == GBL_PHY_MASTER && s_owner == OWNER_GATE) {
+            /* GBATEK, SIO Multi-Player Mode: "The parent unit blindly sends
+             * data regardless of whether childs have already processed old
+             * data/supplied new data", so the parent waits for the client's
+             * next word, and for SD high ("All GBAs Ready": a unit not in
+             * Multi-Play does not output it), and keeps to its period. The
+             * client's word comes first: gba_link_service() stages it, on
+             * this core at this priority, so wait for it blocked, not
+             * spinning; then what is left of the period. */
+            if (!s_stage_fresh) {
+                ulTaskNotifyTake(pdTRUE, 1);
+                continue;
+            }
+            const uint32_t now = esp_cpu_get_cycle_count();
+            const int32_t left = (int32_t)(s_gate_next - now);
+            if (left > 0) {
+                const uint32_t ms = (uint32_t)left / s_cyc_per_us / 1000u;
+                if (ms >= 2) vTaskDelay(pdMS_TO_TICKS(ms - 1));
+                wait_until(s_gate_next);
+            }
+            if (!pin_get(s_pin_sd)) {
+                s_gate_not_ready++;
+                vTaskDelay(1);
+                continue;
+            }
+            const uint32_t t0 = esp_cpu_get_cycle_count();
+            s_gate_next = t0 + s_gate_period_us * s_cyc_per_us;
+            const uint16_t tx = s_staged;
+            portENTER_CRITICAL(&s_mux);
+            const uint16_t rx = master_word(tx);
+            portEXIT_CRITICAL(&s_mux);
+            if (rx == GBA_WORD_EMPTY) {
+                /* No child answered: no transfer for the client, which
+                 * keeps its word for the next. (A child never sends FFFFh:
+                 * on the bus it is an empty slot.) */
+                s_gate_absent++;
+            } else {
+                s_stage_fresh = false;
+                s_last_tx = tx;
+                s_words_done++;
+                deliver(rx);
+            }
+            continue;
+        }
+
 #ifdef HAVE_MP4
         if (s_owner == OWNER_MP4) {
             words4_t tx, rx;
@@ -429,13 +484,14 @@ static void deliver(uint16_t rx) {
         return;
     }
     if (s_owner == OWNER_GATE) {
+        const bool parent = s_mode == GBL_PHY_MASTER;
         memset(&s_gate_last, 0, sizeof s_gate_last);
-        s_gate_last.word[0] = rx;
-        s_gate_last.word[1] = s_last_tx;
+        s_gate_last.word[0] = parent ? s_last_tx : rx;
+        s_gate_last.word[1] = parent ? rx : s_last_tx;
         s_gate_last.word[2] = GBA_WORD_EMPTY;
         s_gate_last.word[3] = GBA_WORD_EMPTY;
         s_gate_last.players = 2;
-        s_gate_last.self_id = 1;
+        s_gate_last.self_id = parent ? 0 : 1;
         xQueueOverwrite(s_gate_words, &rx);
     }
 }
@@ -459,13 +515,28 @@ void gba_link_yield(bool yield) {
     s_yielded = yield;
 }
 
-/* Wait for the parent's next word. The gate answers it through stage(). */
+/* The gate client's role from its next poll: parent, a transfer every
+ * period_us at most, or (0) child. */
+void gba_link_gate_parent(uint32_t period_us) {
+    s_gate_period_us = period_us;
+}
+
+/* Wait for the other side's next word. The gate answers it through stage():
+ * as child, in the parent's next transfer; as parent, in its own next one. */
 bool gba_link_poll(uint16_t *from_game, uint32_t timeout_ms) {
     if (s_owner == OWNER_GBLINK || s_yielded) {  /* a GB-Link host has the port */
         vTaskDelay(pdMS_TO_TICKS(timeout_ms));
         return false;
     }
-    if (s_owner != OWNER_GATE) set_mode(OWNER_GATE, GBL_PHY_SLAVE, false);
+    const gbl_phy_mode_t want = s_gate_period_us ? GBL_PHY_MASTER : GBL_PHY_SLAVE;
+    if (s_owner != OWNER_GATE || s_mode != want) {
+        set_mode(OWNER_GATE, want, false);
+        if (want == GBL_PHY_MASTER) {
+            s_gate_next = esp_cpu_get_cycle_count();   /* the first may start now */
+            s_staged = 0x0000;         /* the first word: nothing to say yet */
+            s_stage_fresh = true;
+        }
+    }
     uint16_t w;
     if (xQueueReceive(s_gate_words, &w, pdMS_TO_TICKS(timeout_ms)) != pdTRUE) return false;
     *from_game = w;
@@ -476,6 +547,7 @@ bool gba_link_poll(uint16_t *from_game, uint32_t timeout_ms) {
 void gba_link_stage(uint16_t word) {
     s_staged = word;
     s_stage_fresh = true;
+    if (s_mode == GBL_PHY_MASTER && s_owner == OWNER_GATE && s_task) xTaskNotifyGive(s_task);
 }
 
 void gba_link_last(gba_transfer_t *out) { *out = s_gate_last; }

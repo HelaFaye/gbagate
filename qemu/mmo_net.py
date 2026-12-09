@@ -6,7 +6,7 @@ SLIP-framed: END, type, body, CRC16-CCITT-FALSE over type and body (LE), END.
 import struct
 
 END, ESC, ESC_END, ESC_ESC = 0xC0, 0xDB, 0xDC, 0xDD
-HELLO, STATE, WELCOME, PLAYER, GONE = 0x01, 0x02, 0x81, 0x82, 0x83
+HELLO, STATE, WELCOME, PLAYER, GONE, PLACE = 0x01, 0x02, 0x81, 0x82, 0x83, 0x84
 
 
 def crc16(data):
@@ -58,6 +58,8 @@ def encode(mtype, pid=0, state=None, version=1, maxp=16):
         body = bytes([PLAYER, pid]) + state.pack()
     elif mtype == GONE:
         body = bytes([GONE, pid])
+    elif mtype == PLACE:
+        body = bytes([PLACE]) + state.pack()
     else:
         raise ValueError(mtype)
     raw = body + struct.pack('<H', crc16(body))
@@ -88,6 +90,8 @@ def decode(raw):
         return t, {'pid': b[0], 'state': State.unpack(b[1:])}
     if t == GONE and len(b) == 1:
         return t, {'pid': b[0]}
+    if t == PLACE and len(b) == 9:
+        return t, {'state': State.unpack(b)}
     return None
 
 

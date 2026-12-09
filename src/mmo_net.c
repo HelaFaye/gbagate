@@ -54,6 +54,7 @@ static size_t body(const mn_msg_t *m, uint8_t *p) {
     case MN_WELCOME: p[1] = m->pid; p[2] = m->max; return 3;
     case MN_PLAYER:  p[1] = m->pid; return 2 + put_state(p + 2, &m->st);
     case MN_GONE:    p[1] = m->pid; return 2;
+    case MN_PLACE:   return 1 + put_state(p + 1, &m->st);
     default:         return 0;
     }
 }
@@ -108,6 +109,7 @@ static bool decode(const uint8_t *p, size_t n, mn_msg_t *m) {
     case MN_WELCOME: if (n != 3) return false; m->pid = p[1]; m->max = p[2]; return true;
     case MN_PLAYER:  if (n != 11) return false; m->pid = p[1]; get_state(p + 2, &m->st); return true;
     case MN_GONE:    if (n != 2) return false; m->pid = p[1]; return true;
+    case MN_PLACE:   if (n != 10) return false; get_state(p + 1, &m->st); return true;
     default:         return false;
     }
 }

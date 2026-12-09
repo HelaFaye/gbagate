@@ -21,6 +21,8 @@
  *   board -> GBA  MMO_SPAWN    a remote player's figure, on a map
  *                 MMO_MOVE     a held movement for a figure (walk, face)
  *                 MMO_REMOVE   a figure goes
+ *                 MMO_PLACE    the agent's own player, put back where the
+ *                              server has it (a refused step)
  */
 
 #ifndef MMO_LINK_H
@@ -42,6 +44,7 @@ typedef enum {
     MMO_SPAWN  = 3,
     MMO_MOVE   = 4,
     MMO_REMOVE = 5,
+    MMO_PLACE  = 6,
 } mmo_type_t;
 
 /*
@@ -56,6 +59,9 @@ typedef enum {
  * MMO_SPAWN  lid, gfx, x, y, elevation, map group << 8 | map num
  * MMO_MOVE   lid, movement action (MOVEMENT_ACTION_*)
  * MMO_REMOVE lid
+ * MMO_PLACE  map group << 8 | map num, x, y, facing: outside the mailbox and
+ *            its credits (the agent keeps the newest one, and acts on it
+ *            once its player stands still, on that map)
  */
 typedef struct {
     uint8_t  type;

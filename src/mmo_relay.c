@@ -48,6 +48,9 @@ static bool push(mmo_relay_t *r, uint8_t type, int n, const uint16_t *w) {
     m->n = (uint8_t)n;
     memcpy(m->w, w, (size_t)n * sizeof *w);
     r->qn++;
+    if (r->qn > r->max_queued) {
+        r->max_queued = r->qn;
+    }
     return true;
 }
 
@@ -208,6 +211,18 @@ static uint16_t next_word(mmo_relay_t *r) {
     if (r->out_i < r->out_n) {
         return r->out[r->out_i++];
     }
+    if (r->place_pending && r->agent_seen) {   /* put our player back: first */
+        const mmo_state_t *s = &r->place;
+        mmo_msg_t m = { .type = MMO_PLACE, .n = 4,
+                        .w = { map_word(s), (uint16_t)s->x, (uint16_t)s->y, s->facing } };
+        r->place_pending = false;
+        r->out_n = mmo_encode(&m, r->out, (int)(sizeof r->out / sizeof r->out[0]));
+        r->out_i = 0;
+        r->places++;
+        if (r->out_n > 0) {
+            return r->out[r->out_i++];
+        }
+    }
     for (int p = 0; p < MMO_MAX_PLAYERS && r->qn < MMO_QUEUE - 2; p++) {
         if (r->peer[p].resync && p != r->pid) {
             show(r, p);
@@ -270,6 +285,10 @@ void mmo_relay_net(mmo_relay_t *r, const mn_msg_t *m) {
             r->peer[m->pid].st = m->st;
             show(r, m->pid);
         }
+        break;
+    case MN_PLACE:
+        r->place = m->st;
+        r->place_pending = true;
         break;
     case MN_GONE:
         if (m->pid < MMO_MAX_PLAYERS && m->pid != r->pid) {

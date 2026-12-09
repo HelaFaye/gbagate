@@ -107,6 +107,12 @@ static void test_net(void) {
     check("a corrupt one is dropped", got, 0);
     check("and counted", rx.bad, 1);
 
+    mn_msg_t pl = { .type = MN_PLACE, .st = { .group = 0, .num = 9, .x = 17, .y = 20, .facing = 3, .elevation = 3 } };
+    n = mn_encode(&pl, buf, sizeof buf);
+    got = 0;
+    for (size_t i = 0; i < n; i++) got += mn_rx_byte(&rx, buf[i], &out);
+    check("a place", got == 1 && out.type == MN_PLACE && out.st.x == 17 && out.st.y == 20 && out.st.facing == 3, 1);
+
     mn_msg_t s = { .type = MN_STATE, .st = { .group = 1, .num = 4, .x = -3, .y = 20, .facing = 2 } };
     n = mn_encode(&s, buf, sizeof buf);
     got = 0;
@@ -136,6 +142,7 @@ typedef struct {
     int said_free;
     mmo_state_t said;
     bool said_once;
+    int placed;          /* MMO_PLACEs acted on */
 } agent_t;
 
 static void agent_init(agent_t *a, mmo_state_t me) {
@@ -162,6 +169,15 @@ static uint16_t agent_word(agent_t *a) {
 
 static void agent_hear(agent_t *a, uint16_t w) {
     if (!mmo_rx_word(&a->rx, w)) return;
+    if (a->rx.msg.type == MMO_PLACE) {          /* outside the mailbox and its count */
+        const uint16_t *p = a->rx.msg.w;
+        if (a->rx.msg.n == 4 && p[0] == (uint16_t)(a->me.group << 8 | a->me.num)) {
+            a->me.x = (int16_t)p[1];
+            a->me.y = (int16_t)p[2];
+            a->placed++;
+        }
+        return;
+    }
     if (a->mbn >= MB) {
         a->overflow++;
         return;
@@ -390,6 +406,63 @@ static void test_crowd(void) {
 
 /* Two states that say the same, whatever their padding holds, are equal;
  * any one field different, and they are not. */
+/* ---- a refused step: MN_PLACE to MMO_PLACE -------------------------------- */
+
+static void test_place(void) {
+    printf("a refused step: the server puts the player back\n");
+    server_t srv = { .n = 0 };
+    mmo_relay_t r;
+    mmo_relay_init(&r, to_server, &srv);
+    mn_msg_t w = { .type = MN_WELCOME, .pid = 0, .max = 16 };
+    mmo_relay_net(&r, &w);
+    agent_t a;
+    agent_init(&a, (mmo_state_t){ .group = 0, .num = 9, .x = 17, .y = 20, .facing = 1, .elevation = 3 });
+    run(&r, &a, 20, 1);                            /* its first state reaches the board */
+
+    /* Fifteen players arrive at once: a long queue of commands. */
+    for (int p = 1; p < 16; p++)
+        tell(&r, p, (mmo_state_t){ .group = 0, .num = 9, .x = (int16_t)(10 + p), .y = 10, .facing = 1 });
+    const int queued = mmo_relay_pending(&r);
+    a.me.x = 18;                                   /* our player steps right, */
+    run(&r, &a, 20, 1);
+    mn_msg_t pl = { .type = MN_PLACE, .st = { .group = 0, .num = 9, .x = 17, .y = 20, .facing = 4, .elevation = 3 } };
+    mmo_relay_net(&r, &pl);                        /* and the server refuses it */
+    const uint16_t credits = r.sent;
+    int frames = 0;
+    while (!a.placed && frames < 200) {
+        run(&r, &a, 1, 1);
+        frames++;
+    }
+    check("the agent is told where its player is", a.placed, 1);
+    check("... ahead of the queue (frames, at a word a frame)", frames <= 2 * (MMO_MAX_WORDS + 2), 1);
+    check("... with commands still queued behind it", mmo_relay_pending(&r) > 0 && queued > 10, 1);
+    check("... and outside the credits", r.sent == credits || (uint16_t)(r.sent - credits) <= 2, 1);
+    run(&r, &a, 20, 1);
+    check("its next state says where it was put", srv.sent[srv.n - 1].type == MN_STATE &&
+          srv.sent[srv.n - 1].st.x == 17 && srv.sent[srv.n - 1].st.y == 20, 1);
+    run(&r, &a, 600, 1);
+    check("the queued commands all arrive after it", mmo_relay_pending(&r), 0);
+    check("... every figure up", fig_at(&a, 1, 11, 10, 0) && fig_at(&a, 15, 25, 10, 0), 1);
+    check("... and no mailbox overflow", a.overflow, 0);
+
+    /* Two before the agent hears one: only the newest goes. */
+    mn_msg_t p1 = pl, p2 = pl;
+    p1.st.x = 30;
+    p2.st.x = 16;
+    mmo_relay_net(&r, &p1);
+    mmo_relay_net(&r, &p2);
+    run(&r, &a, 40, 1);
+    check("of two, the newest", a.me.x == 16 && a.placed == 2 && r.places == 2, 1);
+
+    /* One for another map (ours changed since): the agent leaves it. */
+    mn_msg_t p3 = pl;
+    p3.st.num = 10;
+    p3.st.x = 5;
+    mmo_relay_net(&r, &p3);
+    run(&r, &a, 40, 1);
+    check("one for another map is left alone", a.me.x == 16 && a.placed == 2, 1);
+}
+
 static void test_state_equal(void) {
     printf("state comparison\n");
     union { mmo_state_t st; uint8_t raw[sizeof(mmo_state_t)]; } a, b;
@@ -421,6 +494,7 @@ int main(void) {
     test_net();
     test_relay();
     test_crowd();
+    test_place();
     printf("\n%s\n", g_fail ? "FAILURES" : "all checks passed");
     return g_fail != 0;
 }

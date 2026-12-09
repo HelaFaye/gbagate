@@ -57,9 +57,21 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   with two and four real Emeralds locally (`make mgba-novaboot`, 8 December
   2026: all checks pass). The agent now drives the GBA's serial port itself,
   a Multi-Play child that gives the port to the game's link code while it is
-  open (checked with OpenLink/CloseLink). Still stand-ins: the cable is
+  open (checked with OpenLink/CloseLink). The board is its parent and sets
+  the pace, twelve transfers a frame; until 9 December the firmware left
+  the board a child in this mode (fixed, not yet run on a board). Still stand-ins: the cable is
   mGBA's register model clocked by the test, not a GBA on the board's pins,
   and the server tunnel is a UART.
+- Players are solid, and the server settles a race for a tile: it refuses
+  one step and that game puts its player back (`MN_PLACE`/`MMO_PLACE`),
+  checked with model GBAs in CI and with two and four Emeralds.
+- The scale test (`test/mgba/novaboot_scale.py`, 9 December 2026): one
+  Emerald through the hybrid board and a crowd at the server, up to 16
+  players in sight (15 figures, every object event the game has for them):
+  none late, worst lag one step, nothing dropped. It took the figures'
+  catch-up at run speed and twelve link transfers a frame (at six, 30%
+  of the samples at 16 were late). Next limits: the relay's 32-command queue (31 at 16) and
+  the game's object events (sprite-only figures not drawn yet).
 - Custom maps from porymap: designed (`doc/MMO.md`, "Custom maps"), not built.
   First step is an emulator experiment that needs the ROM.
 - The production server: see `doc/MMO.md`, "The server".

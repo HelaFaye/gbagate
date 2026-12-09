@@ -17,8 +17,9 @@ the port with the game's link code), the board's firmware and drivers
 (QEMU, the hybrid image), the link_proto bridge and the server tunnel, the
 server. What stands in: the cable between the GBA's SIO and the board's
 bridge -- each game alone on its own cable under an outside parent
-(mgba_multi.c, external-parent mode), whose transfers, six a frame, this
-script exchanges with the board -- and, for the board, the server tunnel (a
+(mgba_multi.c, external-parent mode), whose transfers, twelve a frame as
+the board's PHY clocks them as parent, this script exchanges with the board
+-- and, for the board, the server tunnel (a
 UART, where a board would use its network). The town is quieted as
 overworld_sync.py quiets it.
 
@@ -28,6 +29,13 @@ Checked, on every game, for every other player:
     step behind;
   - once they stop, it stands on their tile facing their way, and is drawn
     (its sprite exists, is not hidden);
+Collisions: players 0 and 1 stand two tiles apart and step onto the tile
+between them in the same frame. Each game lets its player go (the other's
+figure is still on its own tile there); the server takes one step and
+refuses the other, and that game puts its player back (MMO_PLACE): the two
+end on different tiles, the loser where it started with its camera and map
+moved with it, and each game shows the other where they are. The winner
+then walks back to its spot for the routes.
 and: the agents' mailboxes never overflowed, no bad frame reached either
 end, no word was resent; the screens and the boards' panels are saved.
 """
@@ -46,8 +54,10 @@ import overworld_sync as OS    # noqa: E402
 import mmo_adapter as MA       # noqa: E402
 import mmo_server as MS        # noqa: E402
 
-PER_FRAME = 6                  # link transfers a frame, each way
-GAP_QUANTA = 45                # mgba_multi.c quanta (1024 cycles) between them: 274 a frame
+PER_FRAME = 12                 # link transfers a frame, each way: the board's pace
+#                                (NOVABOOT_LINK_PERIOD_US, pio/src/gate_app.c)
+FRAME_QUANTA = 274             # mgba_multi.c quanta (1024 cycles) in a frame
+GAP_QUANTA = round(FRAME_QUANTA / PER_FRAME)
 
 fails = 0
 
@@ -78,6 +88,20 @@ def hook(g):
         if c.r8(t + 40 * k + 4) and c.r32(t + 40 * k) == A.AGENT | 1:
             return
     c.call_once(OS.CREATE, base=E.FREE_EWRAM + 0xE00, defines={'AGENT_ENTRY': hex(A.AGENT | 1)})
+
+
+def press_until_moved(m, games, srv, n, keys, limit=40):
+    """Hold each player's key until their step starts (the game moves the
+    player's coordinates as a step begins), so each takes exactly one."""
+    start = {i: games[i].player()[2:4] for i in keys}
+    for _ in range(limit):
+        ks = [0] * n
+        for i, k in keys.items():
+            if games[i].player()[2:4] == start[i]:
+                ks[i] = k
+        if not any(ks):
+            break
+        frame(m, games, srv, ks)
 
 
 def frame(m, games, srv, keys):
@@ -131,7 +155,39 @@ def main(rom, out, n):
             frame(m, games, srv, [0] * n)
         seen = all(g.figure(k) for g in games for k in range(n) if k != g.i)
         check('every game shows every other player', seen,
-              [[bool(g.figure(k)) for k in range(n)] for g in games])
+              ([[bool(g.figure(k)) for k in range(n)] for g in games],
+               'server sent %s, failed %s' % (srv.sent, [x.send_failed for x in srv.boards])))
+
+        # Collisions: players 0 and 1 onto the free tile between them, at once.
+        p0, p1 = games[0].player(), games[1].player()
+        mid = ((p0[2] + p1[2]) // 2, p0[3])
+        check('players 0 and 1 two tiles apart, the tile between them free',
+              p0[3] == p1[3] and p1[2] - p0[2] == 2, (p0[2:4], p1[2:4]))
+        press_until_moved(m, games, srv, n, {0: E.RIGHT, 1: E.LEFT})
+        for _ in range(90):
+            frame(m, games, srv, [0] * n)
+        refused = [b.refused for b in srv.boards[:2]]
+        q0, q1 = games[0].player(), games[1].player()
+        check('both step onto it: the server refuses one (%s)' % refused, sorted(refused) == [0, 1], refused)
+        win = 0 if refused[1] else 1
+        lose, start = 1 - win, (p0, p1)
+        check('... the winner holds the tile, the loser is back where it started',
+              (q0, q1)[win][2:4] == mid and (q0, q1)[lose][2:4] == start[lose][2:4], (q0[2:4], q1[2:4]))
+        k = A.counts(games[lose].c)
+        check('... put back by its own agent, once', k['placed'] == 1, k['placed'])
+        c = games[lose].c
+        sb = c.r32(c.sym['gSaveBlock1Ptr'])
+        pos = (c.r16(sb) - 0x10000 if c.r16(sb) & 0x8000 else c.r16(sb), c.r16(sb + 2))
+        check('... its camera and map moved with it', pos == (start[lose][2] - 7, start[lose][3] - 7), pos)
+        f01, f10 = games[0].figure(1), games[1].figure(0)
+        check('... and each game shows the other where they are',
+              f01 is not None and f10 is not None and f01[:2] == q1[2:4] and f10[:2] == q0[2:4] and not f01[4] and not f10[4],
+              (f01, q1[2:4], f10, q0[2:4]))
+        press_until_moved(m, games, srv, n, {win: E.LEFT if win == 0 else E.RIGHT})
+        for _ in range(60):
+            frame(m, games, srv, [0] * n)
+        check('the winner walks back to its spot', games[win].player()[2:4] == start[win][2:4],
+              (games[win].player()[2:4], start[win][2:4]))
 
         worst = 0
         routes = OS.ROUTES[:n]
@@ -166,6 +222,8 @@ def main(rom, out, n):
         check('no bad frame reached an agent', not any(c['bad'] for c in counts), counts)
         check('none reached the server', srv.bad_frames() == 0, srv.bad_frames())
         check('no word had to be sent again', not any(b.resent for b in boards), [b.resent for b in boards])
+        check('the server sent every message whole', not any(x.send_failed for x in srv.boards),
+              [x.send_failed for x in srv.boards])
 
         # The port, shared: the game opens its own cable link on game 0 (as
         # the Cable Club does), and closes it again.
