@@ -26,7 +26,7 @@ set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FORK_URL="${FORK_URL:-https://github.com/HelaFaye/qemu_esp32}"
-FORK_REV="${FORK_REV:-6a2702ea0c6125e25e4fae0f17beff7d70b768f5}"   # branch claude/determined-cray-ubv8bw
+FORK_REV="${FORK_REV:-e8d0ea71bbce3d6297950dd5e90230118b6a37f6}"   # branch claude/determined-cray-ubv8bw
 FORK="$ROOT/build/qemu_esp32"
 QDIR="$ROOT/build/esp-qemu"
 QEMU="$QDIR/build/qemu-system-xtensa"

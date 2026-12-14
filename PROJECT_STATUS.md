@@ -64,10 +64,13 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   and the server tunnel is a UART.
 - A server message could stick in a board's tunnel under load: QEMU's UART
   cleared a second receive timeout with bytes still waiting. Fixed in
-  qemu_esp32 patch 0042, pinned (6a2702e). The tests now check that each board takes every
+  qemu_esp32 patch 0042, pinned (e8d0ea7). The tests now check that each board takes every
   message the server sends it (`net_in` and `net_bad` on the stats line);
   that check passes with two model GBAs and four Emeralds on the patched
   QEMU (14 December 2026). `doc/MMO.md`, "Messages lost in the tunnel".
+  Whether the real chip re-arms the timeout this way is not checked:
+  `hw-test/uart_tout` (any ESP32-S3, nothing wired) answers it. In QEMU it
+  prints rearm=1 with 0042 and rearm=0 without; CI runs it on the pin.
 - Players are solid, and the server settles a race for a tile: it refuses
   one step and that game puts its player back (`MN_PLACE`/`MMO_PLACE`),
   checked with model GBAs in CI and with two and four Emeralds.
@@ -89,7 +92,7 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
 
 ### Emulator (qemu_esp32)
 
-Pinned at 6a2702e (14 December 2026; before, c9c2477) in `qemu/accurate.sh`, the head of the
+Pinned at e8d0ea7 (14 December 2026; before, c9c2477) in `qemu/accurate.sh`, the head of the
 fork's `claude/determined-cray-ubv8bw`; its `master` lacks the patches. On it
 CI checks both boot tests (touch carrier, devkit), the two-adapter overworld,
 the carrier-touch mGBA regression, and now `qemu/boards.sh`: qemu_esp32's own
@@ -105,6 +108,9 @@ obvious first one.
 - **pkhex-gba-multiboot**: HelaFaye/pkhex-gba-multiboot is upstream PKHeX's
   master with no gbagate work; where the earlier work is, and what finishing it
   means, is still to be said.
+- **The UART receive timeout on silicon**: flash `hw-test/uart_tout` on any
+  ESP32-S3 and send its RESULT line. rearm=0 means patch 0042 is wrong and
+  the tunnel driver must handle stuck bytes itself.
 - **The launcher mirror**: HelaFaye/gblink-launcher and its
   `GBLINK_LAUNCHER_TOKEN` secret (`test/gblink_compat/run.sh`).
 

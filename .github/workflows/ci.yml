@@ -251,6 +251,15 @@ jobs:
           fi
           ./qemu/accurate.sh boot gate carrier-touch
           ./qemu/accurate.sh boot gate devkit
+      # The receive timeout test firmware (hw-test/uart_tout) against the pinned
+      # fork: the model must re-arm RXFIFO_TOUT after a clear with bytes waiting
+      - name: the UART receive timeout, hw-test/uart_tout on the emulator
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh" >/dev/null
+          idf.py -C hw-test/uart_tout -B build/uart_tout set-target esp32s3
+          idf.py -C hw-test/uart_tout -B build/uart_tout build
+          python3 -I hw-test/uart_tout/tools/qemu_check.py build/uart_tout --want-rearm 1
       # qemu_esp32's own checks of all three boards, on this tree: adds the
       # SuperMini and the devkit's encoder-only Settings path (qemu/README.md)
       - name: the three boards, by qemu_esp32's checks

@@ -390,7 +390,7 @@ Tested:
   the bytes, below the full threshold, waited for more. qemu_esp32 patch
   0042 arms the timeout again when INT_CLR leaves bytes in the FIFO; its
   QTest fails without the patch. `qemu/accurate.sh` pins qemu_esp32
-  6a2702e (`claude/determined-cray-ubv8bw`), which has it. The tests now
+  e8d0ea7 (`claude/determined-cray-ubv8bw`), which has it. The tests now
   count it: each board's stats line
   gives `net_in` (whole messages from the server) and `net_bad` (frames
   dropped), and the server counts what it `told` each board.
@@ -608,7 +608,7 @@ the devkit, the ST7735.
 
 qemu/README.md lists the bugs this has found.
 
-The current pin is `6a2702ea0c6125e25e4fae0f17beff7d70b768f5` (branch `claude/determined-cray-ubv8bw`, 14 December 2026). Since c9c2477 it adds fading and echoes in the SDR model's scene (0040), la-drive (0041: each recorded pin's drive and pull) and the UART fix (0042: the receive timeout after INT_CLR, "Messages lost in the tunnel" above). Before that: Since `14147077`, QEMU adds an SDR model of the S3's radio (0028), a GPIO logic analyzer writing VCD for PulseView (0029), I2SPI and fan-hub models for SlimeVR (0030, 0031, 0033), CCOUNT at the clock the SYSTEM registers select (0032, 0034), and the UART, RMT, LEDC, GP-SPI and I2C signals driven onto their pins (0035-0039). None of these changed a gbagate result. CI reruns the carrier-touch and devkit checks, the two-adapter overworld, the mGBA regression and `qemu/boards.sh` (the fork's own three-board checks, the SuperMini included) against this pin.
+The current pin is `e8d0ea71bbce3d6297950dd5e90230118b6a37f6` (branch `claude/determined-cray-ubv8bw`, 14 December 2026). Since c9c2477 it adds fading and echoes in the SDR model's scene (0040, and a test of the fading's distribution, 0043), la-drive (0041: each recorded pin's drive and pull, taken when a recording opens) and the UART fix (0042: the receive timeout after INT_CLR, "Messages lost in the tunnel" above). That the chip itself raises the timeout again after a clear is not yet checked on hardware: `hw-test/uart_tout` is the check. Before that: Since `14147077`, QEMU adds an SDR model of the S3's radio (0028), a GPIO logic analyzer writing VCD for PulseView (0029), I2SPI and fan-hub models for SlimeVR (0030, 0031, 0033), CCOUNT at the clock the SYSTEM registers select (0032, 0034), and the UART, RMT, LEDC, GP-SPI and I2C signals driven onto their pins (0035-0039). None of these changed a gbagate result. CI reruns the carrier-touch and devkit checks, the two-adapter overworld, the mGBA regression and `qemu/boards.sh` (the fork's own three-board checks, the SuperMini included) against this pin.
 
 **Still needed before the test can run.** First, from the emulator (watch
 the fork for these):
