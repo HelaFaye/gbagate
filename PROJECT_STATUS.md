@@ -64,7 +64,7 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   and the server tunnel is a UART.
 - A server message could stick in a board's tunnel under load: QEMU's UART
   cleared a second receive timeout with bytes still waiting. Fixed in
-  qemu_esp32 patch 0041 (committed there, not yet pushed; `qemu/accurate.sh`
+  qemu_esp32 patch 0042 (committed there, not yet pushed; `qemu/accurate.sh`
   still pins c9c2477). The tests now check that each board takes every
   message the server sends it (`net_in` and `net_bad` on the stats line);
   that check passes with two model GBAs and four Emeralds on the patched

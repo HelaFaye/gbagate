@@ -388,9 +388,9 @@ Tested:
   reads the FIFO. Bytes that arrive meanwhile re-arm the timeout, and it
   fires again before the handler's INT_CLR. INT_CLR then cleared both, and
   the bytes, below the full threshold, waited for more. qemu_esp32 patch
-  0041 arms the timeout again when INT_CLR leaves bytes in the FIFO; its
+  0042 arms the timeout again when INT_CLR leaves bytes in the FIFO; its
   QTest fails without the patch. It is committed in qemu_esp32
-  (`claude/determined-cray-ubv8bw`, 1f4ac39) but **not yet pushed**, so
+  (`claude/determined-cray-ubv8bw`, 6a2702e) but **not yet pushed**, so
   `qemu/accurate.sh` still pins c9c2477, which lacks it; the pin moves when
   that commit is on GitHub. The tests now count it: each board's stats line
   gives `net_in` (whole messages from the server) and `net_bad` (frames
@@ -398,7 +398,7 @@ Tested:
   `test_mmo_adapter.py` and `novaboot_adapter.py` check that every board
   took every message sent to it and dropped none. With the server losing
   one message on purpose, the check fails (taken 12 of 13). With patch
-  0041 (local build): the model-GBA test passes, and so do four Emeralds
+  0042 (local build): the model-GBA test passes, and so do four Emeralds
   (7122 words a board; the server sent 143 messages, every one taken). A
   four-player run under four extra busy loops did not finish within 25
   minutes on this session's 4 cores, so the fix is shown by the QTest and
