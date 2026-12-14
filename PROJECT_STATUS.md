@@ -64,8 +64,7 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   and the server tunnel is a UART.
 - A server message could stick in a board's tunnel under load: QEMU's UART
   cleared a second receive timeout with bytes still waiting. Fixed in
-  qemu_esp32 patch 0042 (committed there, not yet pushed; `qemu/accurate.sh`
-  still pins c9c2477). The tests now check that each board takes every
+  qemu_esp32 patch 0042, pinned (6a2702e). The tests now check that each board takes every
   message the server sends it (`net_in` and `net_bad` on the stats line);
   that check passes with two model GBAs and four Emeralds on the patched
   QEMU (14 December 2026). `doc/MMO.md`, "Messages lost in the tunnel".
@@ -90,7 +89,7 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
 
 ### Emulator (qemu_esp32)
 
-Pinned at c9c2477 (8 December 2026) in `qemu/accurate.sh`, the head of the
+Pinned at 6a2702e (14 December 2026; before, c9c2477) in `qemu/accurate.sh`, the head of the
 fork's `claude/determined-cray-ubv8bw`; its `master` lacks the patches. On it
 CI checks both boot tests (touch carrier, devkit), the two-adapter overworld,
 the carrier-touch mGBA regression, and now `qemu/boards.sh`: qemu_esp32's own
