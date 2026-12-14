@@ -70,6 +70,24 @@ class Adapter:
         except OSError:
             return ''
 
+    NET = re.compile(r'novaboot stats: .* net_in (\d+) net_bad (\d+)')
+
+    def net_counts(self):
+        """The last stats line's messages taken from the server and frames
+        dropped (the board's tunnel, mmo_uart_esp32s3.c); None before one."""
+        found = self.NET.findall(self.log())
+        return tuple(int(v) for v in found[-1]) if found else None
+
+    def net_settled(self, told, seconds=20):
+        """Until the board has taken told messages (a stats line comes every
+        2 s); its last counts either way."""
+        end = time.time() + seconds
+        while True:
+            c = self.net_counts()
+            if (c and c[0] >= told) or time.time() > end or self.proc.poll() is not None:
+                return c
+            time.sleep(0.5)
+
     def wait_log(self, text, seconds=60):
         end = time.time() + seconds
         while time.time() < end:

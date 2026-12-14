@@ -285,6 +285,10 @@ def main(out):
         check('no word had to be sent again', not any(b.resent for b in boards), [b.resent for b in boards])
         check('the server sent every message whole', not any(x.send_failed for x in srv.boards),
               [x.send_failed for x in srv.boards])
+        taken = [b.net_settled(x.told) for b, x in zip(boards, srv.boards)]
+        check('every board took every message the server sent it, none dropped',
+              all(t is not None and t[0] == x.told and t[1] == 0 for t, x in zip(taken, srv.boards)),
+              ['taken %s vs sent %d' % (t, x.told) for t, x in zip(taken, srv.boards)])
         print('    %s words; server: %s in, %s out' % ([b.words for b in boards], srv.received, srv.sent))
         for b in boards:
             b.shot(os.path.join(out, 'board%d-novaboot.ppm' % b.i))

@@ -533,6 +533,9 @@ static inline void mmo_cost(uint32_t c0) {
  * (port/esp32s3/mmo_uart_esp32s3.c). Weak: no other image has one. */
 void mmo_net_send(const mn_msg_t *m);
 __attribute__((weak)) void mmo_net_send(const mn_msg_t *m) { (void)m; }
+/* port/esp32s3/mmo_uart_esp32s3.c: messages taken from the server, frames dropped */
+void mmo_net_counts(uint32_t *msgs, uint32_t *bad);
+__attribute__((weak)) void mmo_net_counts(uint32_t *msgs, uint32_t *bad) { *msgs = 0; *bad = 0; }
 
 /* The board is the agent's Multi-Play parent and sets the link's pace: a
  * transfer every NOVABOOT_LINK_PERIOD_US at most, 12 a frame (a frame is
@@ -1987,16 +1990,19 @@ static void mode_tick_novaboot(void *ctx) {
     s_mmo.max_queued = 0;                   /* the high-water marks: per line */
     s_mmo_cycles_max = 0;
     xSemaphoreGive(s_mmo_lock);
+    uint32_t net_in = 0, net_bad = 0;
+    mmo_net_counts(&net_in, &net_bad);
     /* used only by the log, which a build can compile out */
     (void)here; (void)words; (void)commands; (void)overflows; (void)bad; (void)places;
-    (void)queued; (void)max_queued; (void)cycles; (void)cycles_max;
+    (void)queued; (void)max_queued; (void)cycles; (void)cycles_max; (void)net_in; (void)net_bad;
     ESP_LOGI(TAG, "novaboot stats: here %d words %lu commands %lu queued %d max_queued %d "
              "overflows %lu bad %lu places %lu relay_cycles %llu max_cycles %lu "
-             "heap_free %lu heap_min %lu",
+             "heap_free %lu heap_min %lu net_in %lu net_bad %lu",
              here, (unsigned long)words, (unsigned long)commands, queued, max_queued,
              (unsigned long)overflows, (unsigned long)bad, (unsigned long)places,
              (unsigned long long)cycles, (unsigned long)cycles_max,
-             (unsigned long)esp_get_free_heap_size(), (unsigned long)esp_get_minimum_free_heap_size());
+             (unsigned long)esp_get_free_heap_size(), (unsigned long)esp_get_minimum_free_heap_size(),
+             (unsigned long)net_in, (unsigned long)net_bad);
 }
 
 static void novaboot_gather(ui_novaboot_t *o) {

@@ -62,6 +62,13 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   the board a child in this mode (fixed, not yet run on a board). Still stand-ins: the cable is
   mGBA's register model clocked by the test, not a GBA on the board's pins,
   and the server tunnel is a UART.
+- A server message could stick in a board's tunnel under load: QEMU's UART
+  cleared a second receive timeout with bytes still waiting. Fixed in
+  qemu_esp32 patch 0041 (committed there, not yet pushed; `qemu/accurate.sh`
+  still pins c9c2477). The tests now check that each board takes every
+  message the server sends it (`net_in` and `net_bad` on the stats line);
+  that check passes with two model GBAs and four Emeralds on the patched
+  QEMU (14 December 2026). `doc/MMO.md`, "Messages lost in the tunnel".
 - Players are solid, and the server settles a race for a tile: it refuses
   one step and that game puts its player back (`MN_PLACE`/`MMO_PLACE`),
   checked with model GBAs in CI and with two and four Emeralds.

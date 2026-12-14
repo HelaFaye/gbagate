@@ -34,11 +34,21 @@ static const char *TAG = "mmo_net";
 extern void mmo_from_server(const mn_msg_t *m);
 
 static bool s_up;
+/* What came from the server: whole messages, and frames dropped (CRC,
+ * length, overflow). The stats line reports both (mmo_net_counts), and the
+ * QEMU tests check the messages against what the server sent. */
+static mn_rx_t s_rx;
+static volatile uint32_t s_rx_msgs;
+
+void mmo_net_counts(uint32_t *msgs, uint32_t *bad) {
+    *msgs = s_rx_msgs;
+    *bad = s_rx.bad;
+}
 
 static void rx_task(void *arg) {
     (void)arg;
-    mn_rx_t rx;
-    mn_rx_init(&rx);
+    mn_rx_t *const rx = &s_rx;
+    mn_rx_init(rx);
     uint8_t buf[64];
     for (;;) {
         int n = uart_read_bytes(MMO_UART, buf, 1, pdMS_TO_TICKS(20));   /* then the rest, at once */
@@ -50,7 +60,8 @@ static void rx_task(void *arg) {
         }
         for (int i = 0; i < n; i++) {
             mn_msg_t m;
-            if (mn_rx_byte(&rx, buf[i], &m)) {
+            if (mn_rx_byte(rx, buf[i], &m)) {
+                s_rx_msgs++;
                 mmo_from_server(&m);
             }
         }

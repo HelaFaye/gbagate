@@ -380,6 +380,29 @@ Tested:
   while walking; no overflow, bad frame or resend; 2419 words a board).
   The same day, with the agent's own SIO driver: all checks pass again,
   every transfer one interrupt in the agent, no word dropped.
+  **Messages lost in the tunnel (14 December 2026).** Under CPU load the
+  four-player run sometimes failed "every game shows every other player":
+  one server message sat in a board's UART2 RX FIFO (the tunnel stand-in)
+  while the others got theirs, once for 900 s. The cause is QEMU's UART
+  model, not gbagate. When the receive timeout fires, ESP-IDF's handler
+  reads the FIFO. Bytes that arrive meanwhile re-arm the timeout, and it
+  fires again before the handler's INT_CLR. INT_CLR then cleared both, and
+  the bytes, below the full threshold, waited for more. qemu_esp32 patch
+  0041 arms the timeout again when INT_CLR leaves bytes in the FIFO; its
+  QTest fails without the patch. It is committed in qemu_esp32
+  (`claude/determined-cray-ubv8bw`, 1f4ac39) but **not yet pushed**, so
+  `qemu/accurate.sh` still pins c9c2477, which lacks it; the pin moves when
+  that commit is on GitHub. The tests now count it: each board's stats line
+  gives `net_in` (whole messages from the server) and `net_bad` (frames
+  dropped), and the server counts what it `told` each board.
+  `test_mmo_adapter.py` and `novaboot_adapter.py` check that every board
+  took every message sent to it and dropped none. With the server losing
+  one message on purpose, the check fails (taken 12 of 13). With patch
+  0041 (local build): the model-GBA test passes, and so do four Emeralds
+  (7122 words a board; the server sent 143 messages, every one taken). A
+  four-player run under four extra busy loops did not finish within 25
+  minutes on this session's 4 cores, so the fix is shown by the QTest and
+  by unloaded runs, not by a loaded one.
 
 **The agent's SIO driver.** The agent is a Multi-Play child (slot 1) on
 the board's cable; the board is the parent (slot 0) and clocks every

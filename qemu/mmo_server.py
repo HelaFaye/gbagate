@@ -39,6 +39,7 @@ class Board:
         self.placing = False                 # refused: waiting for it to be put back
         self.refused = 0
         self.send_failed = 0                 # messages not (wholly) sent: should stay 0
+        self.told = 0                        # messages sent to it: the board's net_in should reach it
 
     def send(self, data):
         if self.sock is None:
@@ -77,6 +78,8 @@ class Server:
 
     def _tell(self, b, mtype, **kw):
         self.sent[mtype] += 1
+        if b.sock is not None:
+            b.told += 1
         b.send(N.encode(mtype, **kw))
 
     def holder(self, b, st):
