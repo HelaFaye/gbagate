@@ -677,6 +677,125 @@ No figure went undrawn at any N. N=16 is 15 figures, every object event
 Emerald has for them (tier 1 above): more players in sight need the
 sprite-only figures of tier 2, which the agent does not draw yet.
 
+## A crowd on the maps
+
+**Collision on the server.** The server reads Emerald's maps from the
+player's own ROM when it starts (`qemu/emerald_world.py`, through pret's
+symbols and metatile behaviour names in `build/ref`; nothing from the ROM is
+stored). Per tile it has the collision bits, the elevation and the metatile's
+behaviour; per map its connections, warps and object events' home tiles. It
+judges a step as the game's `GetCollisionAtCoords` and
+`CheckForObjectEventCollision` do: walls, off the map where no connection
+is, one-way edges (`MB_IMPASSABLE_*`, the tile left and the tile entered),
+the elevation rule, a ledge jumped even though ledge tiles have the wall bit
+set, and a step off one map's edge landing on the connected map.
+
+`test/mgba/world_check.py` holds the reader to the game on mGBA, on twelve
+maps from Littleroot to Rustboro, the offset connections, the contest hall
+and Victory Road: the game's map buffer (`gBackupMapLayout`) tile by tile
+against the reader, the connected maps' strips and corners and
+`MAPGRID_UNDEFINED` beyond them included; and every step from every tile in
+four directions against the game's own `GetCollisionAtCoords` and
+`GetLedgeJumpDirection` (64,852 steps, none different). Each of the
+reader's rules was broken once to see a check fail. One thing it cannot see:
+map scripts that set metatiles when a map loads (Shoal Cave's tides). The
+server judges those tiles from the ROM's layout.
+
+What the server does with a board's move (`mmo_server.judge`): a step the
+game never takes (into a wall, off the map, through a one-way edge) is
+refused, and the board is sent `MN_PLACE`. Let through and counted, because
+the server cannot see the game state that allows them: a step onto a door or
+other warp tile, an elevation change (getting on or off the water), a ledge
+jump, and any longer move (a warp's arrival, Fly). The tests' simulated
+players are held to the strict rule: one step the game would take.
+
+**Interest: a board's view.** With `view=True` the server tells each board
+only the 15 players nearest it within its own screen and the eight around it
+(a screen is 15 x 10 tiles, counted from the map's corner), across a map
+border too: a player on the connected map is placed in the board's map's
+frame, where the game has that strip loaded. Each is put in one of the
+board's 15 slots, and the slot goes on the wire as the pid: the board's relay
+and the agent keep their 16-entry tables unchanged (the board is welcomed as
+slot 15), while the server holds any number of players. A slot's player is
+told when it enters the view and when it moves in it; `MN_GONE` frees the
+slot when it leaves, or a nearer player takes the slot. Fifteen is the
+object events the game has for others with its townspeople quieted; with
+townspeople there are fewer, and sprite-only figures (above) are the way to
+more.
+
+**Where everyone is, for the region map.** `MN_WHERE` asks; the answer is
+one `MN_SEEN` per screen with players on it (map, screen column and row, how
+many) and `MN_SEEN_END` with the total. It comes a page of 32 screens per
+`MN_WHERE`, `MN_SEEN_END` naming the next page: at 2,000 players spread over
+Hoenn it is over 400 screens, which sent at once filled the test's socket and
+lost the end. These are in the Python codec (`qemu/mmo_net.py`), not yet in
+the board's (`src/mmo_net.c`): the board and the agent do not ask yet, and
+drawing the players on the game's region map is still to be built.
+
+**From gen3-poke-multiplayer** (Wired-Ariel, a6248f3, GPL-3.0; read, no
+code taken). Its remote players are object events walked with movement
+actions, as ours; it shows friends on the strip of a connected map the game
+keeps loaded (we place cross-border players in the board's frame for the
+same reason); it treats a map change as its own event, never a step (our
+`CROSS`, checked against the connection); and its website's Live map shows
+where everyone is (ours is meant for the game's own region map, from
+`MN_WHERE`). Its limit is the one this section starts from: 16 object events
+a map, so 2-3 friends on a busy map, the rest only on the Live map.
+
+**The crowd test, on the server** (`qemu/test_mmo_crowd.py`, host only, the
+ROM's maps). N players walk at walking pace from Littleroot to Petalburg
+(past 1,000, over every town and route), two thirds in Littleroot and
+Route 101; four of them are boards on sockets that keep a board's table.
+Every 8 frames each board's table is compared with the nearest 15 worked out
+by brute force over every player; MN_WHERE's pages with the truth; no player
+on a wall or two on one tile at one level (a bridge has two levels); a wall
+step, a board's and the crowd's, refused; a door let through. Each of six
+mutations of the server (nearest by id, no players across borders, moves in
+view not told, walls not refused, the asker counted, players not solid) fails
+a check. 20 simulated seconds per N (15 December 2026):
+
+| N | a board hears, msgs/s | bytes/s | server, s per simulated s | most in one view | crowd steps taken |
+|---|---|---|---|---|---|
+| 60 | 18.7 | 270 | 0.024 | 34 | 36% |
+| 1,000 | 10.7 | 130 | 0.253 | 375 | 3% |
+| 2,000 (all routes) | 30.0 | 342 | 0.734 | 375 | 28% |
+| 4,000 (all routes) | 35.2 | 398 | 1.556 | 375 | 16% |
+
+- What a board hears is bounded by its 15 slots, whatever N: at most 35
+  messages a second. Fifteen figures walking without a pause, which the
+  scale test above carried with the worst lag one step, is 56.
+- The tests' Python server stops keeping up between 2,000 and 4,000 players
+  (one thread, about 0.35 ms per player per second). That is this server's
+  limit, not the design's: the work per move is the views it touches, and
+  areas are independent, so a real server shards by map.
+- At 1,000 on six maps, Littleroot and Route 101 are full and few steps can
+  be taken (players are solid); spread over every route, most can.
+
+**The crowd through the board** (`test/mgba/novaboot_crowd.py`): one
+Emerald through its emulated adapter on qemu_esp32, the server telling the
+board by view, and N - 1 players walking Littleroot, Route 101 and Oldale by
+the game's collision. At N = 60 (15 December 2026, 960 frames of walking): 27 players in the
+board's view, its 15 slots full, slots changing hands 25 times; no figure
+more than a step behind (0% late, worst 1); with the crowd stopped every
+slot's figure on its player's tile and no other figure, and when the crowd
+left every figure went; no bad frame or overflow at the board, the agent or
+the server; none of the crowd's moves refused by the map. Taking out the
+server's `MN_GONE` for a freed slot left 15 figures standing and failed
+the test. (While the view stays full a freed slot is taken again at once,
+and its figure moved to the newcomer, so only a view emptying shows it.) The relay's queue for the agent peaked at 32, its size
+(`MMO_QUEUE`): slots changing hands send a removal and a spawn at once, so
+that queue is the next limit to raise, as the scale test found.
+
+Still to do for the crowd:
+- the board and agent side of `MN_WHERE`, and the players drawn on the
+  game's region map;
+- sprite-only figures for players past the 15 object events;
+- the warps and elevation changes the server lets through, checked against
+  the map's warp events and the water;
+- metatiles a map script sets as the map loads (Shoal Cave), in the
+  server's map;
+- a larger `MMO_QUEUE`, then the crowd test past 60 through the board.
+
 ## Custom maps: authoring, format, loading
 
 A server's overworld is its own maps, drawn in porymap
@@ -868,8 +987,9 @@ in the fork.
 3. One remote player drawn and walked from a script, on the emulator.
 4. The step protocol and server, two boards, then a simulated crowd. The
    protocol, the board's relay and a test server run through emulated
-   adapters (above); next are the board's own network transport and the
-   crowd, which is the scale test.
+   adapters (above), and a crowd of 60 on the ROM's maps by the game's
+   collision ("A crowd on the maps"); next is the board's own network
+   transport.
 5. Commands: interact, trainer card, battle through the existing link relay.
 6. Custom maps from existing tilesets ("Custom maps" above).
 7. Packet inspection on the board (below), before anything is opened to

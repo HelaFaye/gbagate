@@ -71,6 +71,17 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   Whether the real chip re-arms the timeout this way is not checked:
   `hw-test/uart_tout` (any ESP32-S3, nothing wired) answers it. In QEMU it
   prints rearm=1 with 0042 and rearm=0 without; CI runs it on the pin.
+- A crowd on the maps (15 December 2026): the server reads Emerald's maps
+  from the player's ROM and judges steps by the game's own collision (held
+  to the game on mGBA, 64,852 steps on twelve maps, none different);
+  it tells each board only the 15 nearest players in the screens around it,
+  across map borders, and answers "where is everyone" a screen at a time,
+  in pages, for the region map. 60 players walking Littleroot to Oldale,
+  one Emerald through its emulated board: figures at most a step behind,
+  every one drawn. The server alone: a board hears at most 35 messages a
+  second at any N; the tests' Python server keeps up to between 2,000 and
+  4,000 players. Not yet: the region map on the GBA, figures past 15, the
+  relay's 32-command queue (full at 60). `doc/MMO.md`, "A crowd on the maps".
 - Players are solid, and the server settles a race for a tile: it refuses
   one step and that game puts its player back (`MN_PLACE`/`MMO_PLACE`),
   checked with model GBAs in CI and with two and four Emeralds.

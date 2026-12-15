@@ -84,7 +84,7 @@ EXTRA_screens  = -Iapplets $(wildcard applets/*.c)
 SUITES := chipgate link bridge hw ui chipdb encoder panel slot chipview \
           render multiboot catalog variant menu mbe2e mcp romview settings uiset ir input controls board modes frame usbdesc peer screens applets events wificfg json celio mbagent mprelay mpbus mponline gbprinter printer_mode touchpad mmo radio_mode rfu_rf save_tool ws_owner peer_lock
 
-.PHONY: all strict lint clean chipdb gblink gblink-asan compat screens agent-emu agent-image mgba-shim mgba-emerald mmo-adapter mgba-novaboot
+.PHONY: all strict lint clean chipdb gblink gblink-asan compat screens agent-emu agent-image mgba-shim mgba-emerald mmo-adapter mgba-novaboot mgba-novaboot-crowd
 all: $(addprefix run-,$(SUITES)) gblink agent-emu rfu-capture-test rmt-link-host
 	@./qemu/lint.sh
 
@@ -122,6 +122,8 @@ mgba-emerald: mgba-shim
 	@python3 -I test/mgba/link4_online.py "$(EMERALD_ROM)" $(BUILD)/emerald || [ $$? -eq 77 ]
 	@python3 -I test/mgba/overworld_sync.py "$(EMERALD_ROM)" $(BUILD)/emerald
 	@python3 -I test/mgba/crowd_capacity.py "$(EMERALD_ROM)" $(BUILD)/emerald
+	@python3 -I test/mgba/world_check.py "$(EMERALD_ROM)" $(BUILD)/emerald
+	@python3 -I qemu/test_mmo_crowd.py "$(EMERALD_ROM)"
 	@$(MAKE) -s -C rom savetool
 	@python3 -I test/mgba/savetool_emerald.py "$(EMERALD_ROM)" rom/savetool.bin
 
@@ -137,6 +139,12 @@ mmo-adapter:
 mgba-novaboot: mgba-shim
 	@test/mgba/fetch_symbols.sh
 	@python3 -I test/mgba/novaboot_adapter.py "$(EMERALD_ROM)" $(BUILD)/novaboot $(PLAYERS)
+
+# A crowd of 60 on Emerald's maps, seen by one Emerald through its emulated
+# adapter, the server telling it by view (doc/MMO.md, "A crowd on the maps").
+mgba-novaboot-crowd: mgba-shim
+	@test/mgba/fetch_symbols.sh
+	@python3 -I test/mgba/novaboot_crowd.py "$(EMERALD_ROM)" $(BUILD)/novaboot-crowd
 
 # After a change to rom/agent.c or agent_proto.h: rebuild the image and the
 # C array the firmware embeds (lint checks the two are current).

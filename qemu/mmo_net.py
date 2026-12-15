@@ -7,6 +7,14 @@ import struct
 
 END, ESC, ESC_END, ESC_ESC = 0xC0, 0xDB, 0xDC, 0xDD
 HELLO, STATE, WELCOME, PLAYER, GONE, PLACE = 0x01, 0x02, 0x81, 0x82, 0x83, 0x84
+# Where everyone is, a screen at a time (doc/MMO.md, "Interest"): asked when
+# the player opens the region map, a page at a time. WHERE carries the index
+# of the first screen wanted (0 to start); the answer is up to SEEN_PAGE SEEN,
+# one per screen with players on it (map, screen column and row, how many),
+# then SEEN_END: the players in all, and the index to ask for next, or
+# SEEN_DONE. Not in the C codec yet.
+WHERE, SEEN, SEEN_END = 0x03, 0x85, 0x86
+SEEN_PAGE, SEEN_DONE = 32, 0xFFFF
 
 
 def crc16(data):
@@ -47,7 +55,7 @@ class State:
         return 'State(map=%d.%d, %d,%d, facing %d)' % (self.group, self.num, self.x, self.y, self.facing)
 
 
-def encode(mtype, pid=0, state=None, version=1, maxp=16):
+def encode(mtype, pid=0, state=None, version=1, maxp=16, seen=None, total=0, start=0, next_=SEEN_DONE):
     if mtype == HELLO:
         body = bytes([HELLO, version])
     elif mtype == STATE:
@@ -60,6 +68,13 @@ def encode(mtype, pid=0, state=None, version=1, maxp=16):
         body = bytes([GONE, pid])
     elif mtype == PLACE:
         body = bytes([PLACE]) + state.pack()
+    elif mtype == WHERE:
+        body = bytes([WHERE]) + struct.pack('<H', start)
+    elif mtype == SEEN:
+        group, num, cx, cy, count = seen
+        body = bytes([SEEN]) + struct.pack('<BBBBH', group, num, cx, cy, count)
+    elif mtype == SEEN_END:
+        body = bytes([SEEN_END]) + struct.pack('<HH', total, next_)
     else:
         raise ValueError(mtype)
     raw = body + struct.pack('<H', crc16(body))
@@ -92,6 +107,13 @@ def decode(raw):
         return t, {'pid': b[0]}
     if t == PLACE and len(b) == 9:
         return t, {'state': State.unpack(b)}
+    if t == WHERE and len(b) == 2:
+        return t, {'start': struct.unpack('<H', b)[0]}
+    if t == SEEN and len(b) == 6:
+        return t, {'seen': struct.unpack('<BBBBH', b)}
+    if t == SEEN_END and len(b) == 4:
+        total, nxt = struct.unpack('<HH', b)
+        return t, {'total': total, 'next': nxt}
     return None
 
 
