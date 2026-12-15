@@ -6,6 +6,7 @@
 # matrix and IO_MUX, GP-SPI2/3 with GDMA, esp32s3.pin-link).
 #
 #   ./qemu/accurate.sh build              fetch the fork at $FORK_REV, build QEMU
+#   ./qemu/accurate.sh boards [board...]  the full boards: devkit, supermini, carrier-touch
 #   ./qemu/accurate.sh boot [variant] [board]
 #                       build the hardware image (default gate, carrier-touch),
 #                       boot it with the board's parts wired on, check what the
@@ -26,7 +27,7 @@ set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FORK_URL="${FORK_URL:-https://github.com/HelaFaye/qemu_esp32}"
-FORK_REV="${FORK_REV:-21d8244667a0242d6ab10e80148a9c510c4ff747}"   # branch claude/determined-cray-ubv8bw
+FORK_REV="${FORK_REV:-f8b51cd6bce781f9f3cf52ae6427e4218fc18f7e}"   # branch master
 FORK="$ROOT/build/qemu_esp32"
 QDIR="$ROOT/build/esp-qemu"
 QEMU="$QDIR/build/qemu-system-xtensa"
@@ -75,8 +76,32 @@ boot() {
         "$dir/accurate"
 }
 
+# The full boards (qemu_esp32's boards.py, wired from board.h): every task starts, the
+# card mounts, there's a picture; each board's input reaches the UI (qemu/boards_check.py).
+boards() {
+    local out="$ROOT/build/boards" b variant dir
+    [ -x "$QEMU" ] || die "no $QEMU. Run: $0 build"
+    [ -n "${IDF_PATH:-}" ] || die "source \$IDF_PATH/export.sh first"
+    command -v mformat >/dev/null || die "the SD card images need mtools (apt install mtools)"
+    [ $# -gt 0 ] || set -- devkit supermini carrier-touch
+    mkdir -p "$out"
+    ln -sfn "$ROOT" "$out/src"                     # boards_check.py reads board.h from here
+    for b in "$@"; do
+        case "$b" in devkit|carrier-touch) variant=gate ;; supermini) variant=mini ;;
+            *) die "boards: devkit, supermini, carrier-touch" ;; esac
+        say "hardware image: $variant, $b"
+        BOARD="$b" "$ROOT/tools/build_hw.sh" "$variant" >/dev/null
+        dir="$ROOT/build/hw-$variant-$b"
+        mkdir -p "$out/$b"
+        (cd "$dir" && python -m esptool --chip esp32s3 merge_bin --fill-flash-size 4MB \
+            -o "$out/$b/flash.bin" @flash_args >/dev/null)
+    done
+    QEMU_XTENSA="$QEMU" QEMU_ESP32="$FORK" python3 "$ROOT/qemu/boards_check.py" "$out" "$@"
+}
+
 case "${1:-}" in
-    build) build ;;
-    boot)  shift; boot "$@" ;;
-    *)     echo "usage: $0 {build|boot [link|gate|full|mini] [carrier-touch|devkit]}" >&2; exit 1 ;;
+    build)  build ;;
+    boot)   shift; boot "$@" ;;
+    boards) shift; boards "$@" ;;
+    *)      echo "usage: $0 {build|boot [link|gate|full|mini] [carrier-touch|devkit]|boards [devkit|supermini|carrier-touch ...]}" >&2; exit 1 ;;
 esac
