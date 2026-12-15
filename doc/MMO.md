@@ -800,7 +800,18 @@ crowd walking around each other now, so its 15 nearest take nearly every
 step), 122 messages were released at once: this relay had 0 overflows (120
 updates folded) and passed; the relay before it had 16 and failed. The
 queue still peaks at 32, when the 15 figures first spawn (two commands
-each); with nothing pushed past it, that only makes some wait.
+each); with nothing pushed past it, that only makes some wait. Past 60, the
+same test with the same stall:
+
+| N | in view | slots changing hands | late | worst | folded | overflows |
+|---|---|---|---|---|---|---|
+| 60 | 32 | 85 | 0.0% | 2 | 117 | 0 |
+| 120 | 56 | 170 | 0.2% | 2 | 126 | 0 |
+| 250 | 119 | 257 | 0.7% | 2 | 137 | 0 |
+
+Every figure on its player's tile once the crowd stops and all gone when it
+leaves, at each N. What grows with N is the coming and going in the view,
+not the figures, which the 15 slots cap; `MMO_QUEUE` stays 32.
 
 **Latency, and the crowd in CI** (16 December 2026). `test_mmo_crowd.py
 --synthetic` runs on a made-up grid of 64 connected maps (`qemu/synthetic_world.py`:
@@ -901,6 +912,71 @@ Still to do for the crowd:
   server's map;
 - the crowd test past 60 through the board;
 - the put-back count in the C codec, the relay and the agent.
+
+## Combining with gen3-poke-multiplayer
+
+gen3-poke-multiplayer (Wired-Ariel; HelaFaye's fork at the same commit,
+a6248f3; GPL-3.0 as gbagate is) runs a shared Emerald overworld for up to
+four players on real GBAs today. Read for this section: its README,
+`hw/mbstub/main.c` and `handoff.S`, `payload/hook.S`, `payload/sio.c`, the
+top of `payload/main.c` and its movement, door and card parts, and
+`net/protocol.py` (16 December 2026). Its comments are in Italian; what is
+said of it here is from that source, not from running it.
+
+The two were built from opposite ends. It started on the GBA: getting in,
+staying in, and making a friend look exactly like a player. We started on
+the network: a server that decides, views that scale, a board that relays,
+all tested on emulators. The combination takes each side's strong half.
+
+| part | gen3-poke-multiplayer | ours | take |
+|---|---|---|---|
+| getting the code in | multiboot with the slot empty, the cartridge inserted with the power on; a stub copies the payload to the top of EWRAM and enters `AgbMain` past its RAM clear (retail `crt0` clears nothing) | written into RAM by the test; on hardware, not built | **theirs**, the handoff into `AgbMain`; we try first entering multiboot with the cartridge in (START + SELECT held, as section 1 plans), which spares the hot insert, and keep theirs as the proven way if not |
+| staying in | the IRQ vector `0x03007FFC` hooked and chained; serial I/O in the interrupt, everything that touches object events from the main loop before the game's `callback1` | a game Task (`CreateTask`), started again by the test after a map load | **theirs**: the vector survives every scene, a Task does not |
+| where it lives | the EWRAM tail `0x0203D000`-`0x02040000`, measured untouched by the game over two whole play sessions; 11.5 KB used | 4 KB at `0x0203F000` | **theirs**: the larger measured region, room for both |
+| the link to the GBA | Multi-Play child at 115200, the Pico as master, about 226 words a second, every event sent twice because the hop drops words | Multi-Play child, the board as parent clocking 12 transfers a frame (about 720 words a second each way), checksummed frames, credits for the agent's mailbox | **ours**: faster, lossless, no doubled sends |
+| what a step carries | the player's own `movementActionId` and avatar state (walk, run, bikes, Surf, ledges, diving, poses for fishing and field moves), filtered against the sprite's animation table before use | position and facing; the board works out walks and turns | **theirs on the GBA, ours on the wire**: the agent adds the action and avatar state to `MMO_STATE`; the server checks the move it implies; the relay passes the action, through their filter |
+| who decides where players are | nobody: the relay forwards a room's datagrams unread | the server, against the game's collision from the ROM; players solid; a refused step put back | **ours** |
+| how many | four a room; 16 object events, so two or three friends on a busy map | any number on the server; each board the nearest 15 in the screens around it; folding after stalls | **ours**, then sprite-only figures past 15 |
+| across map borders | the payload translates through the map's connections | the server places them in the board's frame | **ours**, plus their settling rules for the frames when map and coordinates change apart |
+| doors | a friend walking into a door opens it, by the game's own door animation | a warp places the figure | **theirs** |
+| trainer card, party | chunks of the game's link trainer card into `gTrainerCards`, shown by the game's own card screen; the party in its spare bytes | none | **theirs**, carried by the server |
+| emotes, status | "!", "?", heart over a player by the game's field effects; an icon while a friend is in battle or a menu | none | **theirs**, as server messages |
+| Cable Club over the internet | the payload says "entering the club"; the PC client switches the Pico to Celio's link mode | the board relays Cable Club play itself (Link: Online), not yet started from the overworld | **both**: their trigger, our board-side relay, the server pairing two players |
+| the save | the payload never writes it; a guard keeps its data out of the save staging buffers | the agent never writes it | **theirs**, the guard and the rule that the interrupt touches nothing of the game's |
+| versions | Emerald English and Italian: addresses found by signature, one stub patching the payload per cartridge | English (US/EU) from pret's symbols | **theirs**: their signature tool on our symbol maps |
+| region / live map | a live map on their website | the server's `MN_WHERE`, for the game's own region map | **ours** in the game; the same data can feed a web map |
+| testing | network tests in Python; real hardware with players since September 2026 | collision held to the game in mGBA; the real board image on qemu_esp32 with Emeralds; the crowd in CI under latency | **both**: ours in CI, theirs on hardware |
+
+**What changes in our design.** The agent leaves the test's Python string
+and becomes a payload built like theirs: entered through the handoff, kept by
+the IRQ hook, its game work in `callback1`, in their EWRAM region. Its link
+side stays ours (`src/mmo_link.h`, the board as parent). `MMO_STATE` gains
+the movement action and the avatar state; `MMO_MOVE` passes an action
+through their filter. The server learns the moves it now waves through
+(ledges, Surf, warps), from that action and the ROM's warp events. New
+commands for doors, cards, emotes and status follow the same path:
+server, relay, agent.
+
+**Order.** Each step is held to what the steps before were (the crowd, the
+board under latency, CI) before the next:
+1. Entry and residency, proved in mGBA: our multiboot sender sends the stub,
+   the stub enters `AgbMain` with the agent inside, the IRQ hook holds
+   through map loads, battles and menus, and the save is untouched.
+   START + SELECT with the cartridge in, else their hot insert.
+2. The agent as that payload: today's link words and commands, moved from
+   the Task to `callback1`; `novaboot_crowd.py` passes on it unchanged.
+3. Movement actions and avatar states end to end; the server judging
+   ledges, Surf and warps; doors.
+4. Trainer cards, party, emotes, status.
+5. Cable Club started from the overworld: the server pairs, the board
+   relays.
+6. Italian Emerald, through their signature tool.
+7. On a real GBA, with the board: entry, link timing, a walk with a friend.
+
+**Provenance.** Code taken from them goes in with its source named (repository,
+commit, file), what was changed, and the tests it passes, as `backport/`
+does for other projects; their comments are translated where kept. Fixes we
+find in their parts go back to them as pull requests, with the user's say.
 
 ## Custom maps: authoring, format, loading
 
