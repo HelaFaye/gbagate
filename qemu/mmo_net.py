@@ -15,6 +15,11 @@ HELLO, STATE, WELCOME, PLAYER, GONE, PLACE = 0x01, 0x02, 0x81, 0x82, 0x83, 0x84
 # SEEN_DONE. Not in the C codec yet.
 WHERE, SEEN, SEEN_END = 0x03, 0x85, 0x86
 SEEN_PAGE, SEEN_DONE = 32, 0xFFFF
+# Put-back count (doc/MMO.md, "Latency"): MN_PLACE may carry one more byte,
+# the server's count of put-backs for that board, and MN_STATE the count of
+# the last one the board applied, so a step sent before the board heard
+# MN_PLACE can never end the put-back. Optional: without the byte both are
+# as before (the C codec does not send it yet).
 
 
 def crc16(data):
@@ -55,11 +60,12 @@ class State:
         return 'State(map=%d.%d, %d,%d, facing %d)' % (self.group, self.num, self.x, self.y, self.facing)
 
 
-def encode(mtype, pid=0, state=None, version=1, maxp=16, seen=None, total=0, start=0, next_=SEEN_DONE):
+def encode(mtype, pid=0, state=None, version=1, maxp=16, seen=None, total=0, start=0, next_=SEEN_DONE,
+           epoch=None):
     if mtype == HELLO:
         body = bytes([HELLO, version])
     elif mtype == STATE:
-        body = bytes([STATE]) + state.pack()
+        body = bytes([STATE]) + state.pack() + (bytes([epoch & 0xFF]) if epoch is not None else b'')
     elif mtype == WELCOME:
         body = bytes([WELCOME, pid, maxp])
     elif mtype == PLAYER:
@@ -67,7 +73,7 @@ def encode(mtype, pid=0, state=None, version=1, maxp=16, seen=None, total=0, sta
     elif mtype == GONE:
         body = bytes([GONE, pid])
     elif mtype == PLACE:
-        body = bytes([PLACE]) + state.pack()
+        body = bytes([PLACE]) + state.pack() + (bytes([epoch & 0xFF]) if epoch is not None else b'')
     elif mtype == WHERE:
         body = bytes([WHERE]) + struct.pack('<H', start)
     elif mtype == SEEN:
@@ -97,16 +103,16 @@ def decode(raw):
     t, b = raw[0], raw[1:-2]
     if t == HELLO and len(b) == 1:
         return t, {'version': b[0]}
-    if t == STATE and len(b) == 9:
-        return t, {'state': State.unpack(b)}
+    if t == STATE and len(b) in (9, 10):
+        return t, {'state': State.unpack(b[:9]), 'epoch': b[9] if len(b) == 10 else None}
     if t == WELCOME and len(b) == 2:
         return t, {'pid': b[0], 'max': b[1]}
     if t == PLAYER and len(b) == 10:
         return t, {'pid': b[0], 'state': State.unpack(b[1:])}
     if t == GONE and len(b) == 1:
         return t, {'pid': b[0]}
-    if t == PLACE and len(b) == 9:
-        return t, {'state': State.unpack(b)}
+    if t == PLACE and len(b) in (9, 10):
+        return t, {'state': State.unpack(b[:9]), 'epoch': b[9] if len(b) == 10 else None}
     if t == WHERE and len(b) == 2:
         return t, {'start': struct.unpack('<H', b)[0]}
     if t == SEEN and len(b) == 6:

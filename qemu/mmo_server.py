@@ -32,9 +32,9 @@ Collisions: the server owns positions.
     step (a warp, fly) are let through and counted: the server cannot see the
     game's state that allows them.
 A refused step is not passed on, and the board is sent MN_PLACE with the
-tile it had. Until that board says its player is back there, every step it
-reports is refused the same way, so a refused player cannot walk on past the
-one it bumped into.
+tile it had, once. Until that board says its player is back there, every
+move it reports is refused, to another map too (silently: those were sent before it heard
+MN_PLACE), so a refused player cannot walk on past the one it bumped into.
 
 The simulated players (add_player, move: the tests' crowds) are held to the
 strict rule: with a world, each move must be one step the game would take
@@ -57,6 +57,7 @@ MAP_OFFSET = 7                   # game coordinates are map tiles plus this
 
 # What a move is, as the server judges it (judge()).
 STEP, CROSS, LEDGE, ELEVATION, WARP, JUMP, TURN = 'step', 'cross', 'ledge', 'elevation', 'warp', 'jump', 'turn'
+PUT_BACK = 'put back'            # refused while the board is being put back (not judged)
 REFUSED = ('wall', 'outside', 'direction')     # emerald_world's reasons the server refuses
 
 
@@ -75,6 +76,7 @@ class Board:
         self.refused = 0
         self.send_failed = 0                 # messages not (wholly) sent: should stay 0
         self.told = 0                        # messages sent to it: the board's net_in should reach it
+        self.epoch = None                    # put-backs counted, once the board sends a count
         self.slots = [None] * VIEW_SLOTS     # by view: the player in each slot
         self.held = {}                       # by view: player pid -> [slot, state as last told]
 
@@ -165,6 +167,10 @@ class Server:
                     return LEDGE
         return JUMP
 
+    def _count(self, b, kind):
+        if b.sock is not None:
+            self.moves[kind] = self.moves.get(kind, 0) + 1
+
     def holder(self, b, st):
         """Who else holds st's tile, as the game's collision sees it."""
         for o in self.cells.get(cell_of(st), ()):
@@ -175,25 +181,45 @@ class Server:
                 return o
         return None
 
-    def _refuse(self, b, st):
+    def _refuse(self, b, st, epoch=None):
         before = b.state
         if before is None:
             b.placing = False
             return False
+        if epoch is not None and b.epoch is None:
+            b.epoch = epoch                  # the board counts put-backs: from now on, by its count
+        if b.placing and b.epoch is not None and epoch != b.epoch:
+            b.refused += 1                   # sent before it heard the last MN_PLACE
+            self._count(b, PUT_BACK)
+            return True
+        if b.placing and b.epoch is not None:
+            b.placing = False                # it applied the last MN_PLACE: judged as any move
         kind = self.judge(before, st)
-        if b.sock is not None:
-            self.moves[kind] = self.moves.get(kind, 0) + 1
         if kind == TURN:
             b.placing = False                # where the server has it: accepted
+            self._count(b, kind)
             return False
+        if b.placing and self.collide:
+            # Being put back: everything but its return to the tile is
+            # refused, a move to another map too (a step sent before it
+            # heard MN_PLACE that crossed a border, not a warp). MN_PLACE
+            # went once: a copy for each step still on its way here would
+            # arrive late and put the player back again after it had walked
+            # on (both found with latency, test_mmo_crowd.py).
+            b.refused += 1
+            self._count(b, PUT_BACK)
+            return True
+        self._count(b, kind)
         same_map = before.map() == st.map()
         if not self.collide or (not same_map and kind != CROSS):
             b.placing = False
             return False
-        if kind in REFUSED or b.placing or self.holder(b, st):
+        if kind in REFUSED or self.holder(b, st):
             b.placing = True
             b.refused += 1
-            self._tell(b, N.PLACE, state=before)
+            if b.epoch is not None:
+                b.epoch = (b.epoch + 1) & 0xFF
+            self._tell(b, N.PLACE, state=before, epoch=b.epoch)
             self.log('board %d: move to %d.%d %d,%d refused (%s)'
                      % (b.pid, st.group, st.num, st.x, st.y, kind if kind in REFUSED else 'player'))
             return True
@@ -214,8 +240,8 @@ class Server:
             self.cells.setdefault(c, set()).add(b)
         b.cell = c
 
-    def _on_state(self, b, st):
-        if self._refuse(b, st):
+    def _on_state(self, b, st, epoch=None):
+        if self._refuse(b, st, epoch):
             return
         before = b.state
         b.state = st
@@ -422,7 +448,7 @@ class Server:
                     b.welcomed = True
                     self.log('board %d: hello, welcomed as player %d' % (b.pid, pid))
                 elif mtype == N.STATE:
-                    self._on_state(b, f['state'])
+                    self._on_state(b, f['state'], f.get('epoch'))
                 elif mtype == N.WHERE:
                     self._answer_where(b, f['start'])
 

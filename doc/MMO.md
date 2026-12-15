@@ -764,10 +764,12 @@ a check. 20 simulated seconds per N (15 December 2026):
 - What a board hears is bounded by its 15 slots, whatever N: at most 35
   messages a second. Fifteen figures walking without a pause, which the
   scale test above carried with the worst lag one step, is 56.
-- The tests' Python server stops keeping up between 2,000 and 4,000 players
-  (one thread, about 0.35 ms per player per second). That is this server's
-  limit, not the design's: the work per move is the views it touches, and
-  areas are independent, so a real server shards by map.
+- The server column here counted the test's own checks too (the brute-force
+  views). Timed alone (below, from 16 December), the tests' Python server
+  keeps up to about 6,000 players: 0.98 s per simulated second at 6,000,
+  1.35 at 8,000 (one thread, about 0.16 ms per player per second). That is
+  this server's limit, not the design's: the work per move is the views it
+  touches, and areas are independent, so a real server shards by map.
 - At 1,000 on six maps, Littleroot and Route 101 are full and few steps can
   be taken (players are solid); spread over every route, most can.
 
@@ -786,6 +788,86 @@ and its figure moved to the newcomer, so only a view emptying shows it.) The rel
 (`MMO_QUEUE`): slots changing hands send a removal and a spawn at once, so
 that queue is the next limit to raise, as the scale test found.
 
+**Latency, and the crowd in CI** (16 December 2026). `test_mmo_crowd.py
+--synthetic` runs on a made-up grid of 64 connected maps (`qemu/synthetic_world.py`:
+no ROM, so CI can run it; the game's own rules stay checked against the ROM
+by `world_check.py`), and `--latency` puts each board's link behind a
+profile: every message held back a random time, in order as a stream,
+sometimes behind a stall. CI's `mmo-crowd` job runs N = 60 to 8,000 under
+each, fails on any wrong view, position or answer, and writes the table of
+where it gave first as the job summary.
+
+| profile | each message | stalls |
+|---|---|---|
+| none | 0 | none |
+| wifi | 33-117 ms | none |
+| mobile | 83-400 ms | 1% wait behind a 1 s stall |
+| bad | 150-800 ms | 3% wait behind a 2 s stall |
+
+What latency found, before any limit of N:
+- **A board put back twice.** The server sent `MN_PLACE` again for every
+  step a board sent before it heard the first one; each copy arrived late
+  and put the player back again after it had walked on, and its next step
+  read as a two-tile jump, which the server lets through unchecked. Now
+  `MN_PLACE` goes once and the steps behind it are refused silently.
+- **A put-back ended by chance.** A step still on its way could land on the
+  very tile the board was being put back to (it walked away and back); the
+  server took that as the board being back, and the late `MN_PLACE` then
+  moved the player back again: another jump. Nothing in a step tells "put
+  back" from "came back". So `MN_PLACE` now may carry the server's count of
+  put-backs for that board, and `MN_STATE` the count of the last one the
+  board applied; a board that sends a count ends a put-back only with the
+  current one. The byte is optional: the board's C codec does not send it
+  yet, and without it the server behaves as before (`make mmo-adapter`
+  passes). Taking the count out of the test's boards brings the jumps back
+  under the "bad" profile. A move to another map while a board is being put
+  back is now refused too (before, any change of map was let through as a
+  warp, a step across a border among them).
+
+Then the results, 20 simulated seconds per run (the server's time alone):
+
+| N | none: late | wifi: late | mobile: late, most MN_PLAYER in a frame | bad: late, most in a frame | server s per simulated s |
+|---|---|---|---|---|---|
+| 60 | 0% | 1.3% | 29.8%, 59 | 71.1%, 94 | 0.01 |
+| 1,000 | 0% | 2.3% | 3.2%, 32 | 4.3%, 58 | 0.11-0.14 |
+| 4,000 | 0% | 4.3% | 5.1%, 18 | 12.4%, 44 | 0.55-0.67 |
+| 6,000 | 0% | 0.4% | 6.3%, 30 | 11.5%, 40 | 0.86-1.01 |
+| 8,000 | 0% | 2.8% | 9.0%, 25 | 11.4%, 83 | 1.21-1.35 |
+
+("Late": each player the server would show a board, against the nearest
+entry in its table, more than a step away; at 60 the players all walk in
+two maps, so every one is in view and late is the latency itself.)
+
+- **Latency gives first, and at any N.** With 83-400 ms and stalls a board's
+  table is over 5% late from N = 60. That is the latency itself (a walking
+  step is 267 ms), not the server: with no latency nothing is late up to
+  8,000, and the views are right once everyone stands still in every run.
+- **After a stall, bursts.** A board is handed up to 94 `MN_PLAYER` in one
+  frame once a 2 s stall clears; the relay queues 32 commands for the agent
+  (`MMO_QUEUE`), so past that its figures are placed, not walked, which is
+  how the relay recovers (`resync`). With no latency or Wi-Fi, never over 18.
+- **The server** keeps up to about 6,000 here, the same with or without
+  latency.
+
+**Steps or motion vectors?** Keep steps, and add a little on top.
+- Gen 3 moves on a grid in whole steps that the game animates itself; the
+  figure plays a step as a movement action. A motion vector (a direction and
+  speed) has to be cut back into steps on the GBA anyway, and the player has
+  no destination the game knows: each step is chosen by the keys as it
+  starts. A step is 9 bytes, a vector no smaller.
+- Steps are what the server checks the game's collision against. A predicted
+  position is not a move anyone made; predicting into a wall or another
+  player and taking it back is the rubber-banding that steps avoid.
+- What the latency runs point to is smaller than a new model: (1) the relay
+  folding a backlog of steps for one figure into its newest position (the
+  idea of "current destination": after a stall, only where each player is
+  now matters), so a burst does not overflow `MMO_QUEUE`; (2) at most one
+  step of prediction for a figure whose steps stop arriving mid-straight-run
+  (players hold a direction for several tiles), taken back by the game
+  itself, as the figure is an object event the game moves; measured against
+  the late share above before it is kept. Destinations proper fit what the
+  server moves itself (NPCs it walks, a warp's arrival), not players.
+
 Still to do for the crowd:
 - the board and agent side of `MN_WHERE`, and the players drawn on the
   game's region map;
@@ -794,7 +876,9 @@ Still to do for the crowd:
   the map's warp events and the water;
 - metatiles a map script sets as the map loads (Shoal Cave), in the
   server's map;
-- a larger `MMO_QUEUE`, then the crowd test past 60 through the board.
+- a larger `MMO_QUEUE`, or the relay folding a figure's backlog of steps
+  into its newest position, then the crowd test past 60 through the board;
+- the put-back count in the C codec, the relay and the agent.
 
 ## Custom maps: authoring, format, loading
 

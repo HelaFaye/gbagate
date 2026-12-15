@@ -206,6 +206,32 @@ jobs:
           idf.py -C hw-test/rmt_link -B build/rmt_link set-target esp32s3
           idf.py -C hw-test/rmt_link -B build/rmt_link build
 
+  mmo-crowd:
+    # The shared overworld's server under a crowd (doc/MMO.md, "A crowd on
+    # the maps"): N from 60 to 8,000 players on a made-up grid of maps (no
+    # ROM here; the game's own collision is checked locally against the ROM,
+    # test/mgba/world_check.py), each N with no latency and three latency
+    # profiles. Fails on a wrong view, position or answer; the table of where
+    # it gave first (server time, late tables, bursts) is the job summary.
+    # A job of its own: a performance run, apart from the fast gates.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: the crowd, 60 to 8,000 players, four latency profiles
+        run: |
+          python3 -I qemu/test_mmo_crowd.py --synthetic --latency none,wifi,mobile,bad \
+            --summary "$GITHUB_STEP_SUMMARY" 60 500 1000 2000 3000 4000 6000 8000 2>&1 | tee mmo-crowd.log
+          exit "${PIPESTATUS[0]}"
+      - name: upload the crowd log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: mmo-crowd-${{ github.run_id }}
+          path: mmo-crowd.log
+          retention-days: 14
+
   emulator:
     # The hardware images on qemu_esp32 (Espressif's QEMU with HelaFaye's S3
     # patches): the board's own drivers against emulated parts, the picture

@@ -82,6 +82,16 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   second at any N; the tests' Python server keeps up to between 2,000 and
   4,000 players. Not yet: the region map on the GBA, figures past 15, the
   relay's 32-command queue (full at 60). `doc/MMO.md`, "A crowd on the maps".
+- The crowd in CI, with latency (16 December 2026): job `mmo-crowd`, N = 60
+  to 8,000 on a made-up grid of maps under four latency profiles. Latency
+  found two ways a board could be put back twice and then jump unchecked;
+  fixed in the server (one MN_PLACE; an optional put-back count in
+  MN_PLACE/MN_STATE, not yet in the C codec). With 83-400 ms and stalls a
+  board's view is over 5% late at any N, and a 2 s stall hands it up to 94
+  steps in a frame, over the relay's 32-command queue; the server alone
+  keeps up to about 6,000. Recommendation: keep steps, fold a figure's
+  backlog into its newest position in the relay. `doc/MMO.md`, "Latency, and
+  the crowd in CI".
 - Players are solid, and the server settles a race for a tile: it refuses
   one step and that game puts its player back (`MN_PLACE`/`MMO_PLACE`),
   checked with model GBAs in CI and with two and four Emeralds.
