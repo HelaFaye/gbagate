@@ -764,14 +764,12 @@ a check. 20 simulated seconds per N (15 December 2026):
 - What a board hears is bounded by its 15 slots, whatever N: at most 35
   messages a second. Fifteen figures walking without a pause, which the
   scale test above carried with the worst lag one step, is 56.
-- The server column here counted the test's own checks too (the brute-force
-  views). Timed alone (below, from 16 December), the tests' Python server
-  keeps up to about 6,000 players: 0.98 s per simulated second at 6,000,
-  1.35 at 8,000 (one thread, about 0.16 ms per player per second). That is
-  this server's limit, not the design's: the work per move is the views it
-  touches, and areas are independent, so a real server shards by map.
-- At 1,000 on six maps, Littleroot and Route 101 are full and few steps can
-  be taken (players are solid); spread over every route, most can.
+- These numbers are from before two corrections (16 December, below): the
+  server column counted the test's own checks too, and the crowd's walker
+  walked into other players until two facing each other were stuck for
+  good, so few steps were taken. With a crowd that walks around others (99%
+  of its steps taken) a board hears about 100 messages a second, and the
+  tests' Python server, timed alone, keeps up to about 3,000 players.
 
 **The crowd through the board** (`test/mgba/novaboot_crowd.py`): one
 Emerald through its emulated adapter on qemu_esp32, the server telling the
@@ -785,8 +783,24 @@ the server; none of the crowd's moves refused by the map. Taking out the
 server's `MN_GONE` for a freed slot left 15 figures standing and failed
 the test. (While the view stays full a freed slot is taken again at once,
 and its figure moved to the newcomer, so only a view emptying shows it.) The relay's queue for the agent peaked at 32, its size
-(`MMO_QUEUE`): slots changing hands send a removal and a spawn at once, so
-that queue is the next limit to raise, as the scale test found.
+(`MMO_QUEUE`): slots changing hands send a removal and a spawn at once.
+
+**Folding a figure's backlog** (16 December, `src/mmo_relay.c`). After a
+stall the server's steps reach the board at once; the relay queued a walk
+for each and its queue overflowed, so figures had to be placed again. Now a
+figure with `MMO_FOLD` (2) commands queued takes no more: further updates
+are folded into the newest, and once its commands have gone it catches up
+from where its figure will be (one tile, a walk; two in a straight line,
+two walks; anything else, placed once). And nothing is pushed into a full
+queue: a spawn, a removal or a place without room waits the same way.
+`test/test_mmo.c` (`test_fold`, `test_churn`) checks both; each of five
+mutations of the relay fails it. `novaboot_crowd.py` now stalls the
+server's link for 120 frames half way. On qemu_esp32 with 60 players (the
+crowd walking around each other now, so its 15 nearest take nearly every
+step), 122 messages were released at once: this relay had 0 overflows (120
+updates folded) and passed; the relay before it had 16 and failed. The
+queue still peaks at 32, when the 15 figures first spawn (two commands
+each); with nothing pushed past it, that only makes some wait.
 
 **Latency, and the crowd in CI** (16 December 2026). `test_mmo_crowd.py
 --synthetic` runs on a made-up grid of 64 connected maps (`qemu/synthetic_world.py`:
@@ -824,15 +838,19 @@ What latency found, before any limit of N:
   back is now refused too (before, any change of map was let through as a
   warp, a step across a border among them).
 
-Then the results, 20 simulated seconds per run (the server's time alone):
+Then the results, 20 simulated seconds per run (the server's own calls
+timed, not the test's; the crowd walking around other players, 98-100% of
+its steps taken; a8c28bf, 16 December):
 
-| N | none: late | wifi: late | mobile: late, most MN_PLAYER in a frame | bad: late, most in a frame | server s per simulated s |
-|---|---|---|---|---|---|
-| 60 | 0% | 1.3% | 29.8%, 59 | 71.1%, 94 | 0.01 |
-| 1,000 | 0% | 2.3% | 3.2%, 32 | 4.3%, 58 | 0.11-0.14 |
-| 4,000 | 0% | 4.3% | 5.1%, 18 | 12.4%, 44 | 0.55-0.67 |
-| 6,000 | 0% | 0.4% | 6.3%, 30 | 11.5%, 40 | 0.86-1.01 |
-| 8,000 | 0% | 2.8% | 9.0%, 25 | 11.4%, 83 | 1.21-1.35 |
+| N | a board hears, msgs/s | none: late | wifi: late | mobile: late, most MN_PLAYER in a frame | bad: late, most in a frame | server s per simulated s |
+|---|---|---|---|---|---|---|
+| 60 | 50-55 | 0% | 1.9% | 34.0%, 80 | 79.5%, 120 | 0.01 |
+| 1,000 | 65-82 | 0% | 4.1% | 8.9%, 73 | 21.8%, 138 | 0.81-0.95 |
+| 2,000 | 81-99 | 0% | 3.6% | 17.2%, 87 | 26.8%, 152 | 0.83-1.03 |
+| 3,000 | 83-102 | 0% | 4.8% | 15.9%, 87 | 31.3%, 155 | 1.06-1.16 |
+| 8,000 | 84-100 | 0% | 4.2% | 12.5%, 77 | 17.2%, 179 | 4.37-4.57 |
+
+(Up to 1,000 the crowd walks six maps, past it 64.)
 
 ("Late": each player the server would show a board, against the nearest
 entry in its table, more than a step away; at 60 the players all walk in
@@ -842,12 +860,17 @@ two maps, so every one is in view and late is the latency itself.)
   table is over 5% late from N = 60. That is the latency itself (a walking
   step is 267 ms), not the server: with no latency nothing is late up to
   8,000, and the views are right once everyone stands still in every run.
-- **After a stall, bursts.** A board is handed up to 94 `MN_PLAYER` in one
-  frame once a 2 s stall clears; the relay queues 32 commands for the agent
-  (`MMO_QUEUE`), so past that its figures are placed, not walked, which is
-  how the relay recovers (`resync`). With no latency or Wi-Fi, never over 18.
-- **The server** keeps up to about 6,000 here, the same with or without
-  latency.
+- **After a stall, bursts.** A board is handed up to 179 `MN_PLAYER` in one
+  frame once a 2 s stall clears, far past the 32 commands the relay queues
+  for the agent (`MMO_QUEUE`). The relay now folds them (above): on the
+  board, no overflow. With no latency or Wi-Fi, never over 26.
+- **The server** keeps up to about 3,000 players, 2,000 with the "bad"
+  profile (one thread; the work per move is the views it touches, and areas
+  are independent, so a real server shards by map). A board hears at most
+  about 100 messages a second (1,250 bytes) at any N: its 15 slots bound it.
+- **Boards' steps refused** rise with latency (up to 23% on Wi-Fi at 8,000):
+  a board sees the others a little late and steps where one has just
+  arrived. The server puts it back once (above).
 
 **Steps or motion vectors?** Keep steps, and add a little on top.
 - Gen 3 moves on a grid in whole steps that the game animates itself; the
@@ -861,7 +884,7 @@ two maps, so every one is in view and late is the latency itself.)
 - What the latency runs point to is smaller than a new model: (1) the relay
   folding a backlog of steps for one figure into its newest position (the
   idea of "current destination": after a stall, only where each player is
-  now matters), so a burst does not overflow `MMO_QUEUE`; (2) at most one
+  now matters), so a burst does not overflow `MMO_QUEUE` (done, above); (2) at most one
   step of prediction for a figure whose steps stop arriving mid-straight-run
   (players hold a direction for several tiles), taken back by the game
   itself, as the figure is an object event the game moves; measured against
@@ -876,8 +899,7 @@ Still to do for the crowd:
   the map's warp events and the water;
 - metatiles a map script sets as the map loads (Shoal Cave), in the
   server's map;
-- a larger `MMO_QUEUE`, or the relay folding a figure's backlog of steps
-  into its newest position, then the crowd test past 60 through the board;
+- the crowd test past 60 through the board;
 - the put-back count in the C codec, the relay and the agent.
 
 ## Custom maps: authoring, format, loading

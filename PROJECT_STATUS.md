@@ -88,10 +88,15 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   fixed in the server (one MN_PLACE; an optional put-back count in
   MN_PLACE/MN_STATE, not yet in the C codec). With 83-400 ms and stalls a
   board's view is over 5% late at any N, and a 2 s stall hands it up to 94
-  steps in a frame, over the relay's 32-command queue; the server alone
-  keeps up to about 6,000. Recommendation: keep steps, fold a figure's
-  backlog into its newest position in the relay. `doc/MMO.md`, "Latency, and
-  the crowd in CI".
+  steps in a frame, over the relay's 32-command queue. Recommendation: keep
+  steps, fold a figure's backlog into its newest position in the relay.
+  `doc/MMO.md`, "Latency, and the crowd in CI".
+- Folding done (16 December 2026, a8c28bf): the relay folds a figure's
+  backlog past 2 queued commands into its newest position and never pushes
+  into a full queue. 60 players through the board with a 2 s stall: 0
+  overflows (16 before). With a crowd that really walks (the walker had
+  jammed it), a board hears about 100 messages a second and the Python
+  server keeps up to about 3,000 players.
 - Players are solid, and the server settles a race for a tile: it refuses
   one step and that game puts its player back (`MN_PLACE`/`MMO_PLACE`),
   checked with model GBAs in CI and with two and four Emeralds.
