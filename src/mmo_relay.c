@@ -38,11 +38,13 @@ static uint16_t map_word(const mmo_state_t *s) {
 
 /* ---- the queue to the agent --------------------------------------------- */
 
-static bool push(mmo_relay_t *r, uint8_t type, int n, const uint16_t *w) {
+static bool push(mmo_relay_t *r, int p, uint8_t type, int n, const uint16_t *w) {
     if (r->qn >= MMO_QUEUE) {
         r->overflows++;
         return false;
     }
+    r->qpeer[(r->qh + r->qn) % MMO_QUEUE] = (uint8_t)p;
+    r->peer[p].queued++;
     mmo_msg_t *m = &r->q[(r->qh + r->qn) % MMO_QUEUE];
     m->type = type;
     m->n = (uint8_t)n;
@@ -68,8 +70,8 @@ static bool spawn(mmo_relay_t *r, int p) {
     if (room(r) < 2) {
         return false;
     }
-    push(r, MMO_SPAWN, 6, w);
-    push(r, MMO_MOVE, 2, f);
+    push(r, p, MMO_SPAWN, 6, w);
+    push(r, p, MMO_MOVE, 2, f);
     r->peer[p].shown = true;
     r->peer[p].shown_st = *s;
     return true;
@@ -77,7 +79,7 @@ static bool spawn(mmo_relay_t *r, int p) {
 
 static bool remove_fig(mmo_relay_t *r, int p) {
     uint16_t w[1] = { (uint16_t)(MMO_LOCALID + p) };
-    if (!push(r, MMO_REMOVE, 1, w)) {
+    if (!push(r, p, MMO_REMOVE, 1, w)) {
         return false;
     }
     r->peer[p].shown = false;
@@ -86,21 +88,28 @@ static bool remove_fig(mmo_relay_t *r, int p) {
 
 static bool move(mmo_relay_t *r, int p, uint16_t action) {
     uint16_t w[2] = { (uint16_t)(MMO_LOCALID + p), action };
-    return push(r, MMO_MOVE, 2, w);
+    return push(r, p, MMO_MOVE, 2, w);
 }
 
-/* Bring player p's figure to where the server last saw them. */
+/* Bring player p's figure to where the server last saw them. Nothing is
+ * pushed into a full queue: without room for what it needs, the figure is
+ * left behind, and next_word() calls this again once there is room. With
+ * MMO_FOLD commands of its own already queued it waits too (its newer
+ * positions folded into the newest). */
 static void show(mmo_relay_t *r, int p) {
     mmo_peer_t *q = &r->peer[p];
     if (!r->have_me || !q->known) {
         return;
     }
     if (!same_map(&q->st, &r->me)) {
-        if (q->shown && !remove_fig(r, p)) {
-            q->resync = true;
-            return;
+        if (q->shown) {
+            if (room(r) < 1) {
+                q->behind = true;
+                return;
+            }
+            remove_fig(r, p);
         }
-        q->resync = false;
+        q->resync = q->behind = false;
         if (q->st.group == 0xFF && q->st.num == 0xFF) {
             q->known = false;                  /* gone, and its figure with it */
         }
@@ -114,45 +123,52 @@ static void show(mmo_relay_t *r, int p) {
             remove_fig(r, p);
         }
         spawn(r, p);
-        q->resync = false;
+        q->resync = q->behind = false;
         return;
     }
     if (!q->shown) {
-        if (!spawn(r, p)) {
-            q->resync = true;
-        }
+        q->behind = !spawn(r, p);          /* spawn checks its room */
+        return;
+    }
+    if (q->queued >= MMO_FOLD) {           /* enough on its way: fold this in */
+        q->behind = true;
         return;
     }
     int dx = q->st.x - q->shown_st.x, dy = q->st.y - q->shown_st.y;
-    if (dx == 0 && dy == 0) {
-        if (q->st.facing != q->shown_st.facing) {
-            if (move(r, p, face(q->st.facing))) {
-                q->shown_st.facing = q->st.facing;
-            } else {
-                q->resync = true;
-            }
-        }
+    int need = (dx == 0 && dy == 0) ? (q->st.facing != q->shown_st.facing)
+             : abs(dx) + abs(dy) == 1 ? 1
+             : ((dx == 0 || dy == 0) && abs(dx) + abs(dy) == 2) ? 2 : 3;
+    if (room(r) < need) {
+        q->behind = true;
         return;
     }
-    if (abs(dx) + abs(dy) == 1) {          /* one step */
-        uint8_t d = walk_dir(dx, dy);
-        if (!move(r, p, walk(d))) {
-            q->resync = true;
-            return;
-        }
-        q->shown_st.x = q->st.x;
-        q->shown_st.y = q->st.y;
-        q->shown_st.facing = d;
-        if (q->st.facing != d && move(r, p, face(q->st.facing))) {
+    q->behind = false;
+    if (dx == 0 && dy == 0) {
+        if (q->st.facing != q->shown_st.facing) {
+            move(r, p, face(q->st.facing));
             q->shown_st.facing = q->st.facing;
         }
         return;
     }
-    /* More than a step (a stall, a warp within the map): place it. */
-    if (room(r) < 3) {
-        q->resync = true;
+    if (need <= 2) {                       /* one step, or two in a straight line: walked */
+        uint8_t d = walk_dir(dx, dy);
+        for (int i = 0; i < need; i++) {
+            move(r, p, walk(d));
+        }
+        q->shown_st.x = q->st.x;
+        q->shown_st.y = q->st.y;
+        q->shown_st.facing = d;
+        if (q->st.facing != d) {           /* facing another way after it: a turn, now or later */
+            if (room(r) >= 1) {
+                move(r, p, face(q->st.facing));
+                q->shown_st.facing = q->st.facing;
+            } else {
+                q->behind = true;
+            }
+        }
         return;
     }
+    /* More than that (a stall, a warp within the map): place it. */
     remove_fig(r, p);
     spawn(r, p);
 }
@@ -192,6 +208,8 @@ static void own_state(mmo_relay_t *r, const mmo_msg_t *m) {
         for (int p = 0; p < MMO_MAX_PLAYERS; p++) {
             r->peer[p].shown = false;
             r->peer[p].resync = false;
+            r->peer[p].queued = 0;
+            r->peer[p].behind = false;
         }
         for (int p = 0; p < MMO_MAX_PLAYERS; p++) {
             if (p != r->pid) {
@@ -224,7 +242,8 @@ static uint16_t next_word(mmo_relay_t *r) {
         }
     }
     for (int p = 0; p < MMO_MAX_PLAYERS && r->qn < MMO_QUEUE - 2; p++) {
-        if (r->peer[p].resync && p != r->pid) {
+        mmo_peer_t *q = &r->peer[p];
+        if (p != r->pid && (q->resync || q->behind)) {
             show(r, p);
         }
     }
@@ -237,6 +256,9 @@ static uint16_t next_word(mmo_relay_t *r) {
         mmo_msg_t *m = &r->q[r->qh];
         r->out_n = mmo_encode(m, r->out, (int)(sizeof r->out / sizeof r->out[0]));
         r->out_i = 0;
+        if (r->peer[r->qpeer[r->qh]].queued) {
+            r->peer[r->qpeer[r->qh]].queued--;
+        }
         r->qh = (r->qh + 1) % MMO_QUEUE;
         r->qn--;
         r->sent = (uint16_t)((r->sent + 1) & 0x7FFF);
@@ -284,6 +306,9 @@ void mmo_relay_net(mmo_relay_t *r, const mn_msg_t *m) {
             r->peer[m->pid].known = true;
             r->peer[m->pid].st = m->st;
             show(r, m->pid);
+            if (r->peer[m->pid].behind) {
+                r->folded++;               /* not shown now: folded into what comes */
+            }
         }
         break;
     case MN_PLACE:

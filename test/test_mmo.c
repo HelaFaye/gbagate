@@ -143,6 +143,7 @@ typedef struct {
     mmo_state_t said;
     bool said_once;
     int placed;          /* MMO_PLACEs acted on */
+    int spawns[MMO_MAX_PLAYERS];   /* figures spawned: a place is a spawn, a walk is not */
 } agent_t;
 
 static void agent_init(agent_t *a, mmo_state_t me) {
@@ -202,6 +203,7 @@ static void agent_frame(agent_t *a) {
             if (!f->up && c->w[5] == (uint16_t)(a->me.group << 8 | a->me.num)) {
                 *f = (fig_t){ .up = true, .x = (int16_t)c->w[2], .y = (int16_t)c->w[3], .facing = 1,
                               .group = a->me.group, .num = a->me.num, .gfx = c->w[1] };
+                a->spawns[lid]++;
             }
         } else if (c->type == MMO_MOVE) {
             if (!f->up) continue;
@@ -367,8 +369,9 @@ static void test_relay(void) {
     check("never more than the mailbox holds", a.overflow, 0);
 }
 
-/* Many players at once, at one transfer a frame: the queue backs up and
- * overflows, and everything still ends where the server says. */
+/* Many players at once, at one transfer a frame: the queue backs up, each
+ * figure's steps past MMO_FOLD are folded, the queue never overflows, and
+ * everything ends where the server says. */
 static void test_crowd(void) {
     printf("a crowd, through a narrow link\n");
     server_t srv = {0};
@@ -393,7 +396,9 @@ static void test_crowd(void) {
         }
         run(&r, &a, 2, 1);
     }
-    check("the queue overflowed", r.overflows > 0, 1);
+    check("steps folded while the queue was backed up", r.folded > 0, 1);
+    check("the queue never overflowed", r.overflows, 0);
+    check("... nor came near it (15 figures, MMO_FOLD each, spawns)", r.max_queued <= MMO_QUEUE, 1);
     run(&r, &a, 2000, 1);
     int right = 0;
     for (int i = 1; i < MMO_MAX_PLAYERS; i++) {
@@ -402,6 +407,121 @@ static void test_crowd(void) {
     check("every figure ends where its player is", right, MMO_MAX_PLAYERS - 1);
     check("the agent's mailbox never overflowed", a.overflow, 0);
     check("nothing left queued", mmo_relay_pending(&r), 0);
+}
+
+/* One figure's steps in bursts (a stall, then everything at once): past
+ * MMO_FOLD queued they are folded into the newest, and the figure catches up
+ * by walking when that is sure (one tile; two in a straight line), else is
+ * placed once. */
+static void test_fold(void) {
+    printf("a burst of steps, folded\n");
+    server_t srv = {0};
+    mmo_relay_t r;
+    mmo_relay_init(&r, to_server, &srv);
+    agent_t a;
+    mmo_state_t town = { .group = 0, .num = 9, .x = 10, .y = 13, .facing = 1 };
+    agent_init(&a, town);
+    mn_msg_t w = { .type = MN_WELCOME, .pid = 0, .max = 16 };
+    mmo_relay_net(&r, &w);
+    run(&r, &a, 4, 8);
+    mmo_state_t p1 = { .group = 0, .num = 9, .x = 12, .y = 30, .facing = 2 };
+    tell(&r, 1, p1);
+    run(&r, &a, 10, 8);
+    check("up", fig_at(&a, 1, 12, 30, 0) && a.spawns[1] == 1, 1);
+
+    /* Three steps at once: two walks queued, the third folded, then walked. */
+    for (int s = 0; s < 3; s++) {
+        p1.y--;
+        tell(&r, 1, p1);
+    }
+    check("two queued, the third folded", r.peer[1].queued == MMO_FOLD && r.peer[1].behind && r.folded == 1, 1);
+    run(&r, &a, 4 * WALK_FRAMES, 8);
+    check("three steps: walked to the newest, not placed", fig_at(&a, 1, 12, 27, 2) && a.spawns[1] == 1, 1);
+
+    /* Four steps east: two walks queued, two folded, caught up by two walks. */
+    for (int s = 0; s < 4; s++) {
+        p1.x++;
+        p1.facing = 4;
+        tell(&r, 1, p1);
+    }
+    run(&r, &a, 6 * WALK_FRAMES, 8);
+    check("two folded in a straight line: walked, not placed", fig_at(&a, 1, 16, 27, 4) && a.spawns[1] == 1, 1);
+
+    /* A stall: forty steps arrive at once. */
+    uint32_t sent = r.commands;
+    for (int s = 0; s < 40; s++) {
+        p1.y--;
+        tell(&r, 1, p1);
+    }
+    check("forty steps at once: never more than MMO_FOLD queued for the figure",
+          r.peer[1].queued <= MMO_FOLD && r.qn <= MMO_FOLD, 1);
+    check("... no overflow", r.overflows, 0);
+    run(&r, &a, 8 * WALK_FRAMES, 8);
+    check("... the figure at the newest, placed once", fig_at(&a, 1, 16, -13, 0) && a.spawns[1] == 2, 1);
+    check("... in a handful of commands, not forty", r.commands - sent <= 6, 1);
+    check("nothing left queued", mmo_relay_pending(&r), 0);
+}
+
+/* After a stall, the view changes hands while the queue is full: every slot
+ * loses its player (MN_GONE) and gets another far away, who then walks.
+ * Nothing is pushed into the full queue, so nothing overflows, and every
+ * figure ends where its new player is. */
+static void test_churn(void) {
+    printf("a stall's worth of slots changing hands, the queue full\n");
+    server_t srv = {0};
+    mmo_relay_t r;
+    mmo_relay_init(&r, to_server, &srv);
+    agent_t a;
+    mmo_state_t town = { .group = 0, .num = 9, .x = 10, .y = 13, .facing = 1 };
+    agent_init(&a, town);
+    mn_msg_t w = { .type = MN_WELCOME, .pid = 15, .max = 16 };
+    mmo_relay_net(&r, &w);
+    run(&r, &a, 4, 8);
+    mmo_state_t p[MMO_MAX_PLAYERS];
+    for (int i = 0; i < 15; i++) {                /* fifteen figures queued, none sent yet */
+        p[i] = (mmo_state_t){ .group = 0, .num = 9, .x = (int16_t)(i + 1), .y = 20, .facing = 2 };
+        tell(&r, i, p[i]);
+    }
+    for (int i = 0; i < 15; i++) {                /* each slot: gone, then someone else, who walks */
+        mn_msg_t gone = { .type = MN_GONE, .pid = (uint8_t)i };
+        mmo_relay_net(&r, &gone);
+        p[i] = (mmo_state_t){ .group = 0, .num = 9, .x = (int16_t)(i + 1), .y = 40, .facing = 1 };
+        tell(&r, i, p[i]);
+        for (int s = 0; s < 3; s++) {
+            p[i].y++;
+            tell(&r, i, p[i]);
+        }
+    }
+    check("the queue full, and nothing pushed past it", r.qn <= MMO_QUEUE && r.overflows == 0, 1);
+    run(&r, &a, 3000, 1);
+    int right = 0;
+    for (int i = 0; i < 15; i++) {
+        right += fig_at(&a, i, i + 1, 43, 0);
+    }
+    check("every figure ends where its new player is", right, 15);
+    check("no overflow, in the relay or the agent's mailbox", r.overflows == 0 && a.overflow == 0, 1);
+    check("nothing left queued or waiting", mmo_relay_pending(&r) == 0 && !r.peer[3].behind, 1);
+
+    /* The queue filled by fourteen figures' steps and jumps (a place is a
+     * removal and a spawn), then the fifteenth steps: it waits for room. */
+    for (int i = 0; i < 14; i++) {
+        p[i].y++;
+        tell(&r, i, p[i]);
+        p[i].x += 5;
+        p[i].y += 5;
+        tell(&r, i, p[i]);
+    }
+    check("the queue full of the others' commands", r.qn >= MMO_QUEUE - 2, 1);
+    p[14].y++;
+    tell(&r, 14, p[14]);
+    check("... a step for the fifteenth waits: nothing pushed past it", r.overflows, 0);
+    run(&r, &a, 3000, 1);
+    right = 0;
+    for (int i = 0; i < 15; i++) {
+        right += fig_at(&a, i, p[i].x, p[i].y, 0);
+    }
+    check("... and every figure ends where its player is", right, 15);
+    check("... still no overflow", r.overflows == 0 && a.overflow == 0, 1);
 }
 
 /* Two states that say the same, whatever their padding holds, are equal;
@@ -494,6 +614,8 @@ int main(void) {
     test_net();
     test_relay();
     test_crowd();
+    test_fold();
+    test_churn();
     test_place();
     printf("\n%s\n", g_fail ? "FAILURES" : "all checks passed");
     return g_fail != 0;

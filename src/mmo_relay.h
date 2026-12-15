@@ -16,6 +16,16 @@
  *     player's) becomes MMO_PLACE, ahead of the queue and outside the
  *     credits; only the newest one is kept.
  *
+ *   - a figure with MMO_FOLD commands already queued takes no more: the
+ *     server's further updates for it are folded into the newest (after a
+ *     stall the server's steps arrive in a burst, and only where each
+ *     player is now matters). Once its commands have gone, it catches up
+ *     from where its figure will be: one tile, a walk; two in a straight
+ *     line, two walks; anything else, placed. Nor is anything pushed into
+ *     a full queue: a figure without room for its next commands (a spawn,
+ *     a removal, a place) waits the same way, so after a stall no command
+ *     is lost and nothing has to be placed again for it.
+ *
  * When this board's own player changes map, the game has dropped every
  * figure: the queue is emptied and the players on the new map are spawned
  * afresh. A command queue that overflows (an agent that stopped taking them)
@@ -43,6 +53,7 @@ extern "C" {
 #define MMO_GFX_BRENDAN 0        /* OBJ_EVENT_GFX_BRENDAN_NORMAL */
 #define MMO_GFX_MAY     89       /* OBJ_EVENT_GFX_MAY_NORMAL     */
 #define MMO_QUEUE       32
+#define MMO_FOLD        2        /* commands one figure may have queued; past that, folded */
 
 typedef void (*mmo_send_fn)(void *ctx, const mn_msg_t *m);
 
@@ -52,6 +63,8 @@ typedef struct {
     bool        shown;           /* a figure is up (or on its way)         */
     mmo_state_t shown_st;        /* where that figure is going to be       */
     bool        resync;          /* lost a step to a full queue            */
+    uint8_t     queued;          /* its commands in the queue, not yet sent */
+    bool        behind;          /* waiting (folded, or no room): catch up later */
 } mmo_peer_t;
 
 typedef struct {
@@ -65,6 +78,7 @@ typedef struct {
     mmo_peer_t  peer[MMO_MAX_PLAYERS];
 
     mmo_msg_t   q[MMO_QUEUE];    /* commands for the agent, in order */
+    uint8_t     qpeer[MMO_QUEUE];/* whose figure each is for         */
     int         qh, qn;
 
     uint16_t    out[MMO_MAX_WORDS + 2];
@@ -80,6 +94,7 @@ typedef struct {
     mmo_state_t place;
 
     uint32_t    words, states, commands, overflows, places;
+    uint32_t    folded;          /* server updates not shown at once: folded into a newer one */
     int         max_queued;      /* the queue's high-water mark      */
 } mmo_relay_t;
 

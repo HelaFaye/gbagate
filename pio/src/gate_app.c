@@ -1994,15 +1994,17 @@ static void mode_tick_novaboot(void *ctx) {
     mmo_net_counts(&net_in, &net_bad);
     /* used only by the log, which a build can compile out */
     (void)here; (void)words; (void)commands; (void)overflows; (void)bad; (void)places;
+    const uint32_t folded = s_mmo.folded;
     (void)queued; (void)max_queued; (void)cycles; (void)cycles_max; (void)net_in; (void)net_bad;
+    (void)folded;
     ESP_LOGI(TAG, "novaboot stats: here %d words %lu commands %lu queued %d max_queued %d "
              "overflows %lu bad %lu places %lu relay_cycles %llu max_cycles %lu "
-             "heap_free %lu heap_min %lu net_in %lu net_bad %lu",
+             "heap_free %lu heap_min %lu net_in %lu net_bad %lu folded %lu",
              here, (unsigned long)words, (unsigned long)commands, queued, max_queued,
              (unsigned long)overflows, (unsigned long)bad, (unsigned long)places,
              (unsigned long long)cycles, (unsigned long)cycles_max,
              (unsigned long)esp_get_free_heap_size(), (unsigned long)esp_get_minimum_free_heap_size(),
-             (unsigned long)net_in, (unsigned long)net_bad);
+             (unsigned long)net_in, (unsigned long)net_bad, (unsigned long)folded);
 }
 
 static void novaboot_gather(ui_novaboot_t *o) {

@@ -13,7 +13,14 @@ thirds of them in Littleroot and Route 101: more in sight than the game has
 object events, so players come into and go out of the view all the time.
 The GBA's own player stands in Littleroot.
 
-Measured for each N, over WINDOW frames: each slot the server has given the
+Half way through, the server's link to the board stalls for STALL frames:
+what the server sends it is held back, then arrives at once, as after a
+mobile network's stall (qemu/test_mmo_crowd.py's latency profiles). The
+relay folds each figure's backlog of steps into its newest position
+(src/mmo_relay.h, MMO_FOLD): no overflow is allowed.
+
+Measured for each N, over WINDOW frames (not counting the stall and the
+RECOVER frames after it): each slot the server has given the
 board, its figure in the game against where the server has that player
 (once the slot has held the same player for SETTLED frames: a slot that
 changes hands has its figure removed and spawned again); the share more
@@ -30,6 +37,7 @@ events are the figures'; on a map with townspeople there are fewer.
 """
 import os
 import random
+import re
 import sys
 import time
 
@@ -55,6 +63,8 @@ CROWDED = ('LittlerootTown', 'Route101')
 WINDOW = 960                   # frames each N walks: 60 steps a player
 SETTLE = 150                   # frames after the crowd stops
 SETTLED = 48                   # frames a slot holds one player before its figure is measured
+STALL_AT, STALL = WINDOW // 2, 120   # the link from the server held back, then all at once
+RECOVER = 4 * SETTLED          # frames after a stall not counted as late
 STEP = 16
 PER_FRAME = int(os.environ.get('GBAGATE_XFERS_PER_FRAME', NA.PER_FRAME))
 
@@ -96,7 +106,8 @@ class Crowd:
     def step(self, f):
         for i, b in enumerate(self.on):
             if (f + 3 * i) % STEP == 0:
-                b.way, st = self.walker.next(b.state, b.way)
+                b.way, st = self.walker.next(b.state, b.way,
+                                             held=lambda x, b=b: self.srv.holder(b, x) is not None)
                 if st is not None:
                     self.srv.move(b, st)
 
@@ -112,16 +123,23 @@ def run_size(m, g, board, srv, crowd, me, n):
     late = samples = worst = churn = 0
     since = {}                                   # slot -> (player pid, frame it took the slot)
     t0 = time.time()
+    held_back, stalled = [], 0
     for f in range(WINDOW + SETTLE):
         if f < WINDOW:
             crowd.step(f)
+        if f == STALL_AT:                        # a stall: what the server sends the board waits
+            me.send = held_back.append
+        elif f == STALL_AT + STALL:              # ... then arrives at once
+            del me.send
+            stalled = len(N.Reader().feed(b''.join(held_back)))
+            me.send(b''.join(held_back))
         NA.frame(m, [g], srv, [0])
         held = {slot: (pid, st) for pid, (slot, st) in me.held.items()}
         for slot, (pid, _st) in held.items():
             if since.get(slot, (None,))[0] != pid:
                 since[slot] = (pid, f)
                 churn += 1
-        if f < WINDOW:
+        if f < WINDOW and not STALL_AT <= f < STALL_AT + STALL + RECOVER:
             for slot, (pid, st) in held.items():
                 if f - since[slot][1] < SETTLED:
                     continue
@@ -136,18 +154,21 @@ def run_size(m, g, board, srv, crowd, me, n):
                     if not ((lambda fig: fig and fig[:2] == (st.x, st.y) and not fig[4])(g.figure(slot))))
     extra = sum(1 for slot in range(MS.VIEW_SLOTS) if slot not in held and g.figure(slot) is not None)
     time.sleep(2.5)
-    lines = NS.stats_lines(board.log()[log0:])
+    text = board.log()[log0:]
+    lines = NS.stats_lines(text)
+    folds = [int(x) for x in re.findall(r'novaboot stats: .* folded (\d+)', text)]
     in_view = len(srv.nearby(me))
     crowd.stop()                                 # everyone leaves: every slot freed by MN_GONE
     for _ in range(120):
         NA.frame(m, [g], srv, [0])
     left = sum(1 for slot in range(MS.VIEW_SLOTS) if g.figure(slot) is not None)
-    row = {'left': left, 'still_held': len(me.held), 'n': n, 'worst_lag': worst, 'late_pct': 100.0 * late / samples if samples else 0.0,
+    row = {'stalled': stalled, 'left': left, 'still_held': len(me.held), 'n': n, 'worst_lag': worst, 'late_pct': 100.0 * late / samples if samples else 0.0,
            'not_drawn': not_drawn, 'extra': extra, 'held': len(held), 'in_view': in_view, 'churn': churn,
            'frames_s': (WINDOW + SETTLE) / secs}
     if len(lines) >= 2:
         a, z = lines[0], lines[-1]
         dt = max(1, z['ms'] - a['ms']) / 1000
+        row.update(folded=folds[-1] - folds[0] if len(folds) >= 2 else None)
         row.update(max_queued=max(x['max_queued'] for x in lines), overflows=z['overflows'] - a['overflows'],
                    bad=z['bad'] - a['bad'], cmds_s=(z['commands'] - a['commands']) / dt, heap_min=z['heap_min'])
     return row, lines
@@ -198,11 +219,13 @@ def main(rom, out, sizes):
         for n in sizes:
             row, lines = run_size(m, g, board, srv, crowd, me, n)
             rows.append(row)
+            print('    N=%-3d a %d-frame stall, %d messages released at once' % (n, STALL, row['stalled']))
             print('    N=%-3d in view %2d, slots held %2d, slots changing hands %d; late %5.1f%%  worst %2d  '
-                  'not drawn %d  extra %d  max queue %s  overflows %s  bad %s  %s commands/s  heap min %s  '
+                  'not drawn %d  extra %d  max queue %s  folded %s  overflows %s  bad %s  %s commands/s  heap min %s  '
                   '[%.1f frames/s]' % (
                       n, row['in_view'], row['held'], row['churn'], row['late_pct'], row['worst_lag'],
-                      row['not_drawn'], row['extra'], row.get('max_queued'), row.get('overflows'), row.get('bad'),
+                      row['not_drawn'], row['extra'], row.get('max_queued'), row.get('folded'), row.get('overflows'),
+                      row.get('bad'),
                       '%.0f' % row['cmds_s'] if 'cmds_s' in row else '?', row.get('heap_min'), row['frames_s']))
             check('N=%d: the board\'s stats lines arrive' % n, len(lines) >= 2, len(lines))
             check('N=%d: with the crowd stopped, every slot held has its figure on its player\'s tile, '

@@ -97,10 +97,13 @@ class Walker:
     def __init__(self, world, maps, rng):
         self.world, self.maps, self.rng = world, maps, rng
 
-    def next(self, st, way, figures=()):
+    def next(self, st, way, figures=(), held=None):
         """figures: tiles (in st's map's frame) where the player sees another
         player; a board's game will not step there (figures are object
-        events, and the game's own collision stops the step)."""
+        events, and the game's own collision stops the step). held: for the
+        crowd, whether another player holds a state's tile; the crowd walks
+        around them too, as players do, instead of walking into them until
+        two facing each other are stuck for good."""
         w = self.world
         m = w.map(st.map())
         for d in [way] + self.rng.sample([1, 2, 3, 4], 4):
@@ -110,7 +113,10 @@ class Walker:
             tm, tx, ty, z = at
             if tm.name not in self.maps or not w.crowd_ok(tm, tx, ty):
                 continue
-            return d, N.State(tm.group, tm.num, tx, ty, d, z, st.gender)
+            nxt = N.State(tm.group, tm.num, tx, ty, d, z, st.gender)
+            if held is not None and held(nxt):
+                continue
+            return d, nxt
         return way, None
 
 
@@ -386,18 +392,19 @@ def run(setup, n, profile, rng):
     frames = 60 * SECONDS
     for f in range(frames + SETTLE):
         moving = f < frames
-        t = time.process_time()
         if moving:
             for i, b in enumerate(crowd):
                 if (f + 3 * i) % STEP == 0:
-                    b.way, st = walker.next(b.state, b.way)
+                    b.way, st = walker.next(b.state, b.way, held=lambda x, b=b: srv.holder(b, x) is not None)
                     tried += 1
                     if st is not None:
                         old_map = b.state.map()
-                        if srv.move(b, st):
+                        t = time.process_time()      # the server's work, not the walker's choice
+                        ok = srv.move(b, st)
+                        server_time += time.process_time() - t
+                        if ok:
                             walked += 1
                             crowd_crossed += st.map() != old_map
-        server_time += time.process_time() - t
         for i, fb in enumerate(boards):
             fb.f += 1
             if moving and (f + 5 * i) % STEP == 0:
