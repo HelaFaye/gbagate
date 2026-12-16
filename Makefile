@@ -124,6 +124,8 @@ mgba-emerald: mgba-shim
 	@python3 -I test/mgba/crowd_capacity.py "$(EMERALD_ROM)" $(BUILD)/emerald
 	@python3 -I test/mgba/world_check.py "$(EMERALD_ROM)" $(BUILD)/emerald
 	@python3 -I qemu/test_mmo_crowd.py "$(EMERALD_ROM)"
+	@$(MAKE) -s -C rom/novaboot
+	@python3 -I test/mgba/novaboot_entry.py "$(EMERALD_ROM)" $(BUILD)/novaboot-entry
 	@$(MAKE) -s -C rom savetool
 	@python3 -I test/mgba/savetool_emerald.py "$(EMERALD_ROM)" rom/savetool.bin
 

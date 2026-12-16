@@ -973,6 +973,52 @@ board under latency, CI) before the next:
 6. Italian Emerald, through their signature tool.
 7. On a real GBA, with the board: entry, link timing, a walk with a friend.
 
+**Step 1, entering and staying (16 December 2026).** `rom/novaboot`: the
+stub (`stub.c`), the handoff (`handoff.S`, ported from theirs) and a first
+payload, a probe that only counts (`probe.S`, `probe.c`); `make -C
+rom/novaboot` builds `build/novaboot/novaboot.mb` (about 2 KB) from pret's
+symbols, with GCC or clang; CI builds it both ways. Unlike theirs, the stub
+holds no address measured on a ROM and no byte of one: it decodes AgbMain's
+first calls from the cartridge (RegisterRamReset, InitGpuRegManager,
+InitKeys, InitIntrHandlers, against pret's symbols) and takes from them
+where to enter (0x080003CE) and AgbMain's stack (24 bytes), the values theirs
+measured. `test/mgba/novaboot_entry.py` starts it on mGBA as the BIOS leaves
+a received program with the cartridge in, the cartridge holding a save the
+game made (`emerald_save.py`): the game boots to its title, continues into
+the overworld, warps to Route 101 and back, opens the start menu and the
+party screen, fights a wild battle and runs from it; through all of it the
+IRQ vector is the payload's and chains the game's handler, and in the
+overworld its hook on `gMain.callback1` runs every frame. At the end the
+payload is as copied, the 11 KB past it (filled with a pattern before boot)
+untouched by the game, and the save the same bytes. Each of five breaks
+(the hook not set, the game's handler not chained, EWRAM cleared through the
+payload, AgbMain's calls expected in another order, the callback hook kept
+outside the overworld) fails it (`test/mutants/novaboot_entry.json`).
+
+What it found:
+- **The callback hook only in the overworld.** A battle saves
+  `gMain.callback1` when it starts and restores it at the end. Kept up
+  during the battle, our hook chained the battle's own callback, which then
+  kept running on the field: the return stopped at `CB2_ReturnToField`.
+  Theirs refreshes the hook only in the overworld, and so does ours now.
+- **The tests' scratch EWRAM is the payload's.** `emerald.FREE_EWRAM`
+  (0x0203F000), where the tests put injected code and today's agent, is
+  inside the payload's region; the test runs its injected code from the
+  handoff's bytes, used once at boot. Step 2 moves the agent out of there.
+- **lld and GNU ld lay out the image differently**: with lld the footer
+  landed on the handoff and `.bss` (the payload's stack) was left out of the
+  image; both fixed in the linker scripts, and both builds pass the test.
+- **Pressing A at a figure** (from their source, not yet seen here): a
+  figure has no script template, and the game runs whatever it then reads
+  as a script; they measured random dialogue and a warp, and such a script
+  can set flags in the save. Our figures are spawned the same way: their
+  guard (the A key taken away in front of a figure) comes with step 2.
+
+Not shown: the entry on a real GBA, with START + SELECT held or the
+cartridge inserted while the stub waits (mGBA cannot load a multiboot
+program and a cartridge together; the test starts from the state the BIOS
+leaves).
+
 **Provenance.** Code taken from them goes in with its source named (repository,
 commit, file), what was changed, and the tests it passes, as `backport/`
 does for other projects; their comments are translated where kept. Fixes we

@@ -1,0 +1,25 @@
+{
+  "command": "make -s run-mmo",
+  "mutants": [
+    {"name": "no folding (MMO_FOLD 99)",
+     "file": "src/mmo_relay.h",
+     "old": "#define MMO_FOLD        2 ",
+     "new": "#define MMO_FOLD        99"},
+    {"name": "no two-step catch-up",
+     "file": "src/mmo_relay.c",
+     "old": "             : ((dx == 0 || dy == 0) && abs(dx) + abs(dy) == 2) ? 2 : 3;",
+     "new": "             : 3;"},
+    {"name": "no catch-up once the queue drains",
+     "file": "src/mmo_relay.c",
+     "old": "(q->resync || q->behind)",
+     "new": "(q->resync)"},
+    {"name": "queued never counted down",
+     "file": "src/mmo_relay.c",
+     "old": "            r->peer[r->qpeer[r->qh]].queued--;",
+     "new": "            ;"},
+    {"name": "no room check before a step",
+     "file": "src/mmo_relay.c",
+     "old": "    if (room(r) < need) {",
+     "new": "    if (0) {"}
+  ]
+}

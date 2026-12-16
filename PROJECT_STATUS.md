@@ -91,6 +91,13 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   steps in a frame, over the relay's 32-command queue. Recommendation: keep
   steps, fold a figure's backlog into its newest position in the relay.
   `doc/MMO.md`, "Latency, and the crowd in CI".
+- NovaBoot's entry into Emerald (16 December 2026): `rom/novaboot`'s stub
+  enters AgbMain past its RAM clear (gen3-poke-multiplayer's method, the
+  addresses read from the cartridge against pret's symbols), hooks the IRQ
+  vector and the game's main-loop callback. On mGBA it holds from boot
+  through Continue, warps, menus and a battle, and the game never touches
+  its EWRAM. Not yet on a real GBA. Next: today's agent as that payload.
+  `doc/MMO.md`, "Combining with gen3-poke-multiplayer".
 - Folding done (16 December 2026, a8c28bf): the relay folds a figure's
   backlog past 2 queued commands into its newest position and never pushes
   into a full queue. 60 players through the board with a 2 s stall: 0

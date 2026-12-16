@@ -85,6 +85,14 @@ jobs:
       - run: make -C rom agent AGENT=../build/agent-gcc.mb && make agent-emu AGENT_IMAGE=build/agent-gcc.mb
         env:
           REQUIRE_EMU: '1'
+      # NovaBoot's stub, handoff and payload (rom/novaboot), built against
+      # pret's symbols with GCC and with clang: they run only with the user's
+      # ROM (test/mgba/novaboot_entry.py), so here they must at least build
+      - name: build NovaBoot's stub with GCC and with clang
+        run: |
+          test/mgba/fetch_symbols.sh
+          make -C rom/novaboot
+          make -C rom/novaboot clean && make -C rom/novaboot TOOLCHAIN=clang
       - run: make strict
       - run: make gblink-asan
 

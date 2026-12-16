@@ -95,6 +95,16 @@ int t_savedata_put(const uint8_t *in, size_t n) {
     return g_core->savedataRestore(g_core, in, n, false) ? 0 : -1;
 }
 int t_save_state(void *buf) { return g_core->saveState(g_core, buf) ? 0 : -1; }
+
+/* A CPU register by mGBA's name for it ("r0".."r15", "sp", "lr", "pc",
+ * "cpsr"): 0 if mGBA knows the name. For a test that starts the CPU where
+ * the BIOS would after a multiboot download (test/mgba/novaboot_entry.py). */
+int t_get_reg(const char *name, uint32_t *out) {
+    return g_core->readRegister && g_core->readRegister(g_core, name, out) ? 0 : -1;
+}
+int t_set_reg(const char *name, uint32_t v) {
+    return g_core->writeRegister && g_core->writeRegister(g_core, name, &v) ? 0 : -1;
+}
 int t_load_state(const void *buf) { return g_core->loadState(g_core, buf) ? 0 : -1; }
 
 /* ---- a Wireless Adapter on the link port ------------------------------------

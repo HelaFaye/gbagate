@@ -204,6 +204,8 @@ class FakeBoard:
             self.table.pop(f['pid'], None)
         elif t == N.PLACE:
             # The agent puts the player back and reports where it now is.
+            if f['epoch'] is not None and f['epoch'] == self.epoch:
+                return                       # a put-back already applied: nothing to do
             self.placed.append(f['state'])
             if f['epoch'] is not None:
                 self.epoch = f['epoch']

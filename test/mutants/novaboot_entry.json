@@ -1,0 +1,25 @@
+{
+  "command": "make -s -C rom/novaboot >/dev/null && python3 -I test/mgba/novaboot_entry.py \"$EMERALD_ROM\" build/novaboot-entry",
+  "mutants": [
+    {"name": "the main-loop hook refreshed outside the overworld",
+     "file": "rom/novaboot/probe.c",
+     "old": "    if (CALLBACK2 != (NB_CB2_OVERWORLD | 1)) {",
+     "new": "    if (0) {"},
+    {"name": "the IRQ vector not hooked",
+     "file": "rom/novaboot/handoff.S",
+     "old": "    str     r2, [r1]\n",
+     "new": "    nop\n"},
+    {"name": "the game's IRQ handler not chained",
+     "file": "rom/novaboot/handoff.S",
+     "old": "    str     r0, [r2, #NB_PAYLOAD_OFF_ORIG]",
+     "new": "    nop"},
+    {"name": "EWRAM cleared through the payload",
+     "file": "rom/novaboot/handoff.S",
+     "old": "    ldr     r1, =NB_PAYLOAD_BASE\n    mov     r2, #0",
+     "new": "    ldr     r1, =NB_HANDOFF_BASE\n    mov     r2, #0"},
+    {"name": "AgbMain's calls expected in another order",
+     "file": "rom/novaboot/stub.c",
+     "old": "        NB_REGISTER_RAM_RESET, NB_INIT_GPU_REG_MGR, NB_INIT_KEYS, NB_INIT_INTR_HANDLERS,",
+     "new": "        NB_REGISTER_RAM_RESET, NB_INIT_KEYS, NB_INIT_GPU_REG_MGR, NB_INIT_INTR_HANDLERS,"}
+  ]
+}

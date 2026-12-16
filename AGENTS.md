@@ -72,7 +72,10 @@ GBAGate combines an ESP32-S3 GBA link adapter/Battle Chip Gate, RFU compatibilit
 - Use `qemu_esp32` for ESP32-S3 firmware boot, peripheral, timing-model, and integration tests when its board/peripheral models cover the path. Prefer tests that execute the real firmware image over a host-only simulation for firmware-specific behavior. Use actual ESP32 and GBA hardware for analog/RF measurements, electrical levels, cable behavior, and final interoperability.
 - Preserve the original GB-Link/RFU compatibility behavior while adding modes. Any mode switch, transport ownership, or shared radio resource change must be tested for transitions and exclusive access, not only steady-state behavior.
 - Treat AGB-015 RF claims as measured only when backed by capture/bench evidence. Keep MC13190 carrier, modulation, Manchester rate, and packet assumptions traceable to sources and measurement logs.
-- Backports in `backport/` must name the upstream project, source commit/PR, local adaptation, and test evidence. Contribute useful fixes upstream when they are not specific to this adapter.
+- Backports in `backport/` must name the upstream project, source commit/PR, local adaptation, and test evidence. Contribute useful fixes upstream when they are not specific to this adapter. Code taken in from another project (e.g. `rom/novaboot/handoff.S` from gen3-poke-multiplayer) names its source repository, commit and file, and what was changed, in its header.
+- Mutation checks are kept as specs: `test/mutants/*.json`, run with `python3 tools/mutants.py <spec>` (each mutant applied, the command run, the file restored). Add or extend a spec with each new test.
+- The hybrid carrier-touch firmware the Emerald-through-the-board tests run on qemu_esp32: `tools/build_hybrid.sh [build dir]`; a test runs another build with `GBAGATE_HYBRID_FLASH=<dir>/flash-qemu.bin`.
+- Emerald tests needing a save to continue from use `test/mgba/emerald_save.py` (made by the game from the user's ROM, cached in the build directory, never committed). NovaBoot's payload owns EWRAM `0x0203D000`-`0x02040000` (`rom/novaboot/nb_layout.h`); `emerald.FREE_EWRAM` (`0x0203F000`) is inside it, so a test that boots NovaBoot injects its code elsewhere.
 
 ## Upstream/dependency scope
 

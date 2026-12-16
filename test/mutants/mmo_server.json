@@ -1,0 +1,41 @@
+{
+  "command": "python3 -I qemu/test_mmo_crowd.py --synthetic --latency none,bad 60",
+  "mutants": [
+    {
+      "name": "nearest by id, not distance",
+      "file": "qemu/mmo_server.py",
+      "old": "        out.sort(key=lambda t: (t[0], t[1]))",
+      "new": "        out.sort(key=lambda t: t[1])"
+    },
+    {
+      "name": "no players across a border",
+      "file": "qemu/mmo_server.py",
+      "old": "        if self.world is None:\n            return None\n        src, dst",
+      "new": "        if True:\n            return None\n        src, dst"
+    },
+    {
+      "name": "moves in view not told",
+      "file": "qemu/mmo_server.py",
+      "old": "            if h[1] != f:",
+      "new": "            if h[1] is None:"
+    },
+    {
+      "name": "the map's walls not refused",
+      "file": "qemu/mmo_server.py",
+      "old": "        if kind in REFUSED or self.holder(b, st):",
+      "new": "        if self.holder(b, st):"
+    },
+    {
+      "name": "the asker counted in WHERE",
+      "file": "qemu/mmo_server.py",
+      "old": "            n = sum(1 for p in there if p is not asker)",
+      "new": "            n = len(there)"
+    },
+    {
+      "name": "players not solid",
+      "file": "qemu/mmo_server.py",
+      "old": "        for o in self.cells.get(cell_of(st), ()):",
+      "new": "        for o in ():"
+    }
+  ]
+}

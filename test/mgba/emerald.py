@@ -120,6 +120,27 @@ class Emu:
     def read(self, a, n):
         return bytes(self.r8(a + i) for i in range(n))
 
+    # -- the CPU (mgba_shim.c t_get_reg / t_set_reg) ------------------------
+    def reg(self, name):
+        v = ctypes.c_uint32()
+        if self.lib.t_get_reg(name.encode(), ctypes.byref(v)) != 0:
+            raise RuntimeError('mGBA has no register %r' % name)
+        return v.value
+
+    def set_reg(self, name, value):
+        if self.lib.t_set_reg(name.encode(), ctypes.c_uint32(value & 0xFFFFFFFF)) != 0:
+            raise RuntimeError('mGBA would not set register %r' % name)
+
+    # -- the cartridge's save (128 KB flash) -----------------------------
+    def savedata(self):
+        self.lib.t_savedata_get.restype = ctypes.c_size_t
+        buf = (ctypes.c_uint8 * 0x20000)()
+        n = self.lib.t_savedata_get(buf, 0x20000)
+        return bytes(buf[:n])
+
+    def put_savedata(self, data):
+        return self.lib.t_savedata_put(bytes(data), len(data)) == 0
+
     def write(self, a, data):
         for i, b in enumerate(data):
             self.w8(a + i, b)
