@@ -5,7 +5,7 @@ reached by touch), whose relay (src/mmo_relay.c) talks to one server
 (qemu/mmo_server.py). overworld_sync.py checked the same with the test
 script in the board's place; this is the board doing its part.
 
-    python3 -I test/mgba/novaboot_adapter.py <emerald.gba> <out-dir> [players]
+    python3 -I test/mgba/novaboot_native_adapter.py <emerald.gba> <out-dir> [players]
 
 players: 2 (the default) to 4, an emulated adapter for each.
 
