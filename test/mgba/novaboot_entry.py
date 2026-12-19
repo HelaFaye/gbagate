@@ -79,6 +79,19 @@ def counts(e):
                     struct.unpack('<5I', e.read(PAYLOAD_BASE + 0x0C, 20))))
 
 
+def payload_symbols(elf):
+    out = subprocess.run(['arm-none-eabi-nm', '-n', elf], capture_output=True, text=True, check=True).stdout
+    result = {}
+    for line in out.splitlines():
+        p = line.split()
+        if len(p) == 3:
+            try:
+                result[p[2]] = int(p[0], 16)
+            except ValueError:
+                pass
+    return result
+
+
 def text_size(elf):
     out = subprocess.run(['arm-none-eabi-readelf', '-S', elf], capture_output=True, text=True, check=True).stdout
     for line in out.splitlines():
@@ -122,11 +135,17 @@ def name(e):
 
 def main(rom, out):
     os.makedirs(out, exist_ok=True)
-    print('NovaBoot into Emerald: the stub, the handoff, the IRQ hook (mGBA)')
+    print('NovaBoot into Emerald: the stub, resident MMO agent and link ownership (mGBA)')
     if not os.path.exists(MB):
         raise SystemExit('%s not built: make -C rom/novaboot' % MB)
     save = ES.continue_save(rom, out)
     mb, probe = open(MB, 'rb').read(), open(PROBE, 'rb').read()
+    psym = payload_symbols(PROBE_ELF)
+    stats_addr = psym['nb_agent_stats']
+    serial_callback = psym['nb_serial_callback'] | 1
+
+    def agent_stats():
+        return struct.unpack('<10I', e.read(stats_addr, 40))
 
     e = E.Emu(rom)
     check('a save to continue from in the cartridge (%d good sectors)' % ES.sectors_ok(save),
@@ -154,6 +173,34 @@ def main(rom, out):
     where = e.location()
     check('Continue: in the overworld where the save left the player (%s)' % (where,), name(e) == 'CB2_Overworld')
     c = resident(e, 'in the overworld', c)
+
+    stats = agent_stats()
+    sio = e.r16(0x04000128)
+    ie = e.r16(0x04000200)
+    check('the native agent runs from callback1 (%d frames)' % stats[0], stats[0] >= 60)
+    check('the native agent staged its first MMO_STATE frame (%d words)' % stats[9], stats[9] >= 8)
+    check('native agent starts without mailbox, frame or RX errors', stats[2] == 0 and stats[3] == 0 and stats[4] == 0, stats[2:5])
+    check('the native agent owns the serial port', stats[5] == 1, stats[5])
+    check('the native agent claims Multi-Play with its serial IRQ enabled',
+          (sio & 0x7000) == 0x6000 and (sio & 0x4000) != 0 and (ie & 0x0080) != 0,
+          'SIOCNT=%#06x IE=%#06x' % (sio, ie))
+    check('the native agent installed its serial callback',
+          e.r32(e.sym['gMain'] + 0x18) == serial_callback,
+          'got %#x wanted %#x' % (e.r32(e.sym['gMain'] + 0x18), serial_callback))
+
+    # Exercise the ownership hand-off without starting a multiplayer session:
+    # the game owns the port while sLinkOpen is set; the agent reclaims it once
+    # that flag clears. This is the same gate used by OpenLink/CloseLink.
+    e.w8(e.sym['sLinkOpen'], 1)
+    e.run(3)
+    check('the game takes the serial callback while its link is open',
+          e.r32(e.sym['gMain'] + 0x18) == (e.sym['SerialCB'] | 1) and agent_stats()[5] == 0)
+    e.w8(e.sym['sLinkOpen'], 0)
+    e.run(3)
+    sio = e.r16(0x04000128)
+    check('the native agent reclaims Multi-Play when the game closes its link',
+          e.r32(e.sym['gMain'] + 0x18) == serial_callback and (sio & 0x7000) == 0x6000 and agent_stats()[5] == 1,
+          'callback=%#x SIOCNT=%#06x owned=%d' % (e.r32(e.sym['gMain'] + 0x18), sio, agent_stats()[5]))
 
     lr = OS.LITTLEROOT
     e.call_once(OS.WARP, base=INJECT, defines={'MAP_GROUP': 0, 'MAP_NUM': 16, 'X': 10, 'Y': 10})

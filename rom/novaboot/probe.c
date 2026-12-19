@@ -1,20 +1,16 @@
 /*
- * probe.c -- the probe payload's C (probe.S has its entry and layout).
+ * probe.c -- NovaBoot's resident hook and callback dispatcher (probe.S has
+ * the payload entry and layout).
  *
- * From the IRQ: count, and keep our hook on the game's main-loop callback
- * (gMain.callback1), which the game rewrites at every change of scene: put
- * back each time it is lost, chaining whatever the game set
- * (gen3-poke-multiplayer's EnsureCallback1Hook, payload/main.c, a6248f3;
- * rewritten). Only while the game is in the overworld (gMain.callback2 is
- * CB2_Overworld), as theirs: a battle saves gMain.callback1 when it starts
- * and puts it back when it ends. Saved, it is our hook; refreshed during the
- * battle, the hook would chain the battle's own callback1, and after the
- * battle keep running it on the field (found by novaboot_entry.py: the
- * return to the field stopped at CB2_ReturnToField). Refreshed only in the
- * overworld, what it chains is the overworld's when the battle restores it.
- * From the main loop (nb_cb1, before the game's callback1):
- * count, then run the game's. That is where the agent's work on object
- * events will go: never from the IRQ.
+ * The IRQ hook counts interrupts and, only while the game is in the
+ * overworld, keeps gMain.callback1 pointed at nb_cb1. Emerald rewrites that
+ * callback when changing scenes; during a battle it saves and restores the
+ * overworld callback, so refreshing the hook outside the overworld would
+ * accidentally chain the battle callback after returning to the field.
+ *
+ * nb_cb1 runs the resident MMO agent once per overworld frame, then chains
+ * the game's current callback1. The serial interrupt path remains separate
+ * in agent.c: it only captures the board's word and stages the next reply.
  */
 #include <stdint.h>
 
@@ -33,8 +29,11 @@ extern volatile nb_counts_t nb_counts;
 typedef void (*callback_t)(void);
 static volatile uint32_t s_orig_cb1;
 
+extern void nb_agent_frame(void);
+
 void nb_cb1(void) {
     nb_counts.cb1_runs++;
+    nb_agent_frame();
     uint32_t orig = s_orig_cb1;
     if (orig) {
         ((callback_t)orig)();

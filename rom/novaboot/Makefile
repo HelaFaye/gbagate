@@ -1,7 +1,7 @@
 # rom/novaboot/Makefile -- NovaBoot's stub and its payload (doc/MMO.md,
 # "Combining with gen3-poke-multiplayer").
 #
-#   make -C rom/novaboot          build/novaboot/novaboot.mb (stub + probe payload)
+#   make -C rom/novaboot          build/novaboot/novaboot.mb (stub + resident MMO agent)
 #
 # Needs pret's symbols (test/mgba/fetch_symbols.sh puts them in build/ref) and
 # a bare arm-none-eabi toolchain (TOOLCHAIN=clang for clang and lld). Nothing
@@ -40,9 +40,9 @@ $(OUT):
 $(OUT)/nb_syms.h: gen_syms.py $(SYM) | $(OUT)
 	@python3 gen_syms.py $(SYM) $@
 
-# ---- the probe payload ----------------------------------------------------
-$(OUT)/probe.elf: probe.S probe.c payload.ld nb_layout.h $(OUT)/nb_syms.h
-	$(CC) $(THUMBF) $(LDX) -T payload.ld -Wl,-Map,$(OUT)/probe.map -o $@ probe.S probe.c $(LIBGCC)
+# ---- the resident payload ------------------------------------------------
+$(OUT)/probe.elf: probe.S probe.c agent.c payload.ld nb_layout.h $(OUT)/nb_syms.h
+	$(CC) $(THUMBF) $(LDX) -T payload.ld -Wl,-Map,$(OUT)/probe.map -o $@ probe.S probe.c agent.c $(LIBGCC)
 
 $(OUT)/probe.bin: $(OUT)/probe.elf
 	$(OBJCOPY) -O binary $< $@
