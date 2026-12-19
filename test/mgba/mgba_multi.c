@@ -542,6 +542,27 @@ void m_w16(int i, uint32_t a, uint16_t v) { U[i].core->busWrite16(U[i].core, a, 
 void m_w32(int i, uint32_t a, uint32_t v) { U[i].core->busWrite32(U[i].core, a, v); }
 uint32_t m_frame(int i) { return U[i].core->frameCounter(U[i].core); }
 
+/* Per-core CPU state and cartridge saves. NovaBoot tests start each core at
+ * the BIOS post-multiboot entry while keeping its Emerald cartridge loaded. */
+int m_get_reg(int i, const char *name, uint32_t *out) {
+    struct mCore *core = U[i].core;
+    return core->readRegister && core->readRegister(core, name, out) ? 0 : -1;
+}
+int m_set_reg(int i, const char *name, uint32_t value) {
+    struct mCore *core = U[i].core;
+    return core->writeRegister && core->writeRegister(core, name, &value) ? 0 : -1;
+}
+size_t m_savedata_get(int i, uint8_t *out, size_t cap) {
+    void *copy = NULL;
+    const size_t n = U[i].core->savedataClone(U[i].core, &copy);
+    if (copy && out) memcpy(out, copy, n < cap ? n : cap);
+    free(copy);
+    return n;
+}
+int m_savedata_put(int i, const uint8_t *data, size_t n) {
+    return U[i].core->savedataRestore(U[i].core, data, n, false) ? 0 : -1;
+}
+
 void m_screen(int i, uint8_t *rgb) {
     for (int p = 0; p < W * H; p++) {
         color_t c = U[i].fb[p];
