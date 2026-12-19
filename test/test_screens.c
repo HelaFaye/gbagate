@@ -454,6 +454,8 @@ static void test_pages(void) {
     page("novaboot-waiting", &p);
     check("novaboot: waiting for the server", has_line(&p, "waiting"), 1);
     check("novaboot: no agent yet, said", has_line(&p, "no agent"), 1);
+    check("novaboot: boot key instructions shown", has_line(&p, "START+SELECT held"), 1);
+    check("novaboot: continue instruction shown", has_line(&p, "continue Emerald"), 1);
     check("novaboot: the tunnel marked", has_line(&p, "UART*"), 1);
     ui_novaboot_t ow2 = { .server = "UART", .server_stand_in = true, .pid = 3, .here = 2,
                            .agent = true, .group = 0, .num = 9, .x = 10, .y = 13,
