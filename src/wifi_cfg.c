@@ -12,7 +12,7 @@
 #include "settings.h"   /* settings_crc32 */
 
 #define WIFI_MAGIC   0x47425749u   /* "GBWI" */
-#define WIFI_VERSION 1
+#define WIFI_VERSION 2
 
 void wifi_cfg_defaults(wifi_cfg_t *c) {
     memset(c, 0, sizeof *c);
@@ -37,6 +37,79 @@ bool wifi_cfg_url_ok(const char *url) {
         }
     }
     return strlen(url) <= WIFI_URL_MAX;
+}
+
+
+bool wifi_ws_url_split(const char *url, bool *tls, char *host, size_t host_cap,
+                       uint16_t *port, char *path, size_t path_cap) {
+    if (!url || !tls || !host || !port || !path || !wifi_cfg_url_ok(url)) {
+        return false;
+    }
+    *tls = url[2] == 's';
+    const char *authority = url + (*tls ? 6 : 5);
+    const char *end = authority + strcspn(authority, "/?#");
+    const size_t authority_len = (size_t)(end - authority);
+    if (authority_len == 0 || memchr(authority, '@', authority_len) || authority[0] == '[') {
+        return false;   /* no userinfo or IPv6 literals on this IPv4-only target */
+    }
+
+    const char *colon = memchr(authority, ':', authority_len);
+    const char *host_end = colon ? colon : end;
+    const size_t host_len = (size_t)(host_end - authority);
+    if (host_len == 0 || host_len >= host_cap) {
+        return false;
+    }
+    for (size_t i = 0; i < host_len; i++) {
+        const unsigned char ch = (unsigned char)authority[i];
+        if (!isalnum(ch) && ch != '.' && ch != '-') {
+            return false;
+        }
+    }
+    memcpy(host, authority, host_len);
+    host[host_len] = '\\0';
+
+    *port = *tls ? 443 : 80;
+    if (colon) {
+        unsigned long value = 0;
+        const char *p = colon + 1;
+        if (p == end) {
+            return false;
+        }
+        for (; p < end; p++) {
+            if (*p < '0' || *p > '9') {
+                return false;
+            }
+            value = value * 10 + (unsigned long)(*p - '0');
+            if (value > 65535) {
+                return false;
+            }
+        }
+        if (value == 0) {
+            return false;
+        }
+        *port = (uint16_t)value;
+    }
+
+    /* Fragments are client-side only and must not be sent to the endpoint. */
+    if (strchr(end, '#')) {
+        return false;
+    }
+    const char *path_src = end;
+    size_t path_len = strlen(path_src);
+    if (path_len == 0 || path_src[0] == '?') {
+        if (path_cap < path_len + 2) {
+            return false;
+        }
+        path[0] = '/';
+        memcpy(path + 1, path_src, path_len);
+        path[path_len + 1] = '\\0';
+        return true;
+    }
+    if (path_src[0] != '/' || path_len >= path_cap) {
+        return false;
+    }
+    memcpy(path, path_src, path_len + 1);
+    return true;
 }
 
 bool wifi_url_split(const char *url, bool *tls, char *host, size_t host_cap,
@@ -121,13 +194,13 @@ static bool session_ok(const char *s) {
     return true;
 }
 
-typedef enum { K_NONE, K_SSID, K_PASS, K_CELIO, K_SESSION, K_AP_PASS, K_CLEAR } key_t_;
+typedef enum { K_NONE, K_SSID, K_PASS, K_CELIO, K_SESSION, K_AP_PASS, K_MMO_URL, K_CLEAR } key_t_;
 
 static key_t_ key_of(const char *k, size_t n) {
     static const struct { const char *name; key_t_ key; } keys[] = {
         { "ssid", K_SSID }, { "password", K_PASS }, { "celio", K_CELIO },
         { "session", K_SESSION }, { "hotspot_password", K_AP_PASS },
-        { "clear_password", K_CLEAR },
+        { "mmo", K_MMO_URL }, { "clear_password", K_CLEAR },
     };
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
         size_t m = strlen(keys[i].name);
@@ -168,6 +241,7 @@ static void apply(wifi_cfg_t *c, key_t_ k, const char *v, size_t n, bool form,
     case K_CELIO:   dst = c->celio;   cap = WIFI_URL_MAX;     break;
     case K_SESSION: dst = c->session; cap = WIFI_SESSION_MAX; break;
     case K_AP_PASS: dst = c->ap_pass; cap = WIFI_PASS_MAX;    break;
+    case K_MMO_URL: dst = c->mmo_url; cap = WIFI_URL_MAX;     break;
     case K_CLEAR:
         if (n == 0 || (n == 1 && v[0] == '0')) {
             return;   /* an unticked box */
@@ -203,6 +277,9 @@ static void apply(wifi_cfg_t *c, key_t_ k, const char *v, size_t n, bool form,
             strcpy(tmp, WIFI_CELIO_DEFAULT);   /* empty: back to the default */
         }
         ok = wifi_cfg_url_ok(tmp);
+        break;
+    case K_MMO_URL:
+        ok = n == 0 || wifi_cfg_url_ok(tmp);  /* unset until a raw endpoint is supplied */
         break;
     case K_SESSION:
         ok = session_ok(tmp);
@@ -365,9 +442,9 @@ static uint32_t get32(const uint8_t *p) {
 }
 
 size_t wifi_cfg_pack(const wifi_cfg_t *c, uint8_t *buf, size_t cap) {
-    const char *f[] = { c->ssid, c->pass, c->celio, c->session, c->ap_pass };
-    size_t n = 5;
-    for (size_t i = 0; i < 5; i++) {
+    const char *f[] = { c->ssid, c->pass, c->celio, c->session, c->ap_pass, c->mmo_url };
+    size_t n = 6;
+    for (size_t i = 0; i < 6; i++) {
         n += 1 + strlen(f[i]);
     }
     n += 4;
@@ -378,7 +455,7 @@ size_t wifi_cfg_pack(const wifi_cfg_t *c, uint8_t *buf, size_t cap) {
     put32(buf, WIFI_MAGIC);
     buf[4] = WIFI_VERSION;
     o = 5;
-    for (size_t i = 0; i < 5; i++) {
+    for (size_t i = 0; i < 6; i++) {
         size_t l = strlen(f[i]);
         buf[o++] = (uint8_t)l;
         memcpy(buf + o, f[i], l);
@@ -390,19 +467,21 @@ size_t wifi_cfg_pack(const wifi_cfg_t *c, uint8_t *buf, size_t cap) {
 
 bool wifi_cfg_unpack(wifi_cfg_t *c, const uint8_t *buf, size_t len) {
     wifi_cfg_defaults(c);
-    if (len < 5 + 5 + 4 || get32(buf) != WIFI_MAGIC || buf[4] != WIFI_VERSION) {
+    if (len < 5 + 5 + 4 || get32(buf) != WIFI_MAGIC ||
+        (buf[4] != 1 && buf[4] != WIFI_VERSION)) {
         return false;
     }
+    const size_t field_count = buf[4] == 1 ? 5 : 6;
     if (settings_crc32(buf, len - 4) != get32(buf + len - 4)) {
         return false;
     }
     wifi_cfg_t t;
     wifi_cfg_defaults(&t);
-    char *f[] = { t.ssid, t.pass, t.celio, t.session, t.ap_pass };
+    char *f[] = { t.ssid, t.pass, t.celio, t.session, t.ap_pass, t.mmo_url };
     const size_t caps[] = { WIFI_SSID_MAX, WIFI_PASS_MAX, WIFI_URL_MAX, WIFI_SESSION_MAX,
-                            WIFI_PASS_MAX };
+                            WIFI_PASS_MAX, WIFI_URL_MAX };
     size_t o = 5;
-    for (size_t i = 0; i < 5; i++) {
+    for (size_t i = 0; i < field_count; i++) {
         if (o >= len - 4) {
             return false;
         }
@@ -414,7 +493,8 @@ bool wifi_cfg_unpack(wifi_cfg_t *c, const uint8_t *buf, size_t len) {
         f[i][l] = '\0';
         o += l;
     }
-    if (o != len - 4 || !wifi_cfg_url_ok(t.celio)) {
+    if (o != len - 4 || !wifi_cfg_url_ok(t.celio) ||
+        (t.mmo_url[0] && !wifi_cfg_url_ok(t.mmo_url))) {
         return false;
     }
     *c = t;
@@ -531,6 +611,8 @@ size_t wifi_setup_html(char *out, size_t cap, const wifi_cfg_t *c, const wifi_pa
                 "style=\"display:inline;width:auto\"> forget the saved password</label>\n");
     }
     field(&h, "Celio server", "celio", "url", c->celio, WIFI_CELIO_DEFAULT, WIFI_URL_MAX);
+    field(&h, "MMO server (raw WebSocket, wss recommended)", "mmo", "url", c->mmo_url,
+          "wss://server.example/mmo", WIFI_URL_MAX);
     field(&h, "Join a session (empty: start one)", "session", "text", c->session,
           "the code your partner sees", WIFI_SESSION_MAX);
     field(&h, c->ap_pass[0] ? "Hotspot password (saved; empty keeps it)" : "Hotspot password",
