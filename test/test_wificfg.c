@@ -286,6 +286,7 @@ static void test_page(void) {
     strcpy(c.ssid, "<script>alert(1)</script>");
     strcpy(c.pass, "hunter22secret");
     strcpy(c.session, "abc");
+    strcpy(c.mmo_url, "wss://world.example/mmo");
     wifi_page_t pg = { "on \"Home\" at 192.168.1.7", "Saved. Joining now.", "V1StGXR8_Z5jdHi6B-myT" };
     size_t n = wifi_setup_html(html, sizeof html, &c, &pg);
     check("the page fits WIFI_PAGE_MAX", n > 0, 1);
