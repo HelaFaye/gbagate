@@ -80,8 +80,7 @@ void wifi_cfg_parse_text(wifi_cfg_t *c, const char *text, size_t len, wifi_parse
  */
 void wifi_cfg_parse_form(wifi_cfg_t *c, const char *body, size_t len, wifi_parse_t *res);
 
-/* Is this a URL the Celio client can open: ws:// or wss://, a host, and no
- * spaces? */
+/* Is this a ws:// or wss:// URL with a host and no spaces? */
 bool wifi_cfg_url_ok(const char *url);
 
 /*
