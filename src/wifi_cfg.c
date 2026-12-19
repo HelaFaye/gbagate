@@ -66,7 +66,7 @@ bool wifi_ws_url_split(const char *url, bool *tls, char *host, size_t host_cap,
         }
     }
     memcpy(host, authority, host_len);
-    host[host_len] = '\\0';
+    host[host_len] = '\0';
 
     *port = *tls ? 443 : 80;
     if (colon) {
@@ -102,7 +102,7 @@ bool wifi_ws_url_split(const char *url, bool *tls, char *host, size_t host_cap,
         }
         path[0] = '/';
         memcpy(path + 1, path_src, path_len);
-        path[path_len + 1] = '\\0';
+        path[path_len + 1] = '\0';
         return true;
     }
     if (path_src[0] != '/' || path_len >= path_cap) {
@@ -279,7 +279,14 @@ static void apply(wifi_cfg_t *c, key_t_ k, const char *v, size_t n, bool form,
         ok = wifi_cfg_url_ok(tmp);
         break;
     case K_MMO_URL:
-        ok = n == 0 || wifi_cfg_url_ok(tmp);  /* unset until a raw endpoint is supplied */
+        if (n == 0) {
+            ok = true;       /* no MMO server configured */
+        } else {
+            bool tls;
+            char host[WIFI_URL_MAX + 1], path[WIFI_URL_MAX + 1];
+            uint16_t port;
+            ok = wifi_ws_url_split(tmp, &tls, host, sizeof host, &port, path, sizeof path);
+        }
         break;
     case K_SESSION:
         ok = session_ok(tmp);
@@ -493,8 +500,14 @@ bool wifi_cfg_unpack(wifi_cfg_t *c, const uint8_t *buf, size_t len) {
         f[i][l] = '\0';
         o += l;
     }
-    if (o != len - 4 || !wifi_cfg_url_ok(t.celio) ||
-        (t.mmo_url[0] && !wifi_cfg_url_ok(t.mmo_url))) {
+    bool mmo_ok = true;
+    if (t.mmo_url[0]) {
+        bool tls;
+        char host[WIFI_URL_MAX + 1], path[WIFI_URL_MAX + 1];
+        uint16_t port;
+        mmo_ok = wifi_ws_url_split(t.mmo_url, &tls, host, sizeof host, &port, path, sizeof path);
+    }
+    if (o != len - 4 || !wifi_cfg_url_ok(t.celio) || !mmo_ok) {
         return false;
     }
     *c = t;
