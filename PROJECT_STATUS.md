@@ -1,6 +1,6 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
-## Status, 15 November 2026
+## Status, 19 December 2026
 
 What is under way, what is proven, and what waits on what. Newest first.
 
