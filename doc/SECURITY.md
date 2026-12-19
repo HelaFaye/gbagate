@@ -5,8 +5,10 @@ design today, for easy pairing and setup. This page says what is open, to
 whom, and what each opening allows, so nobody mistakes any of it for
 authentication. It also lists the choices for closing them.
 
-From the audit of 29 November 2026 (finding 6). Nothing below changes how the
-firmware behaves yet. The choices at the end are for the project to make.
+This table preserves the open-interface findings from the 29 November 2026
+audit (finding 6) and reflects the current optional MMO WebSocket client. The
+pairing, hotspot and local setup interfaces remain open; the choices at the
+end are still project decisions.
 
 ## What is reachable, by whom
 
