@@ -35,11 +35,14 @@ static volatile uint32_t s_orig_cb1;
 
 void nb_cb1(void) {
     nb_counts.cb1_runs++;
+    nb_agent_frame();
     uint32_t orig = s_orig_cb1;
     if (orig) {
         ((callback_t)orig)();
     }
 }
+
+extern void nb_agent_frame(void);
 
 void nb_irq(void) {
     nb_counts.irqs++;
