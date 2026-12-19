@@ -101,8 +101,11 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   UART1, so the test explicitly bypasses SPI multiboot and checks the relay /
   server path only. Native payload runtime validation remains ROM-dependent;
   the two-/four-player mGBA adapter/crowd tests still use the Python Task.
-  Physical sender/cable behavior and production network transport remain
-  unverified. See `doc/MMO.md`, "Step 2, native MMO agent".
+  An optional hardware raw-WebSocket MMO v1 client is now present and is
+  separate from Celio Socket.IO; it requires a user-configured endpoint and
+  an independently deployed server. Neither it nor the SPI sender has been
+  tested on hardware, and no production server/endpoint is verified. See
+  `doc/MMO.md`, "Step 2, native MMO agent".
 - NovaBoot's entry into Emerald (16 December 2026): `rom/novaboot`'s stub
   enters AgbMain past its RAM clear (gen3-poke-multiplayer's method, the
   addresses read from the cartridge against pret's symbols), hooks the IRQ
