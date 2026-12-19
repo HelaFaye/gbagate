@@ -241,6 +241,13 @@ idf_component_register(
     WHOLE_ARCHIVE
 )
 
+if(GBAGATE_MODEL_GBA_TEST)
+    if(GBAGATE_QEMU OR NOT GBAGATE_UART_BRIDGE)
+        message(FATAL_ERROR "GBAGATE_MODEL_GBA_TEST requires hardware drivers and GBAGATE_UART_BRIDGE=1")
+    endif()
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE GBAGATE_MODEL_GBA_TEST=1)
+endif()
+
 if(NOT GBAGATE_QEMU)
     # GB-Link's firmware is C++20 (std::span, ranges) and builds with
     # CONFIG_SECTIONS_USE_MASTER_MODE=y upstream (prj.conf).
