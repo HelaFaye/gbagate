@@ -91,17 +91,18 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   steps in a frame, over the relay's 32-command queue. Recommendation: keep
   steps, fold a figure's backlog into its newest position in the relay.
   `doc/MMO.md`, "Latency, and the crowd in CI".
-- NovaBoot native MMO agent and board sender (19 December 2026,
-  implementation on `feat/novaboot-board-sender-20261219`): the existing C
-  agent from `test/mgba/mmo_agent.py` is integrated into the resident
-  payload's overworld `callback1`, and hardware `mode_enter_novaboot()`
-  now stages `novaboot/novaboot.mb`, borrows its logo from a user-owned
-  root-level program, and sends it over the existing multiboot SPI path.
-  QEMU deliberately bypasses that hardware send. Runtime mGBA validation
-  is still ROM-dependent and not run in this session; the two-/four-player
-  adapter/crowd tests still inject the Python Task. Hardware sender,
-  physical cable, and production network transport remain unverified.
-  See `doc/MMO.md`, "Step 2, native MMO agent".
+- NovaBoot native MMO agent and board sender (19 December 2026, merged via
+  PRs #4-#6 into `feat/novaboot-native-agent-20261219`; not yet in `main`):
+  the existing C agent from `test/mgba/mmo_agent.py` is integrated into the
+  resident payload's overworld `callback1`. The ordinary hardware build
+  stages `novaboot/novaboot.mb`, borrows its logo from a user-owned root-level
+  program, and sends it over the multiboot SPI path. The two-adapter QEMU
+  regression uses `GBAGATE_MODEL_GBA_TEST=1`: its GBA model is attached over
+  UART1, so the test explicitly bypasses SPI multiboot and checks the relay /
+  server path only. Native payload runtime validation remains ROM-dependent;
+  the two-/four-player mGBA adapter/crowd tests still use the Python Task.
+  Physical sender/cable behavior and production network transport remain
+  unverified. See `doc/MMO.md`, "Step 2, native MMO agent".
 - NovaBoot's entry into Emerald (16 December 2026): `rom/novaboot`'s stub
   enters AgbMain past its RAM clear (gen3-poke-multiplayer's method, the
   addresses read from the cartridge against pret's symbols), hooks the IRQ
