@@ -184,7 +184,8 @@ static void test_form(void) {
     check_str("password decoded", c.pass, "p@ss word");
     check_str("server decoded", c.celio, "wss://x.org");
     check_str("an empty session: create one", c.session, "");
-    check("four fields", r.applied, 4);
+    check_str("MMO WebSocket endpoint saved", c.mmo_url, "wss://world.example/mmo");
+    check("five fields", r.applied, 5);
 
     form(&c, "ssid=Caf%C3%A9+Wi-Fi&password=&hotspot_password=", &r);
     check_str("an empty password box keeps the password", c.pass, "p@ss word");
