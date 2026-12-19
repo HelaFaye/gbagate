@@ -92,8 +92,8 @@ bool wifi_url_split(const char *url, bool *tls, char *host, size_t host_cap,
 /* A WPA2 passphrase: empty (open), 8-63 printable characters, or 64 hex. */
 bool wifi_cfg_pass_ok(const char *pass);
 
-/* Blob: magic, version, the five strings, CRC. Returns bytes, 0 if cap is short. */
-#define WIFI_CFG_BLOB_MAX 320
+/* Blob: magic, version, strings, CRC. Version 1 (five strings) remains readable. */
+#define WIFI_CFG_BLOB_MAX 448
 size_t wifi_cfg_pack(const wifi_cfg_t *c, uint8_t *buf, size_t cap);
 /* False, and *c at defaults, on a short, corrupt or foreign blob. */
 bool   wifi_cfg_unpack(wifi_cfg_t *c, const uint8_t *buf, size_t len);
