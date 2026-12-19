@@ -227,6 +227,21 @@ static void test_blob(void) {
     check("round trip", wifi_cfg_unpack(&b, buf, n), 1);
     check("... identical", memcmp(&a, &b, sizeof a), 0);
 
+    /* Read the old five-string NVS blob without clearing saved Wi-Fi. */
+    size_t legacy_end = 5;
+    for (size_t i = 0; i < 5; i++) legacy_end += 1 + buf[legacy_end];
+    uint8_t legacy[WIFI_CFG_BLOB_MAX];
+    memcpy(legacy, buf, legacy_end);
+    legacy[4] = 1;
+    uint32_t crc = settings_crc32(legacy, legacy_end);
+    legacy[legacy_end++] = (uint8_t)crc;
+    legacy[legacy_end++] = (uint8_t)(crc >> 8);
+    legacy[legacy_end++] = (uint8_t)(crc >> 16);
+    legacy[legacy_end++] = (uint8_t)(crc >> 24);
+    check("version-1 blob remains readable", wifi_cfg_unpack(&b, legacy, legacy_end), 1);
+    check_str("version-1 MMO URL defaults empty", b.mmo_url, "");
+    check_str("version-1 SSID is retained", b.ssid, "Net");
+
     /* every field at its longest still fits the blob */
     memset(a.ssid, 's', WIFI_SSID_MAX); a.ssid[WIFI_SSID_MAX] = '\0';
     memset(a.pass, 'a', WIFI_PASS_MAX); a.pass[WIFI_PASS_MAX] = '\0';
