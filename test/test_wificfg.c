@@ -56,7 +56,7 @@ static void test_text_file(void) {
               "  password=hunter22  \r\n"
               "; a comment\r\n"
               "celio = ws://192.168.1.20:443\r\n"
-              "session = V1StGXR8_Z5jdHi6B-myT\\r\\n"
+              "session = V1StGXR8_Z5jdHi6B-myT\r\n"
               "mmo = wss://world.example/game/v1", &r);
     check_str("BOM, CRLF, upper-case key: ssid", c.ssid, "Home Network");
     check_str("spaces trimmed around the value", c.pass, "hunter22");
@@ -89,7 +89,7 @@ static void test_text_mistakes(void) {
     check_str("a session with a space is refused", c.session, "");
     check("typo'd keys and a line without '=' are unknown", r.unknown, 3);
     check("bad values are rejected", r.rejected, 3);
-    parse(&c, "mmo=http://world.example/mmo\\n", &r);
+    parse(&c, "mmo=http://world.example/mmo\n", &r);
     check_str("non-WebSocket MMO URL is refused", c.mmo_url, "");
     check("invalid MMO URL is reported", r.rejected, 1);
     check("the first bad line is 2", r.first_bad, 2);
