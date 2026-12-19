@@ -76,6 +76,27 @@ It also found two bugs in QEMU's SD model in SPI mode (fork patch 0008).
 Still not modelled: USB-OTG, WiFi on the S3, and a GBA on the link pins
 (doc/MMO.md, the scale test).
 
+## MMO over raw WebSocket (test gateway)
+
+The board's optional hardware MMO transport expects a raw WebSocket endpoint
+whose binary messages carry the MMO v1 SLIP frames. The existing
+`qemu/mmo_server.py` is deliberately a TCP-stream test service; the small
+stdlib-only `qemu/mmo_ws_server.py` gateway adapts that same server to raw
+WebSocket frames for local interoperability checks:
+
+```
+python3 -I qemu/mmo_ws_server.py --port 8765 --path /mmo
+```
+
+It binds to loopback by default. To test a board's `ws://` client, set
+`mmo = ws://<host>:8765/mmo` in `wifi.txt`; for a remote/WSS test, put a
+managed TLS reverse proxy in front and configure its public `wss://` URL.
+`make mmo-ws-test` tests the handshake, masked client frames, fragmentation,
+PING/PONG and the existing MMO HELLO/WELCOME exchange without third-party
+Python packages. This gateway remains a test/development tool: it has no
+application authentication, persistence, production scaling or embedded TLS,
+and is not a production server deployment.
+
 ## The UART transport
 
 QEMU does not emulate the S3's USB-OTG, so CDC never enumerates and cannot be
