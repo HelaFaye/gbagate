@@ -373,6 +373,12 @@ Tested:
   - going indoors removes the figure, and coming back out shows it again;
   - no mailbox overflow, no bad frame at either end, no word resent.
   - With the server's departures removed, it fails.
+  - This fixture attaches its model GBA over UART1; qemu_esp32 does not model
+    a GBA peer on the multiboot SPI pins. Its test-only build sets
+    `GBAGATE_MODEL_GBA_TEST=1`, which logs and bypasses the physical `mb_send()`
+    step. These checks cover mode entry, the UART link bridge, relay and server;
+    they do **not** validate NovaBoot image delivery or BIOS acceptance. The
+    ordinary hardware build does not enable this option.
 - `test/mgba/novaboot_adapter.py`: the same with Emeralds. The agent
   (`test/mgba/mmo_agent.py`) is a game Task speaking the link words over
   the GBA's own serial port, and the players walk overworld_sync.py's
