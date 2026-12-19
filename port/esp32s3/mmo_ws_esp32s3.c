@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "esp_crt_bundle.h"
+#include "esp_err.h"
 #include "esp_log.h"
 #include "esp_transport.h"
 #include "esp_transport_ssl.h"
