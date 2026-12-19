@@ -78,7 +78,7 @@ def check(what, ok, detail=None):
     fails += 0 if ok else 1
 
 
-PAYLOAD_BASE, HANDOFF_BASE, REPORT = 0x0203D000, 0x0203FE00, 0x0203FFF0
+HANDOFF_BASE, REPORT = 0x0203FE00, 0x0203FFF0
 REPORT_MAGIC = 0x5442424E
 MB = os.path.join(ROOT, 'build/novaboot/novaboot.mb')
 PROBE_ELF = os.path.join(ROOT, 'build/novaboot/probe.elf')
