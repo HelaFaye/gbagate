@@ -2066,6 +2066,14 @@ static bool mode_enter_novaboot(void *ctx, cg_game_t game, bool has_game) {
     s_mmo_stats_ms = 0;
     s_mmo_on = true;
     xSemaphoreGive(s_mmo_lock);
+#if !defined(GBAGATE_QEMU) && !defined(GBAGATE_UART_BRIDGE)
+    extern esp_err_t mmo_ws_start(void);
+    if (mmo_ws_start() != ESP_OK) {
+        s_mmo_on = false;
+        ESP_LOGE(TAG, "novaboot: configured MMO WebSocket could not start");
+        return false;
+    }
+#endif
     gba_link_gate_parent(NOVABOOT_LINK_PERIOD_US);
     ESP_LOGI(TAG, "novaboot: the agent's words to the server");
     return true;
