@@ -57,6 +57,9 @@ if [ "${GBAGATE_UART_BRIDGE:-0}" = 1 ]; then
     EXTRA="$EXTRA -D GBAGATE_UART_TX_GPIO=$UART_TX"
     EXTRA="$EXTRA -D GBAGATE_UART_RX_GPIO=$UART_RX"
 fi
+if [ "${GBAGATE_MODEL_GBA_TEST:-0}" = 1 ]; then
+    EXTRA="$EXTRA -D GBAGATE_MODEL_GBA_TEST=1"
+fi
 # Board overrides from the environment, e.g. BOARD_HAS_BRIDGE=1 tools/build_hw.sh gate
 for f in $(env | sed -n 's/^\(BOARD_HAS_[A-Z_]*\)=.*/\1/p'); do EXTRA="$EXTRA -D $f=${!f}"; done
 
