@@ -98,6 +98,7 @@ static rx_ring_t s_rx;
 static tx_ring_t s_tx;
 static decoder_t s_decoder;
 static place_t s_place;
+static volatile u16 s_mailbox_map;
 static volatile u16 s_last_state[6];
 static volatile u16 s_have_last_state;
 
