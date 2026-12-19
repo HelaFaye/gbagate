@@ -26,6 +26,7 @@
 
 #include "mmo_net.h"
 #include "net_esp32s3.h"
+#include "wifi_cfg.h"
 
 static const char *TAG = "mmo_ws";
 #define CONNECT_TIMEOUT_MS 8000
