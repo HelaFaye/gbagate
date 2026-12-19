@@ -142,6 +142,14 @@ mgba-novaboot: mgba-shim
 	@test/mgba/fetch_symbols.sh
 	@python3 -I test/mgba/novaboot_adapter.py "$(EMERALD_ROM)" $(BUILD)/novaboot $(PLAYERS)
 
+# The same adapter regression, booting the resident C payload with the
+# multiboot stub on each mGBA core instead of injecting the Python Task.
+# Requires the user's ROM and a hybrid flash built by tools/build_hybrid.sh.
+mgba-novaboot-native: mgba-shim
+	@test/mgba/fetch_symbols.sh
+	@$(MAKE) -s -C rom/novaboot
+	@python3 -I test/mgba/novaboot_native_adapter.py "$(EMERALD_ROM)" $(BUILD)/novaboot-native $(PLAYERS)
+
 # A crowd of 60 on Emerald's maps, seen by one Emerald through its emulated
 # adapter, the server telling it by view (doc/MMO.md, "A crowd on the maps").
 mgba-novaboot-crowd: mgba-shim
