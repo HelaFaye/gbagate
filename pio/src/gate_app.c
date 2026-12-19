@@ -2044,16 +2044,16 @@ static bool novaboot_send_image(void) {
 static bool mode_enter_novaboot(void *ctx, cg_game_t game, bool has_game) {
     (void)ctx; (void)game; (void)has_game;
     ESP_LOGI(TAG, "novaboot: entry requested");
-    if (!novaboot_send_image()) {
-        ESP_LOGE(TAG, "novaboot: image send failed; mode not started");
-        return false;
-    }
     if (!s_mmo_lock) {
         s_mmo_lock = xSemaphoreCreateMutex();
         if (!s_mmo_lock) {
             ESP_LOGE(TAG, "novaboot: failed to allocate relay mutex");
             return false;
         }
+    }
+    if (!novaboot_send_image()) {
+        ESP_LOGE(TAG, "novaboot: image send failed; mode not started");
+        return false;
     }
     xSemaphoreTake(s_mmo_lock, portMAX_DELAY);
     mmo_relay_init(&s_mmo, mmo_send, NULL);    /* says hello to the server */
