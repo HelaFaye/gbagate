@@ -168,7 +168,7 @@ def keep_quiet_native(games):
 
 def warp_native_all(m, games, spots):
     for g, (x, y) in zip(games, spots):
-        g.c.w32(EMPTY_SCRIPTS, 0)
+        g.c.write(EMPTY_SCRIPTS, bytes(32))
         g.c.call_once(OS.WARP, base=WARP_CODE,
                       defines={'MAP_GROUP': OS.LITTLEROOT[0], 'MAP_NUM': OS.LITTLEROOT[1], 'X': x, 'Y': y})
     for _ in range(400):
