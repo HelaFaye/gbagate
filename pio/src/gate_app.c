@@ -1948,7 +1948,11 @@ static void online_retry(void) {
 #define NOVABOOT_IMAGE_PATH "novaboot/novaboot.mb"
 
 static bool novaboot_send_image(void) {
-#if defined(GBAGATE_QEMU)
+#if defined(GBAGATE_MODEL_GBA_TEST)
+    /* The test GBA is attached through UART1, not the multiboot SPI pins. */
+    ESP_LOGI(TAG, "novaboot: model GBA supplied over UART; SPI multiboot bypassed");
+    return true;
+#elif defined(GBAGATE_QEMU)
     /* QEMU tests install the model GBA's multiboot state directly. */
     return true;
 #else
