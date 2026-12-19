@@ -1,14 +1,18 @@
 # A shared overworld: plan
 
 Where the memory agent (`doc/AGENT.md`) goes next, and the netcode a shared
-Emerald overworld needs. This is a design to build against, in order; none of
-it past step 1 exists yet. Each step is tested on the agent emulator
-(`test/agent_emu`) before the next is built on it.
+Emerald overworld needs. This is the design and implementation record, in
+order. The initial NovaBoot entry/residency experiment is proven in mGBA;
+the native in-game MMO agent is now being integrated into that resident
+payload. Later gameplay features remain planned. Each step is held to its
+own mGBA, QEMU, CI and hardware evidence before the next is built on it.
 
 ## 1. The agent inside a running game
 
-Today the agent runs alone, multiboot with no cartridge. To edit a running
-game it has to live beside the game.
+The standalone memory agent still runs by itself when sent with no
+cartridge. The MMO agent has a different job: it must live beside an already
+running Emerald cartridge, while yielding the serial port back to Emerald
+when the game's own link or Wireless Adapter session is active.
 
 **Boot.** GBATEK ("Multiboot Slave with Cartridge"): a GBA with a
 cartridge in enters multiboot instead of the game if SELECT and START are held
@@ -963,8 +967,10 @@ board under latency, CI) before the next:
    the stub enters `AgbMain` with the agent inside, the IRQ hook holds
    through map loads, battles and menus, and the save is untouched.
    START + SELECT with the cartridge in, else their hot insert.
-2. The agent as that payload: today's link words and commands, moved from
-   the Task to `callback1`; `novaboot_crowd.py` passes on it unchanged.
+2. The native MMO agent in that payload: the same link words and
+   commands run from `callback1`, with serial transfers captured by the
+   IRQ-side callback. Then replace the test's injected Python Task with this
+   payload in the board-through-QEMU tests.
 3. Movement actions and avatar states end to end; the server judging
    ledges, Surf and warps; doors.
 4. Trainer cards, party, emotes, status.
@@ -973,27 +979,47 @@ board under latency, CI) before the next:
 6. Italian Emerald, through their signature tool.
 7. On a real GBA, with the board: entry, link timing, a walk with a friend.
 
-**Step 1, entering and staying (16 December 2026).** `rom/novaboot`: the
-stub (`stub.c`), the handoff (`handoff.S`, ported from theirs) and a first
-payload, a probe that only counts (`probe.S`, `probe.c`); `make -C
-rom/novaboot` builds `build/novaboot/novaboot.mb` (about 2 KB) from pret's
-symbols, with GCC or clang; CI builds it both ways. Unlike theirs, the stub
-holds no address measured on a ROM and no byte of one: it decodes AgbMain's
-first calls from the cartridge (RegisterRamReset, InitGpuRegManager,
-InitKeys, InitIntrHandlers, against pret's symbols) and takes from them
-where to enter (0x080003CE) and AgbMain's stack (24 bytes), the values theirs
-measured. `test/mgba/novaboot_entry.py` starts it on mGBA as the BIOS leaves
-a received program with the cartridge in, the cartridge holding a save the
-game made (`emerald_save.py`): the game boots to its title, continues into
-the overworld, warps to Route 101 and back, opens the start menu and the
-party screen, fights a wild battle and runs from it; through all of it the
-IRQ vector is the payload's and chains the game's handler, and in the
-overworld its hook on `gMain.callback1` runs every frame. At the end the
-payload is as copied, the 11 KB past it (filled with a pattern before boot)
-untouched by the game, and the save the same bytes. Each of five breaks
-(the hook not set, the game's handler not chained, EWRAM cleared through the
-payload, AgbMain's calls expected in another order, the callback hook kept
-outside the overworld) fails it (`test/mutants/novaboot_entry.json`).
+**Step 1, entering and staying (16 December 2026).** `rom/novaboot`:
+the stub (`stub.c`), the handoff (`handoff.S`, ported from theirs) and the
+resident payload entry (`probe.S`, `probe.c`). `make -C rom/novaboot`
+builds `build/novaboot/novaboot.mb` from pret's symbols, with GCC or clang;
+CI builds it both ways. Unlike theirs, the stub holds no address measured on
+a ROM and no byte of one: it decodes AgbMain's first calls from the cartridge
+(RegisterRamReset, InitGpuRegManager, InitKeys, InitIntrHandlers, against
+pret's symbols) and takes from them where to enter (0x080003CE) and AgbMain's
+stack (24 bytes), the values theirs measured. `test/mgba/novaboot_entry.py`
+starts it on mGBA as the BIOS leaves a received program with the cartridge
+in, the cartridge holding a save the game made (`emerald_save.py`): the game
+boots to its title, continues into the overworld, warps to Route 101 and
+back, opens the start menu and party screen, fights a wild battle and runs
+from it; through all of it the IRQ vector is the payload's and chains the
+game's handler, and in the overworld its hook on `gMain.callback1` runs
+every frame. The payload's code and the 11 KB after it remain intact, and
+the save is unchanged. Each of five breaks (the hook not set, the game's
+handler not chained, EWRAM cleared through the payload, AgbMain's calls
+expected in another order, the callback hook kept outside the overworld)
+fails the test (`test/mutants/novaboot_entry.json`).
+
+**Step 2, native MMO agent (19 December 2026; implementation in
+progress).** `rom/novaboot/agent.c` ports the C agent embedded in
+`test/mgba/mmo_agent.py` into the resident payload. `probe.c` now calls
+`nb_agent_frame()` from the overworld's `callback1`; the serial IRQ
+callback captures the board's incoming words and stages the next reply.
+`gen_syms.py` adds the Emerald functions and globals the agent uses.
+`novaboot_entry.py` now checks that the native callback runs, an initial
+`MMO_STATE` frame is staged, the error counters remain clear, and serial
+ownership moves to Emerald while `sLinkOpen` is set and back to the agent
+when it clears. The mutation spec covers loss of the callback and a wrong
+serial callback installation.
+
+This is not yet a completed Step 2: the dual-toolchain build and the
+ROM-dependent mGBA test must pass on this branch; the two-/four-player
+adapter and crowd tests still use the injected Python Task; and the board's
+`mode_enter_novaboot()` still does not multiboot-send `novaboot.mb`.
+No real GBA or board run is claimed. The next gate is to run the native
+payload regression with an authorized Emerald ROM, then switch the adapter
+test and board sender to the native image without losing the existing relay
+and latency coverage.
 
 What it found:
 - **The callback hook only in the overworld.** A battle saves
