@@ -249,6 +249,8 @@ static void test_blob(void) {
     memset(a.celio + 6, 'c', WIFI_URL_MAX - 6); a.celio[WIFI_URL_MAX] = '\0';
     memset(a.session, 'x', WIFI_SESSION_MAX); a.session[WIFI_SESSION_MAX] = '\0';
     memset(a.ap_pass, 'b', WIFI_PASS_MAX); a.ap_pass[WIFI_PASS_MAX] = '\0';
+    strcpy(a.mmo_url, "wss://");
+    memset(a.mmo_url + 6, 'm', WIFI_URL_MAX - 6); a.mmo_url[WIFI_URL_MAX] = '\0';
     n = wifi_cfg_pack(&a, buf, sizeof buf);
     check("the longest config fits WIFI_CFG_BLOB_MAX", n > 0, 1);
     check("... and round-trips", wifi_cfg_unpack(&b, buf, n) && memcmp(&a, &b, sizeof a) == 0, 1);
