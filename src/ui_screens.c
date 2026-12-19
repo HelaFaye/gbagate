@@ -202,7 +202,7 @@ void ui_page_novaboot(ui_page_t *p, const char *title, const ui_keys_t *keys,
         ui_page_add(p, COL_WARN, "no agent in game");
         ui_page_add(p, COL_TEXT_DIM, "power on with");
         ui_page_add(p, COL_TEXT_DIM, "START+SELECT cart in");
-        ui_page_add(p, COL_TEXT_DIM, "then continue Emerald");
+        ui_page_add(p, COL_TEXT_DIM, "continue Emerald");
     }
     if (o->server_stand_in) {
         ui_page_add(p, COL_WARN, "* a stand-in");
