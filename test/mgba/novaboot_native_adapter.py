@@ -39,6 +39,8 @@ and: the agents' mailboxes never overflowed, no bad frame reached either
 end, no word was resent; the screens and the boards' panels are saved.
 """
 import os
+import struct
+import subprocess
 import sys
 import time
 
