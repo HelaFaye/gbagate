@@ -862,6 +862,25 @@ void net_session(char *out, size_t cap) {
     unlock();
 }
 
+bool net_mmo_configured(void) {
+    if (ensure_tasks() != ESP_OK) return false;
+    lock();
+    const bool configured = s_cfg.ssid[0] != '\0' && s_cfg.mmo_url[0] != '\0';
+    unlock();
+    return configured;
+}
+
+bool net_mmo_url(char *out, size_t cap) {
+    if (!out || cap == 0 || ensure_tasks() != ESP_OK) return false;
+    lock();
+    const size_t len = strlen(s_cfg.mmo_url);
+    const bool present = len != 0 && len < cap;
+    if (present) memcpy(out, s_cfg.mmo_url, len + 1);
+    else out[0] = '\0';
+    unlock();
+    return present;
+}
+
 void net_clear_session(void) {
     if (!s_lock) return;
     lock();
