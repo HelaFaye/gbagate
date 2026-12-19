@@ -89,6 +89,9 @@ static void test_text_mistakes(void) {
     check_str("a session with a space is refused", c.session, "");
     check("typo'd keys and a line without '=' are unknown", r.unknown, 3);
     check("bad values are rejected", r.rejected, 3);
+    parse(&c, "mmo=http://world.example/mmo\\n", &r);
+    check_str("non-WebSocket MMO URL is refused", c.mmo_url, "");
+    check("invalid MMO URL is reported", r.rejected, 1);
     check("the first bad line is 2", r.first_bad, 2);
 
     char ssid[64];
