@@ -194,6 +194,8 @@ static void test_form(void) {
     check_str("an empty password box keeps the password", c.pass, "p@ss word");
     form(&c, "password=&clear_password=1", &r);
     check_str("clear_password empties it", c.pass, "");
+    form(&c, "mmo=", &r);
+    check_str("empty MMO field disables the optional transport", c.mmo_url, "");
 
     form(&c, "ssid=a%2", &r);
     check("a truncated escape is rejected", r.rejected, 1);
