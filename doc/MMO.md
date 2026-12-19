@@ -1014,12 +1014,25 @@ serial callback installation.
 
 This is not yet a completed Step 2: the dual-toolchain build and the
 ROM-dependent mGBA test must pass on this branch; the two-/four-player
-adapter and crowd tests still use the injected Python Task; and the board's
-`mode_enter_novaboot()` still does not multiboot-send `novaboot.mb`.
-No real GBA or board run is claimed. The next gate is to run the native
-payload regression with an authorized Emerald ROM, then switch the adapter
-test and board sender to the native image without losing the existing relay
-and latency coverage.
+adapter and crowd tests still use the injected Python Task. The hardware
+`mode_enter_novaboot()` now stages `novaboot/novaboot.mb` from the active
+storage volume, validates the header, borrows the logo from a valid user-owned
+root-level `.gba` or `.mb` file, and sends it through the existing Normal
+32-bit SPI multiboot path. QEMU intentionally skips this physical send and
+continues to use the emulator's injected agent path. The sender is compile
+coverage only so far: it has not run on a board, and the hardware build still
+has no production MMO network transport (the current UART transport is the
+QEMU stand-in). No real GBA, board or network run is claimed.
+
+For the hardware image path, build with `make -C rom/novaboot`, copy
+`build/novaboot/novaboot.mb` to `novaboot/novaboot.mb` on the board's active
+storage volume, and keep a valid GBA `.gba` or `.mb` program in the volume
+root so its logo can be borrowed. With an Emerald cartridge installed, hold
+START+SELECT while powering on the GBA before entering Link: NovaBoot. The
+next gate is to run the native payload regression with an authorized Emerald
+ROM, then change the two-/four-player adapter and crowd tests from the
+injected Python Task to the native image without losing relay and latency
+coverage.
 
 What it found:
 - **The callback hook only in the overworld.** A battle saves

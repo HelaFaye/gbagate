@@ -1939,6 +1939,108 @@ static void online_retry(void) {
 #endif
 }
 
+/*
+ * NovaBoot's multiboot image is a user-built artifact, not embedded in the
+ * firmware. Put it on the active storage volume at novaboot/novaboot.mb.
+ * Its logo area is intentionally blank in the repository; borrow the logo
+ * from another valid user-owned GBA program, just as Send Program does.
+ */
+#define NOVABOOT_IMAGE_PATH "novaboot/novaboot.mb"
+
+static bool novaboot_send_image(void) {
+#if defined(GBAGATE_QEMU)
+    /* QEMU tests install the model GBA's multiboot state directly. */
+    return true;
+#else
+    mb_xfer_fn xfer_fn = mb_spi_transfer();
+    if (!xfer_fn) {
+        ESP_LOGE(TAG, "novaboot: multiboot SPI is unavailable on this image");
+        return false;
+    }
+
+    const rom_io_t *io = storage_io();
+    if (!io || !io->read_all || !io->read_head || !storage_rescan(&s_cat)) {
+        ESP_LOGE(TAG, "novaboot: no app-owned storage volume to read the image");
+        return false;
+    }
+
+    uint8_t *image = heap_caps_malloc(MB_MAX_SIZE, MALLOC_CAP_SPIRAM);
+    if (!image) {
+        image = heap_caps_malloc(MB_MAX_SIZE, MALLOC_CAP_8BIT);
+    }
+    if (!image) {
+        ESP_LOGE(TAG, "novaboot: no memory for the %u-byte multiboot staging buffer",
+                 (unsigned)MB_MAX_SIZE);
+        return false;
+    }
+
+    uint32_t length = 0;
+    if (!io->read_all(NULL, NOVABOOT_IMAGE_PATH, image, MB_MAX_SIZE, &length)) {
+        ESP_LOGE(TAG, "novaboot: cannot read %s", NOVABOOT_IMAGE_PATH);
+        heap_caps_free(image);
+        return false;
+    }
+    rom_status_t status = rom_validate(image, MB_HEADER, length);
+    if (status != ROM_OK) {
+        ESP_LOGE(TAG, "novaboot: %s is not a usable multiboot image: %s",
+                 NOVABOOT_IMAGE_PATH, rom_status_name(status));
+        heap_caps_free(image);
+        return false;
+    }
+
+    uint32_t effective = rom_effective_size(image, length);
+    if (effective < MB_MIN_SIZE || effective > MB_MAX_SIZE ||
+        mb_padded_size(effective) > MB_MAX_SIZE) {
+        ESP_LOGE(TAG, "novaboot: effective image size %lu is outside the multiboot limit",
+                 (unsigned long)effective);
+        heap_caps_free(image);
+        return false;
+    }
+    if (effective > length) {
+        memset(image + length, 0, effective - length);
+    }
+
+    bool logo = false;
+    for (uint16_t i = 0; i < s_cat.count && !logo; i++) {
+        uint8_t donor[MB_HEADER];
+        if (s_cat.entries[i].status == ROM_OK &&
+            io->read_head(NULL, s_cat.entries[i].name, donor, sizeof donor)) {
+            logo = rom_borrow_logo(image, effective, donor, sizeof donor);
+        }
+    }
+    if (!logo) {
+        ESP_LOGE(TAG, "novaboot: no valid user-owned GBA program supplies a logo; add a .gba or .mb file");
+        heap_caps_free(image);
+        return false;
+    }
+    status = rom_validate(image, MB_HEADER, effective);
+    if (status != ROM_OK) {
+        ESP_LOGE(TAG, "novaboot: prepared image header is invalid: %s", rom_status_name(status));
+        heap_caps_free(image);
+        return false;
+    }
+
+    esp_err_t err = mb_spi_acquire();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "novaboot: multiboot link port is busy: %s", esp_err_to_name(err));
+        heap_caps_free(image);
+        return false;
+    }
+
+    mb_session_t mb;
+    mb_init(&mb, xfer_fn, NULL);
+    mb.progress = send_progress;
+    const mb_result_t result = mb_send(&mb, image, effective);
+    mb_spi_release();
+    heap_caps_free(image);
+
+    ESP_LOGI(TAG, "novaboot: multiboot %s (%lu bytes, %lu words)",
+             mb_result_name(result), (unsigned long)effective,
+             (unsigned long)mb.words_sent);
+    return result == MB_OK;
+#endif
+}
+
 static bool mode_enter_novaboot(void *ctx, cg_game_t game, bool has_game) {
     (void)ctx; (void)game; (void)has_game;
     ESP_LOGI(TAG, "novaboot: entry requested");
@@ -1948,6 +2050,10 @@ static bool mode_enter_novaboot(void *ctx, cg_game_t game, bool has_game) {
             ESP_LOGE(TAG, "novaboot: failed to allocate relay mutex");
             return false;
         }
+    }
+    if (!novaboot_send_image()) {
+        ESP_LOGE(TAG, "novaboot: image send failed; mode not started");
+        return false;
     }
     xSemaphoreTake(s_mmo_lock, portMAX_DELAY);
     mmo_relay_init(&s_mmo, mmo_send, NULL);    /* says hello to the server */

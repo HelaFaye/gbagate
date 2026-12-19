@@ -193,13 +193,16 @@ void ui_page_novaboot(ui_page_t *p, const char *title, const ui_keys_t *keys,
     if (o->agent) {
         ui_page_add(p, COL_TEXT, "map %u.%u at %d,%d", o->group, o->num, o->x, o->y);
         ui_page_add(p, COL_TEXT, "others here %d", o->here);
+        ui_page_add(p, COL_TEXT, "words %lu", (unsigned long)o->words);
+        ui_page_add(p, COL_TEXT, "cmds %lu queued %d", (unsigned long)o->commands, o->queued);
+        if (o->bad) {
+            ui_page_add(p, COL_WARN, "bad frames %lu", (unsigned long)o->bad);
+        }
     } else {
-        ui_page_add(p, COL_WARN, "no agent in the game");
-    }
-    ui_page_add(p, COL_TEXT, "words %lu", (unsigned long)o->words);
-    ui_page_add(p, COL_TEXT, "cmds %lu queued %d", (unsigned long)o->commands, o->queued);
-    if (o->bad) {
-        ui_page_add(p, COL_WARN, "bad frames %lu", (unsigned long)o->bad);
+        ui_page_add(p, COL_WARN, "no agent in game");
+        ui_page_add(p, COL_TEXT_DIM, "power on with");
+        ui_page_add(p, COL_TEXT_DIM, "START+SELECT cart in");
+        ui_page_add(p, COL_TEXT_DIM, "continue Emerald");
     }
     if (o->server_stand_in) {
         ui_page_add(p, COL_WARN, "* a stand-in");

@@ -1,6 +1,6 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
-## Status, 15 November 2026
+## Status, 19 December 2026
 
 What is under way, what is proven, and what waits on what. Newest first.
 
@@ -91,15 +91,17 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   steps in a frame, over the relay's 32-command queue. Recommendation: keep
   steps, fold a figure's backlog into its newest position in the relay.
   `doc/MMO.md`, "Latency, and the crowd in CI".
-- NovaBoot native MMO agent (19 December 2026, implementation in progress
-  on `feat/novaboot-native-agent-20261219`): the former test-only C agent
-  (`test/mgba/mmo_agent.py`) is being compiled into `rom/novaboot` and run
-  from the resident payload's overworld `callback1`; its serial callback
-  remains interrupt-side. The mGBA regression now checks callback execution,
-  initial MMO_STATE staging, clean counters and serial-port handoff. Not yet
-  runtime-verified on this branch; the two-/four-player board tests still use
-  the injected Python Task, and the production mode does not yet send
-  `novaboot.mb`. See `doc/MMO.md`, "Step 2, native MMO agent".
+- NovaBoot native MMO agent and board sender (19 December 2026,
+  implementation on `feat/novaboot-board-sender-20261219`): the existing C
+  agent from `test/mgba/mmo_agent.py` is integrated into the resident
+  payload's overworld `callback1`, and hardware `mode_enter_novaboot()`
+  now stages `novaboot/novaboot.mb`, borrows its logo from a user-owned
+  root-level program, and sends it over the existing multiboot SPI path.
+  QEMU deliberately bypasses that hardware send. Runtime mGBA validation
+  is still ROM-dependent and not run in this session; the two-/four-player
+  adapter/crowd tests still inject the Python Task. Hardware sender,
+  physical cable, and production network transport remain unverified.
+  See `doc/MMO.md`, "Step 2, native MMO agent".
 - NovaBoot's entry into Emerald (16 December 2026): `rom/novaboot`'s stub
   enters AgbMain past its RAM clear (gen3-poke-multiplayer's method, the
   addresses read from the cartridge against pret's symbols), hooks the IRQ
