@@ -220,6 +220,7 @@ static void test_blob(void) {
     strcpy(a.pass, "hunter22");
     strcpy(a.session, "abc");
     strcpy(a.ap_pass, "12345678");
+    strcpy(a.mmo_url, "wss://world.example/mmo");
     uint8_t buf[WIFI_CFG_BLOB_MAX];
     size_t n = wifi_cfg_pack(&a, buf, sizeof buf);
     check("packs", n > 0, 1);
