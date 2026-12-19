@@ -1023,14 +1023,16 @@ serial callback installation.
 This is not yet a completed Step 2: the dual-toolchain build and the
 ROM-dependent mGBA test must pass on this branch; the two-/four-player
 adapter and crowd tests still use the injected Python Task. The hardware
-`mode_enter_novaboot()` now stages `novaboot/novaboot.mb` from the active
+`mode_enter_novaboot()` stages `novaboot/novaboot.mb` from the active
 storage volume, validates the header, borrows the logo from a valid user-owned
 root-level `.gba` or `.mb` file, and sends it through the existing Normal
 32-bit SPI multiboot path. QEMU intentionally skips this physical send and
-continues to use the emulator's injected agent path. The sender is compile
-coverage only so far: it has not run on a board, and the hardware build still
-has no production MMO network transport (the current UART transport is the
-QEMU stand-in). No real GBA, board or network run is claimed.
+continues to use the emulator's injected agent path. The ordinary hardware
+build now includes an optional raw-WebSocket MMO v1 client: it requires a
+user-configured endpoint and a separately deployed compatible server. The
+UART transport remains the QEMU stand-in. Neither physical SPI transfer nor
+the hardware WebSocket path has run on a board; no production endpoint or
+server deployment has been verified.
 
 For the hardware image path, build with `make -C rom/novaboot`, copy
 `build/novaboot/novaboot.mb` to `novaboot/novaboot.mb` on the board's active
