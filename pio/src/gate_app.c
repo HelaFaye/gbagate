@@ -2133,8 +2133,16 @@ static void mode_tick_novaboot(void *ctx) {
 
 static void novaboot_gather(ui_novaboot_t *o) {
     memset(o, 0, sizeof *o);
+#if defined(GBAGATE_UART_BRIDGE)
     o->server = "UART";
-    o->server_stand_in = true;              /* the only transport there is */
+    o->server_stand_in = true;
+#elif !defined(GBAGATE_QEMU)
+    o->server = "Wi-Fi";
+    o->server_stand_in = false;
+#else
+    o->server = "QEMU";
+    o->server_stand_in = true;
+#endif
     o->pid = -1;
     if (!s_mmo_lock) {
         return;
