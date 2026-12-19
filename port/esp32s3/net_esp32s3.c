@@ -727,6 +727,14 @@ esp_err_t net_suspend(void) {
     }
     s_suspended = true;
     xSemaphoreGive(s_ws_lock);
+    /* No network worker may outlive the radio owner. */
+    if (!mmo_ws_stop_wait()) {
+        xSemaphoreTake(s_ws_lock, portMAX_DELAY);
+        s_suspended = false;
+        xSemaphoreGive(s_ws_lock);
+        ESP_LOGE(TAG, "MMO WebSocket did not quiesce; radio hand-off refused");
+        return ESP_ERR_TIMEOUT;
+    }
     /* The suspension gate prevents a new reconnect. Stop the local Celio
      * session next; its final session packet may still use the open socket. */
     if (s_ws_task) xTaskNotifyGive(s_ws_task);
