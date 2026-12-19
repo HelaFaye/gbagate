@@ -2082,6 +2082,12 @@ static bool mode_enter_novaboot(void *ctx, cg_game_t game, bool has_game) {
 static void mode_exit_novaboot(void *ctx) {
     (void)ctx;
     s_mmo_on = false;
+#if !defined(GBAGATE_QEMU) && !defined(GBAGATE_UART_BRIDGE)
+    extern bool mmo_ws_stop_wait(void);
+    if (!mmo_ws_stop_wait()) {
+        ESP_LOGE(TAG, "novaboot: MMO WebSocket did not stop cleanly");
+    }
+#endif
     gba_link_gate_parent(0);       /* the gate is a child again */
 }
 
