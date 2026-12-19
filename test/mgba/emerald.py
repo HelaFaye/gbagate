@@ -289,8 +289,6 @@ class _Core(Emu):
     def w16(self, a, v): self.m.lib.m_w16(self.i, a, v & 0xFFFF)
     def w32(self, a, v): self.m.lib.m_w32(self.i, a, v & 0xFFFFFFFF)
 
-    def screen(self):
-
     def reg(self, name):
         value = ctypes.c_uint32()
         if self.m.lib.m_get_reg(self.i, name.encode(), ctypes.byref(value)) != 0:
