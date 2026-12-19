@@ -333,7 +333,8 @@ def main():
 
     server = Gateway(args.host, args.port, args.path, maxp=args.max_players,
                      view=args.view, log=lambda *items: print(*items))
-    print("MMO v1 test WebSocket server on ws://%s:%d%s" % server.address + (args.path,))
+    print("MMO v1 test WebSocket server on ws://%s:%d%s" %
+          (server.address[0], server.address[1], args.path))
     print("loopback/test gateway only; put a managed TLS proxy in front of wss://")
     try:
         while True:
