@@ -42,9 +42,10 @@ extern "C" {
 typedef struct {
     char ssid[WIFI_SSID_MAX + 1];      /* empty: no network, hotspot only   */
     char pass[WIFI_PASS_MAX + 1];      /* empty: an open network            */
-    char celio[WIFI_URL_MAX + 1];      /* ws:// or wss://, never empty      */
+    char celio[WIFI_URL_MAX + 1];      /* Socket.IO URL for GB-Link Celio    */
     char session[WIFI_SESSION_MAX + 1];/* Celio session to join; empty: create one */
     char ap_pass[WIFI_PASS_MAX + 1];   /* the setup hotspot's; empty: open  */
+    char mmo_url[WIFI_URL_MAX + 1];    /* optional raw WebSocket URL for MMO */
 } wifi_cfg_t;
 
 void wifi_cfg_defaults(wifi_cfg_t *c);
