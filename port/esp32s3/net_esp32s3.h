@@ -65,6 +65,10 @@ void net_view(net_view_t *out);
 
 /* The session code to join, from the stored config ("" to create one). */
 void net_session(char *out, size_t cap);
+/* Whether both station credentials and a raw MMO endpoint are configured. */
+bool net_mmo_configured(void);
+/* Copy the configured raw MMO WebSocket URL. False if absent or too long. */
+bool net_mmo_url(char *out, size_t cap);
 /* Forget it: a code is used once. */
 void net_clear_session(void);
 
