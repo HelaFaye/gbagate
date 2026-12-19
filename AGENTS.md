@@ -76,6 +76,7 @@ GBAGate combines an ESP32-S3 GBA link adapter/Battle Chip Gate, RFU compatibilit
 - Mutation checks are kept as specs: `test/mutants/*.json`, run with `python3 tools/mutants.py <spec>` (each mutant applied, the command run, the file restored). Add or extend a spec with each new test.
 - The hybrid carrier-touch firmware the Emerald-through-the-board tests run on qemu_esp32: `tools/build_hybrid.sh [build dir]`; a test runs another build with `GBAGATE_HYBRID_FLASH=<dir>/flash-qemu.bin`.
 - Emerald tests needing a save to continue from use `test/mgba/emerald_save.py` (made by the game from the user's ROM, cached in the build directory, never committed). NovaBoot's payload owns EWRAM `0x0203D000-0x0203FE00`; its one-shot handoff is `0x0203FE00-0x02040000` (`rom/novaboot/nb_layout.h`). The linker includes the resident payload's mutable data/BSS in the copied image; keep resident state there and within the payload limit. `emerald.FREE_EWRAM` (`0x0203F000`) is inside the payload and must not be used for runtime scratch. NovaBoot mGBA tests use the handoff region only for one-shot injected helpers.
+- The hardware NovaBoot mode reads `novaboot/novaboot.mb` from the active storage volume and borrows the logo from a valid user-owned root-level `.gba` or `.mb` program. Keep this runtime staging path separate from QEMU, which installs the emulated GBA state directly; never commit a copyrighted ROM or logo.
 
 ## Upstream/dependency scope
 
