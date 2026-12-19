@@ -61,7 +61,7 @@ typedef struct {
 /*
  * wifi.txt: "key = value" lines, '#' or ';' comments, blank lines, CRLF or
  * LF, an optional UTF-8 BOM, optional double quotes around a value. Keys are
- * ssid, password, celio, session and hotspot_password, in any case. A key
+ * ssid, password, celio, session, hotspot_password and mmo, in any case. A key
  * absent from the file keeps its value in *c, so a file with only a session
  * line changes only the session. An invalid value leaves the field as it was.
  */
