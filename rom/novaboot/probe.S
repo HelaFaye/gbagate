@@ -1,8 +1,7 @@
-@ probe.S -- the first NovaBoot payload: proof that the code stays in the
-@ game (doc/MMO.md, "Combining with gen3-poke-multiplayer", step 1). It
-@ counts the interrupts it sees and the frames the game's main loop runs its
-@ callback through it, and does nothing else. The agent takes its place in
-@ step 2, with the same entry.
+@ probe.S -- NovaBoot's resident payload entry (doc/MMO.md, "Combining with
+@ gen3-poke-multiplayer"). The IRQ vector enters here; the handler uses its
+@ own IWRAM-resident stack, calls the C hook, then tail-chains the game's IRQ
+@ handler. probe.c runs the native MMO agent from the overworld callback1.
 @
 @ The entry is gen3-poke-multiplayer's (payload/hook.S, a6248f3, GPL-3.0;
 @ rewritten): the IRQ vector points at the first word; the payload runs
@@ -14,6 +13,7 @@
 @   +0x04  the game's handler, written by handoff.S
 @   +0x08  NB_PAYLOAD_MAGIC
 @   +0x0C  nb_counts: irqs, vblanks, cb1_runs, cb1_installs, cb1_orig
+@   remaining text/data/bss: native MMO agent, its rings, mailbox and stats
 
 #include "nb_layout.h"
 
