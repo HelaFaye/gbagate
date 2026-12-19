@@ -11,6 +11,11 @@
  *                  password = hunter22
  *                  celio    = wss://celio-server.up.railway.app
  *                  session  = V1StGXR8_Z5jdHi6B-myT
+ *                  mmo      = wss://your-server.example/mmo
+ *
+ *   The optional MMO URL is a raw WebSocket byte stream for the MMO v1 SLIP
+ *   protocol; it is separate from Celio's Socket.IO endpoint. No MMO server
+ *   is bundled or assumed to exist at this example address.
  *
  *   setup page a hotspot the board raises when it has no network (or on
  *              request), with a form at http://192.168.4.1/. For a phone.
