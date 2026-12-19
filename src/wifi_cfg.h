@@ -88,6 +88,9 @@ bool wifi_cfg_url_ok(const char *url);
  */
 bool wifi_url_split(const char *url, bool *tls, char *host, size_t host_cap,
                     uint16_t *port, char *path, size_t path_cap);
+/* Split a raw ws(s) URL, preserving its endpoint path/query (no Socket.IO suffix). */
+bool wifi_ws_url_split(const char *url, bool *tls, char *host, size_t host_cap,
+                       uint16_t *port, char *path, size_t path_cap);
 
 /* A WPA2 passphrase: empty (open), 8-63 printable characters, or 64 hex. */
 bool wifi_cfg_pass_ok(const char *pass);
