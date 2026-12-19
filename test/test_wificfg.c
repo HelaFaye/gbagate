@@ -158,6 +158,21 @@ static void test_url_split(void) {
     check("host too long", wifi_url_split("ws://abcdefgh", &tls, host, 8, &port, path, sizeof path), 0);
     check("path too long", wifi_url_split("ws://h/abc", &tls, host, sizeof host, &port, path, 40), 0);
     check("not a ws URL", wifi_url_split("https://h", &tls, host, sizeof host, &port, path, sizeof path), 0);
+
+    check("raw wss endpoint", wifi_ws_url_split("wss://world.example:8443/mmo/v1?room=abc",
+          &tls, host, sizeof host, &port, path, sizeof path), 1);
+    check("raw endpoint TLS", tls, 1);
+    check_str("raw endpoint host", host, "world.example");
+    check("raw endpoint port", port, 8443);
+    check_str("raw endpoint path and query preserved", path, "/mmo/v1?room=abc");
+    check("raw endpoint defaults to /", wifi_ws_url_split("ws://10.0.0.2",
+          &tls, host, sizeof host, &port, path, sizeof path) && strcmp(path, "/") == 0, 1);
+    check("raw endpoint query gets a slash", wifi_ws_url_split("wss://host?token=abc",
+          &tls, host, sizeof host, &port, path, sizeof path) && strcmp(path, "/?token=abc") == 0, 1);
+    check("raw endpoint rejects a fragment", wifi_ws_url_split("wss://host/mmo#frag",
+          &tls, host, sizeof host, &port, path, sizeof path), 0);
+    check("raw endpoint rejects userinfo", wifi_ws_url_split("wss://user@host/mmo",
+          &tls, host, sizeof host, &port, path, sizeof path), 0);
 }
 
 static void test_form(void) {
