@@ -40,6 +40,10 @@ end are still project decisions.
   when `wss://` is used, but the v1 application protocol does not authenticate
   a player or bind a connection to an account. The endpoint must not treat a
   received `MN_HELLO` or player state as an authenticated identity.
+- **The development WebSocket gateway** (`qemu/mmo_ws_server.py`) binds to
+  loopback by default, but has no app authentication or persistence. Do not
+  bind it to a public interface or expose it through a reverse proxy as a
+  production service.
 - **Not exposed over the air:** the cartridge's save and the microSD card's
   files. The Save Tool runs only from the board's own buttons. No network
   interface reads or writes them.
