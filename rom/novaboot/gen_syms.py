@@ -20,6 +20,21 @@ NAMES = {
     'NB_INTR_MAIN_BUFFER': 'IntrMain_Buffer',
     'NB_GMAIN': 'gMain',
     'NB_CB2_OVERWORLD': 'CB2_Overworld',
+    'NB_S_LINK_OPEN': 'sLinkOpen',
+    'NB_G_WIRELESS_COMM_TYPE': 'gWirelessCommType',
+    'NB_SERIAL_CB': 'SerialCB',
+    'NB_GSAVE_BLOCK1_PTR': 'gSaveBlock1Ptr',
+    'NB_DISABLE_INTERRUPTS': 'DisableInterrupts',
+    'NB_ENABLE_INTERRUPTS': 'EnableInterrupts',
+    'NB_GOBJECT_EVENTS': 'gObjectEvents',
+    'NB_SPAWN_SPECIAL_OBJECT_EVENT_PARAMETERIZED': 'SpawnSpecialObjectEventParameterized',
+    'NB_GET_OBJECT_EVENT_ID_BY_LOCAL_ID_AND_MAP': 'GetObjectEventIdByLocalIdAndMap',
+    'NB_OBJECT_EVENT_CLEAR_HELD_MOVEMENT_IF_FINISHED': 'ObjectEventClearHeldMovementIfFinished',
+    'NB_OBJECT_EVENT_SET_HELD_MOVEMENT': 'ObjectEventSetHeldMovement',
+    'NB_REMOVE_OBJECT_EVENT': 'RemoveObjectEvent',
+    'NB_GPLAYER_AVATAR': 'gPlayerAvatar',
+    'NB_MOVE_PLAYER_TO_MAP_COORDS': 'MovePlayerToMapCoords',
+    'NB_MOVE_CAMERA_AND_REDRAW_MAP': 'MoveCameraAndRedrawMap',
 }
 
 
