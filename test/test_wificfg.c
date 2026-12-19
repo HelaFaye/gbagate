@@ -89,10 +89,11 @@ static void test_text_mistakes(void) {
     check_str("a session with a space is refused", c.session, "");
     check("typo'd keys and a line without '=' are unknown", r.unknown, 3);
     check("bad values are rejected", r.rejected, 3);
+    check("the first bad line is 2", r.first_bad, 2);
     parse(&c, "mmo=http://world.example/mmo\n", &r);
     check_str("non-WebSocket MMO URL is refused", c.mmo_url, "");
     check("invalid MMO URL is reported", r.rejected, 1);
-    check("the first bad line is 2", r.first_bad, 2);
+    check("the invalid MMO URL is on line 1", r.first_bad, 1);
 
     char ssid[64];
     memset(ssid, 'a', 33);
@@ -315,6 +316,7 @@ static void test_page(void) {
     memset(c.session, '<', WIFI_SESSION_MAX); c.session[WIFI_SESSION_MAX] = '\0';
     memset(c.pass, 'x', 20); c.pass[20] = '\0';
     strcpy(c.ap_pass, "12345678");
+    memset(c.mmo_url, '&', WIFI_URL_MAX); c.mmo_url[WIFI_URL_MAX] = '\0';
     wifi_page_t big = { c.celio, c.celio, c.session };
     check("the worst case still fits", wifi_setup_html(html, sizeof html, &c, &big) > 0, 1);
 }
