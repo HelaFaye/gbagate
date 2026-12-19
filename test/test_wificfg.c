@@ -43,6 +43,7 @@ static void test_defaults(void) {
     check_str("no network by default", c.ssid, "");
     check_str("Celio-Client's own server", c.celio, WIFI_CELIO_DEFAULT);
     check("the default server is a valid URL", wifi_cfg_url_ok(c.celio), 1);
+    check_str("MMO server is unset until configured", c.mmo_url, "");
 }
 
 static void test_text_file(void) {
