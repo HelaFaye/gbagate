@@ -300,7 +300,7 @@ static void test_page(void) {
     check("every key the parser takes is a field",
           strstr(html, "name=\"ssid\"") && strstr(html, "name=\"password\"") &&
           strstr(html, "name=\"celio\"") && strstr(html, "name=\"session\"") &&
-          strstr(html, "name=\"hotspot_password\""), 1);
+          strstr(html, "name=\"hotspot_password\"") && strstr(html, "name=\"mmo\""), 1);
     check("posts to /save", strstr(html, "action=\"/save\"") != NULL, 1);
     check("a short buffer gives 0", wifi_setup_html(html, 200, &c, &pg), 0);
     c.pass[0] = '\0';
