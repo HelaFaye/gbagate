@@ -30,10 +30,14 @@ firmware behaves yet. The choices at the end are for the project to make.
   At worst, this disturbs or alters a link session: a trade, a battle, MMO
   positions.
 - **On the board's network:**
-  - repoint the Celio server, so online sessions go through a server the
-    attacker runs;
+  - repoint the Celio or optional MMO server endpoint, so online sessions or
+    shared-world traffic go through a server the attacker runs;
   - change the Wi-Fi settings, which locks the owner out until they reset them;
   - take over `/gblink` from the owner's host.
+- **At a configured MMO endpoint:** transport TLS protects the connection
+  when `wss://` is used, but the v1 application protocol does not authenticate
+  a player or bind a connection to an account. The endpoint must not treat a
+  received `MN_HELLO` or player state as an authenticated identity.
 - **Not exposed over the air:** the cartridge's save and the microSD card's
   files. The Save Tool runs only from the board's own buttons. No network
   interface reads or writes them.
