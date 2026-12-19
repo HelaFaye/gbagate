@@ -135,7 +135,7 @@ def name(e):
 
 def main(rom, out):
     os.makedirs(out, exist_ok=True)
-    print('NovaBoot into Emerald: the stub, the handoff, the IRQ hook (mGBA)')
+    print('NovaBoot into Emerald: the stub, resident MMO agent and link ownership (mGBA)')
     if not os.path.exists(MB):
         raise SystemExit('%s not built: make -C rom/novaboot' % MB)
     save = ES.continue_save(rom, out)
@@ -178,6 +178,9 @@ def main(rom, out):
     sio = e.r16(0x04000128)
     ie = e.r16(0x04000200)
     check('the native agent runs from callback1 (%d frames)' % stats[0], stats[0] >= 60)
+    check('the native agent staged its first MMO_STATE frame (%d words)' % stats[9], stats[9] >= 8)
+    check('native agent starts without mailbox, frame or RX errors', stats[2] == 0 and stats[3] == 0 and stats[4] == 0, stats[2:5])
+    check('the native agent owns the serial port', stats[5] == 1, stats[5])
     check('the native agent claims Multi-Play with its serial IRQ enabled',
           (sio & 0x7000) == 0x6000 and (sio & 0x4000) != 0 and (ie & 0x0080) != 0,
           'SIOCNT=%#06x IE=%#06x' % (sio, ie))
@@ -191,13 +194,13 @@ def main(rom, out):
     e.w8(e.sym['sLinkOpen'], 1)
     e.run(3)
     check('the game takes the serial callback while its link is open',
-          e.r32(e.sym['gMain'] + 0x18) == (e.sym['SerialCB'] | 1))
+          e.r32(e.sym['gMain'] + 0x18) == (e.sym['SerialCB'] | 1) and agent_stats()[5] == 0)
     e.w8(e.sym['sLinkOpen'], 0)
     e.run(3)
     sio = e.r16(0x04000128)
     check('the native agent reclaims Multi-Play when the game closes its link',
-          e.r32(e.sym['gMain'] + 0x18) == serial_callback and (sio & 0x7000) == 0x6000,
-          'callback=%#x SIOCNT=%#06x' % (e.r32(e.sym['gMain'] + 0x18), sio))
+          e.r32(e.sym['gMain'] + 0x18) == serial_callback and (sio & 0x7000) == 0x6000 and agent_stats()[5] == 1,
+          'callback=%#x SIOCNT=%#06x owned=%d' % (e.r32(e.sym['gMain'] + 0x18), sio, agent_stats()[5]))
 
     lr = OS.LITTLEROOT
     e.call_once(OS.WARP, base=INJECT, defines={'MAP_GROUP': 0, 'MAP_NUM': 16, 'X': 10, 'Y': 10})
