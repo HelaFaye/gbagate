@@ -1,4 +1,4 @@
-"""novaboot_adapter.py -- Pokemon Emeralds in one overworld, each through
+"""novaboot_native_adapter.py -- Pokemon Emeralds in one overworld, each through
 its own emulated adapter: the in-game agent's link words go to the touch
 carrier's own firmware on qemu_esp32 (the hybrid image, Link: NovaBoot,
 reached by touch), whose relay (src/mmo_relay.c) talks to one server
