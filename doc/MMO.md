@@ -1032,7 +1032,10 @@ build now includes an optional raw-WebSocket MMO v1 client: it requires a
 user-configured endpoint and a separately deployed compatible server. The
 UART transport remains the QEMU stand-in. Neither physical SPI transfer nor
 the hardware WebSocket path has run on a board; no production endpoint or
-server deployment has been verified.
+server deployment has been verified. The stdlib-only`qemu/mmo_ws_server.py`
+gateway wraps the TCP test server as a raw-WebSocket binary-framing test; it
+binds to loopback by default and is not a production server. Its handshake,
+fragmentation, ping/pong and MMO HELLO/WELCOME tests run in host `make`.
 
 For the hardware image path, build with `make -C rom/novaboot`, copy
 `build/novaboot/novaboot.mb` to `novaboot/novaboot.mb` on the board's active
