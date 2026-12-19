@@ -1018,9 +1018,17 @@ ownership moves to Emerald while `sLinkOpen` is set and back to the agent
 when it clears. The mutation spec covers loss of the callback and a wrong
 serial callback installation.
 
-This is not yet a completed Step 2: the dual-toolchain build and the
-ROM-dependent mGBA test must pass on this branch; the two-/four-player
-adapter and crowd tests still use the injected Python Task. The hardware
+The native multi-adapter regression is now available as
+`EMERALD_ROM=/path/to/emerald.gba make mgba-novaboot-native`. It boots the
+resident payload on every mGBA core, then exercises the board relay, server,
+collisions, movement and shared serial-port ownership. It uses the model-GBA
+UART test mode; it does not validate the physical SPI multiboot transfer or
+GBA BIOS acceptance. It requires the user's own Emerald ROM and a hybrid
+firmware flash built by `tools/build_hybrid.sh` (which enables
+`GBAGATE_MODEL_GBA_TEST=1` by default). This harness has not been run in this
+session; the existing `novaboot_adapter.py` and crowd tests still use the
+injected Python Task until the native harness passes with an authorized ROM.
+The hardware
 `mode_enter_novaboot()` now stages `novaboot/novaboot.mb` from the active
 storage volume, validates the header, borrows the logo from a valid user-owned
 root-level `.gba` or `.mb` file, and sends it through the existing Normal
