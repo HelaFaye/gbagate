@@ -88,6 +88,11 @@ static volatile int   s_gblink_fd = -1;
 static volatile bool  s_ws_busy;  /* protected by s_ws_lock; includes connect/read */
 static volatile bool  s_retry_busy; /* network task is in esp_wifi_connect */
 
+/* Strong implementation in mmo_ws_esp32s3.c on ordinary hardware; the UART
+ * test image has no separate MMO WebSocket task. */
+bool mmo_ws_stop_wait(void);
+__attribute__((weak)) bool mmo_ws_stop_wait(void) { return true; }
+
 static void lock(void)   { xSemaphoreTake(s_lock, portMAX_DELAY); }
 static void unlock(void) { xSemaphoreGive(s_lock); }
 
