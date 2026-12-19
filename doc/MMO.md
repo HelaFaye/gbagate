@@ -352,9 +352,11 @@ Emerald (agent)  --link words-->  board: Link: NovaBoot  --mmo_net-->  server
     players on this board's map, `MN_GONE`, and `MN_PLACE` (a refused step).
   - Interest is the map; chunks come when maps get crowded.
 - **The mode:** Link: NovaBoot (a working name) in the Link chooser. It is offered only
-  where the board has a way to the server (`HW_CAP_SERVER`). Today that is
-  the hybrid emulator image's UART2 tunnel, which Diagnostics and the
-  mode's own page mark as a stand-in for the board's network.
+  where the board has a way to the server (`HW_CAP_SERVER`). The hybrid
+  emulator image uses its UART2 tunnel, marked as a stand-in. Ordinary hardware
+  requires both a saved Wi-Fi station and a separate raw MMO WebSocket URL in
+  `wifi.txt` (`mmo = wss://host/path`) or the setup page; this is separate from
+  the Celio Socket.IO URL.
 
 Tested:
 - `test_mmo` (host), against a model agent with the real agent's contract:
