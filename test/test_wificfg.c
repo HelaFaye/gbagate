@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "wifi_cfg.h"
+#include "settings.h"
 
 static int g_fail = 0;
 
