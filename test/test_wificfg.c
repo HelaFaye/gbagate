@@ -61,8 +61,9 @@ static void test_text_file(void) {
     check_str("BOM, CRLF, upper-case key: ssid", c.ssid, "Home Network");
     check_str("spaces trimmed around the value", c.pass, "hunter22");
     check_str("a local server", c.celio, "ws://192.168.1.20:443");
-    check_str("last line without a newline", c.session, "V1StGXR8_Z5jdHi6B-myT");
-    check("four keys taken", r.applied, 4);
+    check_str("session value", c.session, "V1StGXR8_Z5jdHi6B-myT");
+    check_str("raw MMO WebSocket endpoint", c.mmo_url, "wss://world.example/game/v1");
+    check("five keys taken", r.applied, 5);
     check("nothing wrong", r.unknown + r.rejected, 0);
     check("no bad line", r.first_bad, 0);
 
