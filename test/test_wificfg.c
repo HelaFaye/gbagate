@@ -179,7 +179,7 @@ static void test_form(void) {
     wifi_cfg_t c;
     wifi_parse_t r;
     wifi_cfg_defaults(&c);
-    form(&c, "ssid=Caf%C3%A9+Wi-Fi&password=p%40ss+word&celio=wss%3A%2F%2Fx.org&session=", &r);
+    form(&c, "ssid=Caf%C3%A9+Wi-Fi&password=p%40ss+word&celio=wss%3A%2F%2Fx.org&session=&mmo=wss%3A%2F%2Fworld.example%2Fmmo", &r);
     check_str("+ is a space, %XX a byte (UTF-8 kept)", c.ssid, "Caf\xC3\xA9 Wi-Fi");
     check_str("password decoded", c.pass, "p@ss word");
     check_str("server decoded", c.celio, "wss://x.org");
