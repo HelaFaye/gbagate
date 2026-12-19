@@ -99,10 +99,12 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   program, and sends it over the multiboot SPI path. The two-adapter QEMU
   regression uses `GBAGATE_MODEL_GBA_TEST=1`: its GBA model is attached over
   UART1, so the test explicitly bypasses SPI multiboot and checks the relay /
-  server path only. Native payload runtime validation remains ROM-dependent;
-  the two-/four-player mGBA adapter/crowd tests still use the Python Task.
-  Physical sender/cable behavior and production network transport remain
-  unverified. See `doc/MMO.md`, "Step 2, native MMO agent".
+  server path only. A native multi-adapter mGBA regression harness now exists
+  (`make mgba-novaboot-native`) and boots the resident payload on each core,
+  but it has not yet run in this session because an authorized Emerald ROM is
+  required. The older two-/four-player adapter and crowd tests still use the
+  Python Task pending that run. Physical sender/cable behavior and production
+  network transport remain unverified. See `doc/MMO.md`, "Step 2, native MMO agent".
 - NovaBoot's entry into Emerald (16 December 2026): `rom/novaboot`'s stub
   enters AgbMain past its RAM clear (gen3-poke-multiplayer's method, the
   addresses read from the cartridge against pret's symbols), hooks the IRQ
