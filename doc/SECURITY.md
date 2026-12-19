@@ -14,7 +14,8 @@ firmware behaves yet. The choices at the end are for the project to make.
 |---|---|---|---|
 | ESP-NOW wireless cable (`peer_espnow_esp32s3.c`, `gbl_peer.c`) | any 2.4 GHz radio within range | pairing, while the cable is unlocked; a locked cable's traffic, if the attacker forges the locked peer's MAC | **Unencrypted** (`encrypt = false`). Datagrams carry a CRC-16, a mode, an epoch and a nonce: these catch mistakes, not an attacker, who can build valid ones. A locked cable drops other MACs, but MACs can be forged. |
 | Setup hotspot (`net_esp32s3.c`, `wifi_cfg.c`) | anyone in Wi-Fi range | joining the board's network | **Open** unless a hotspot password is set |
-| `/save` (setup page) | anyone on the board's network: the hotspot, or the LAN it has joined | changing the Wi-Fi credentials, the hotspot password and the Celio server | nothing: no login, no confirmation on the board |
+| `/save` (setup page) | anyone on the board's network: the hotspot, or the LAN it has joined | changing Wi-Fi credentials, the hotspot password, Celio, and the optional MMO WebSocket endpoint | nothing: no login, no confirmation on the board |
+| MMO raw WebSocket client (`mmo_ws_esp32s3.c`) | the configured remote endpoint, over Wi-Fi | receives player-state frames and sends commands/positions to the relay | WSS validates/encrypts the server connection when configured; the MMO v1 protocol has no application authentication or player identity proof |
 | `/gblink` WebSocket | anyone on the board's network | being the GB-Link host: driving the link and reading the game's traffic | nothing: the newest host takes over (`src/ws_owner.h`) |
 | USB | whoever plugs in | everything the USB protocol does, firmware update included | physical access |
 
