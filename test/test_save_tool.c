@@ -271,8 +271,7 @@ int main(void) {
         snprintf(mark, sizeof mark, "keep-%03d", k);
         put_file(name, (const uint8_t *)mark, sizeof mark);
     }
-    press(APPLET_IN_MOVE, -1);                                   /* back to Back up */
-    press(APPLET_IN_MOVE, -1);
+    check("after a restore the menu is on Back up", strstr(page(), "> Back up") != NULL);
     press(APPLET_IN_CONFIRM, 0);
     check("backs up past all 43: saves/BPEE-044.sav", run_until("saved BPEE-044", 40) &&
           file_size("saves/BPEE-044.sav") == 0x8000);
