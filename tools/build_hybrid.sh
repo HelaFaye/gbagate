@@ -27,7 +27,9 @@ fi
 command -v idf.py >/dev/null 2>&1 || { echo "build_hybrid: no ESP-IDF (source \$IDF_PATH/export.sh)"; exit 1; }
 if command -v ccache >/dev/null 2>&1; then export IDF_CCACHE_ENABLE=1; fi
 cd "$ROOT" || exit 1
-GBAGATE_BUILD_DIR="$DIR" GBAGATE_UART_BRIDGE=1 GBAGATE_UART_TX_GPIO=37 GBAGATE_UART_RX_GPIO=38 \
+GBAGATE_BUILD_DIR="$DIR" \
+    GBAGATE_MODEL_GBA_TEST="${GBAGATE_MODEL_GBA_TEST:-1}" \
+    GBAGATE_UART_BRIDGE=1 GBAGATE_UART_TX_GPIO=37 GBAGATE_UART_RX_GPIO=38 \
     BOARD=carrier-touch tools/build_hw.sh gate || { echo "build_hybrid: the build failed"; exit 1; }
 (cd "$DIR" && python -m esptool --chip esp32s3 merge_bin --fill-flash-size 4MB -o flash-qemu.bin @flash_args) \
     >/dev/null || { echo "build_hybrid: merging the flash image failed"; exit 1; }
