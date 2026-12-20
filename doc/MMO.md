@@ -43,31 +43,43 @@ every transport.
 **Order of work and exit criteria**
 
 1. **Stabilize the native agent and transport handoff.** The resident NovaBoot
-   agent must coexist with the game's own RFU and Multi-Play sessions. Verify
-   mode entry/exit and ownership restoration; no game feature may lose its
-   original serial path.
-2. **Finish native link battles and trades.** Bring the current mGBA
-   experiments into the native-agent/board path. Cover 2-player single and
-   double battles, 4-player Multi Battles, and trades. Tests must complete the
-   game flow, not merely observe a link handshake or enter a battle callback.
-3. **Implement record mixing.** Exercise the original transfer and save
+   agent must coexist with the game's own RFU and Multi-Play sessions. The
+   wired acceptance sequence is: agent owns an idle port; the game's
+   `OpenLink` yields ownership and restores the game's serial callback;
+   game-owned transfers proceed without agent interference; `CloseLink`
+   restores agent ownership and transfers resume. Assert callback ownership,
+   transfer counters, no duplicate/lost words and no mailbox overflow.
+   Exercise RFU/Wireless ownership as a separate mode; wired coverage does
+   not imply RFU coverage.
+2. **Complete the two-player Cable Club paths first.** Bring the current
+   experiments into the native-agent/board path. First complete a real trade
+   and verify both parties' Pokémon, held items, trade evolutions and saves.
+   Then complete a single battle, verify matching battle state and result,
+   and return both games to play. A handshake, battle callback or menu entry
+   is not completion.
+3. **Expand battle coverage only after the two-player gate.** Complete
+   two-player Double Battles, then four-player Multi Battles, including team
+   exchange, battle completion and consistent return to play.
+4. **Implement record mixing.** Exercise the original transfer and save
    update code with 2–4 peers; compare the resulting records and side effects.
-4. **Implement cooperative activities.** Berry Crush, Pokéblock blending,
+5. **Implement cooperative activities.** Berry Crush, Pokéblock blending,
    Link Contests and every Emerald Wireless Club minigame, retaining their
    native game logic and required player counts.
-5. **Complete Union Room social features.** Presence is already demonstrated
+6. **Complete Union Room social features.** Presence is already demonstrated
    in RFU emulation; finish greetings/Trainer Cards, chat, requests, and
    their associated UI and session lifecycle.
-6. **Expand compatibility.** After Emerald parity, validate Ruby/Sapphire and
+7. **Expand compatibility.** After Emerald parity, validate Ruby/Sapphire and
    FireRed/LeafGreen separately against their actual feature matrices. Do not
    infer support from Emerald or share symbol maps across revisions.
 
-Each row needs a repeatable multi-core mGBA regression against the exact
-game build, then board-through-QEMU integration where the transport is
-involved, then physical GBA/adapter testing for timing and RF behavior. A
-feature is not "parity" merely because a menu opens, peers are discovered,
-or a protocol handshake succeeds: the complete activity and its persistent
-effects must be checked.
+Keep the existing crowd, GB-Link and other broad regressions as regression
+coverage, but do not prioritize new MMO scale/features while the native
+handoff and original Emerald activities remain incomplete. Each feature needs
+a repeatable multi-core mGBA regression against the exact game build, then
+board-through-QEMU integration where the transport is involved, then physical
+GBA/adapter testing for timing and RF behavior. A feature is not "parity"
+merely because a menu opens, peers are discovered, or a protocol handshake
+succeeds: the complete activity and its persistent effects must be checked.
 
 **Current gap assessment (19 December 2026)**
 
