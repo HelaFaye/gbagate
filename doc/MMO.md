@@ -1363,14 +1363,20 @@ The adapter sends presence as a separate additive ServerUpdate rather than
 rewriting or truncating the original game update. It prioritizes nearby
 players and caps the remote-player set at the MMO v1 board limit of 15.
 
-### What this does not do yet
+### Scope and remaining integration
 
-This module is a tested protocol translator, not a running WebSocket proxy.
-A complete deployment gateway must preserve the upstream account flow
-(login~~ / create~~), authenticate tokens using the GB-Link account
-store, forward the original protobuf game messages unchanged, and connect
-the presence translator to a deployed MMO v1 service. It must not replace
-GB-Link's login with an unauthenticated success reply.
+The adapter itself implements only the shared player-presence subset. The
+loopback development gateway in `qemu/gblink_mmo_gateway.py` proxies the
+original GB-Link `login~~` / `create~~` account controls and binary game
+payloads to the upstream service, then opens a separate MMO v1 presence
+connection only after the upstream login reply is exactly `success`. It
+does not replace GB-Link authentication or send account tokens to the MMO
+presence service. Before forwarding PlayerStatus, it removes only the reserved
+synthetic-avatar interaction ID; other protobuf fields are retained.
+
+This gateway is a development/integration proxy, not a production service.
+Browser traffic requires a managed TLS reverse proxy, and the unauthenticated
+MMO v1 endpoint must remain private and network-restricted.
 
 The adapter does not translate inventories, skill progression, NPCs,
 resources, bank actions, dialogue, teleports, or GB-Link-specific object
