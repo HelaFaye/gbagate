@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Protocol tests for qemu/mmo_ws_server.py; stdlib only."""
 import base64
+import select
 import socket
 import sys
 import unittest
@@ -95,6 +96,21 @@ class WebSocketGatewayTests(unittest.TestCase):
         finally:
             client_sock.close()
             server_sock.close()
+
+
+    def test_coalesced_frames_leave_unread_bytes_visible_to_select(self):
+        server_sock, client_sock = socket.socketpair()
+        stream = WebSocketStream(server_sock)
+        payload = b"x" * 3000
+        try:
+            client_sock.sendall(client_frame(0x2, payload) + client_frame(0x2, payload))
+            self.assertEqual(stream.recv(4096), payload)
+            readable, _, _ = select.select([stream], [], [], 0)
+            self.assertTrue(readable, "remaining frame bytes must stay visible to select")
+            self.assertEqual(stream.recv(4096), payload)
+        finally:
+            client_sock.close()
+            stream.close()
 
     def test_existing_mmo_server_consumes_websocket_stream(self):
         server_sock, client_sock = socket.socketpair()
