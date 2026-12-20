@@ -540,6 +540,22 @@ def battle_mon(g, battler):
     return c.r16(b), c.r16(b + 0x28)      # species, hp
 
 
+def link_snapshot(label, m, g):
+    """Capture the game's link state and the cable's actual transfer progress."""
+    c = g.c
+    base = c.sym['gLink']
+    status = c.r32(c.sym['gLinkStatus'])
+    last = m.transfers()
+    print('    link %s player=%d frame=%d status=%08x state=%d players=%d '
+          'receivedNothing=%d serialIntr=%d hwError=%d lag=%d '
+          'SIOCNT=%04x callback=%08x transfers=%d last=%s' % (
+              label, g.i, m.lib.m_frame(g.i), status,
+              c.r8(base + 1), c.r8(base + 3), c.r8(base + 0x0C),
+              c.r8(base + 0x0D), c.r8(base + 0x10), c.r8(base + 0x13),
+              c.r16(0x04000128), c.r32(c.sym['gLinkCallback']),
+              last[0], ['%04x' % x for x in last[1]]))
+
+
 def battle(m, games, out):
     """Two players fight a link battle from the overworld, the Cable Club's way."""
     print('  -- battle: two players, a link battle')
@@ -567,7 +583,12 @@ def battle(m, games, out):
           all(g.c.r8(m.sym['gReceivedRemoteLinkPlayers']) for g in (a, b)))
     for g in (a, b):                                        # as the Cable Club does next
         g.c.call_once(L4.CALL % 'StartSendingKeysToLink')
-    m.run(30)
+    previous = 0
+    for sample in (1, 4, 10, 30):
+        m.run(sample - previous)
+        previous = sample
+        for g in (a, b):
+            link_snapshot('after-key-send-%d' % sample, m, g)
 
     for g in (a, b):
         g.c.call_once(START_BATTLE)
@@ -577,6 +598,8 @@ def battle(m, games, out):
         if all(g.c.callback2() == m.sym['BattleMainCB2'] | 1 for g in (a, b)):
             in_battle = True
             break
+    for g in (a, b):
+        link_snapshot('battle-start-' + ('ok' if in_battle else 'timeout'), m, g)
     check('both games in the battle', in_battle)
     flags = [g.c.r32(m.sym['gBattleTypeFlags']) for g in (a, b)]
     check('... a link trainer battle on both (%s)' % [hex(f) for f in flags], all(f & 0x0A == 0x0A for f in flags))
