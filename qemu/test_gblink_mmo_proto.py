@@ -85,7 +85,7 @@ class GbaMmoProtoTests(unittest.TestCase):
         remote = N.State(0xFE, 3, 5, 6, 1, 0, 0)
         adapter.handle_mmo_bytes(N.encode(N.PLAYER, pid=2, state=remote))
         adapter.handle_server_update(server_update(3))
-        state_frame, additions = adapter.handle_server_update(server_update(0))
+        state_frame, additions = adapter.handle_server_update(server_update(99))
         removed = [v for n, w, v in _iter_fields(additions[0]) if n == 10 and w == 0]
         self.assertEqual(removed, [REMOTE_OBJECT_BASE | 2])
         self.assertIsNotNone(state_frame)

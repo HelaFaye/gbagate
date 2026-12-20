@@ -216,10 +216,8 @@ def decode_server_update_map(payload):
     fields = _single_varints(payload, {6})
     if 6 not in fields:
         return None
-    if fields[6] == 0:
-        return 0
-    if fields[6] not in DEFAULT_MAP_BINDINGS:
-        raise ProtobufError("ServerUpdate has an unsupported MapLocation")
+    # Preserve unknown enum numbers: GbaMmoAdapter will move the
+    # player to its per-session synthetic map and clear the previous avatar.
     return fields[6]
 
 
