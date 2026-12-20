@@ -40,14 +40,12 @@ compatibility, hardware-image builds and the 60–8,000-player crowd test.
 Post-merge push and pull-request runs `50577210366` and `50577213801`
 were still running at this status update.
 
-PR #10 remains open on `feat/mmo-ws-test-gateway-20261219`, stacked above the
-transport branch. Its preceding head `a5d68551319c0aba0705488cad170ca4a1656a05`
-passed the complete pull-request workflow, including the crowd test, in run
-`50574938597`. A separate push run exposed an intermittent weakness in the
-coalesced-frame test: it assumed one nonblocking stream read returned a whole
-3 KB WebSocket payload. Commit `72328b7422babda9d2542098de9789cc0291d3a8`
-changes the test to tolerate legal short socket reads while preserving the
-`select()` regression assertion. CI for this updated head is pending.
+PR #10, the stdlib raw-WebSocket test gateway, merged into this
+integration branch on 20 December 2026 at
+`9f99417d9c46831b3a1d6ecb53a5e02084ceb6d3`. Its final head
+`31487e2576abf024cb091d57183919bf68eac2fc` includes the coalesced-frame
+test fix for legal short socket reads. The gateway remains a loopback
+development/test harness, not a production MMO service.
 
 The Python gateway remains a stdlib-only loopback development/test service,
 not a production MMO server. Neither a live board-to-gateway connection nor
