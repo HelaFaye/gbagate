@@ -92,7 +92,10 @@ class FakeGblinkServer:
                     break
                 opcode, payload = message
                 if opcode == 0x1 and payload.startswith(b"login~~"):
-                    await peer.send_text("success")
+                    if payload.endswith(b"invalid-token"):
+                        await peer.send_text("failed")
+                    else:
+                        await peer.send_text("success")
                 elif opcode == 0x1 and payload.startswith(b"create~~"):
                     await peer.send_text("success~~test-account-token")
                 elif opcode == 0x2:
@@ -228,8 +231,13 @@ class GblinkMmoGatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(decode_player_status(proxied).x, 240)
 
     async def test_login_failure_does_not_connect_to_presence(self):
-        # The fake server treats every login as success; exercise auth gating
-        # directly via the unit-level state transition covered by a create reply.
+        await self.client.send_text("login~~invalid-token")
+        reply = await self.receive(self.client, 0x1)
+        self.assertEqual(reply, b"failed")
+        await asyncio.sleep(0.05)
+        self.assertEqual(len(self.mmo.boards), 0)
+
+    async def test_account_creation_is_proxied_without_presence(self):
         await self.client.send_text("create~~new-player~~mail@example.test")
         reply = await self.receive(self.client, 0x1)
         self.assertEqual(reply, b"success~~test-account-token")

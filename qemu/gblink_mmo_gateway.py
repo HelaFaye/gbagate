@@ -443,6 +443,17 @@ class GblinkMmoGateway:
                 except OSError:
                     pass
 
+    async def _send_presence(self, session, payload):
+        peer = session.get("presence")
+        if peer is None:
+            return
+        try:
+            await peer.send_binary(payload)
+        except (OSError, ConnectionError, WebSocketError):
+            # Presence is an optional side channel. A failed MMO endpoint must
+            # never take down the original GB-Link game session.
+            await self._close_presence(session)
+
     async def _open_presence(self, session):
         if session["presence"] is not None:
             return
@@ -487,9 +498,8 @@ class GblinkMmoGateway:
                 try:
                     outgoing = strip_remote_interaction(payload)
                     state_frame = session["adapter"].handle_player_status(outgoing)
-                    presence = session["presence"]
-                    if state_frame is not None and presence is not None:
-                        await presence.send_binary(state_frame)
+                    if state_frame is not None:
+                        await self._send_presence(session, state_frame)
                 except ProtobufError:
                     # The original GB-Link server remains authoritative for
                     # gameplay. A translation failure must not corrupt traffic.
@@ -518,9 +528,8 @@ class GblinkMmoGateway:
             if session["authenticated"]:
                 try:
                     state_frame, additions = session["adapter"].handle_server_update(payload)
-                    presence = session["presence"]
-                    if state_frame is not None and presence is not None:
-                        await presence.send_binary(state_frame)
+                    if state_frame is not None:
+                        await self._send_presence(session, state_frame)
                 except ProtobufError:
                     additions = ()
             # Preserve every GB-Link game update byte-for-byte and deliver it
@@ -541,6 +550,12 @@ class GblinkMmoGateway:
                     session["adapter"].handle_mmo_bytes(payload)
         except (OSError, WebSocketError, ProtobufError):
             return
+        finally:
+            if session.get("presence") is peer:
+                session["presence"] = None
+                if session.get("presence_task") is asyncio.current_task():
+                    session["presence_task"] = None
+                await peer.close(1000)
 
 
 async def _main_async(args):

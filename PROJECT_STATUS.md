@@ -14,9 +14,10 @@ SLIP/MMO v1 protocol.
 qemu/gblink_mmo_proto.py translates only the shared player-presence subset:
 player position/direction to MN_STATE, MN_PLAYER / MN_GONE back to remote
 WorldObject entries, and MN_PLACE to an authoritative position correction.
-Existing GB-Link protobuf updates are forwarded unchanged by the intended
-gateway, so inventory, skills, NPCs, resources, banking, account and
-interaction semantics remain owned by the GB-Link game server. The default
+qemu/gblink_mmo_gateway.py proxies account-control text and original game
+protobuf messages to the existing GB-Link service; the presence translator
+adds remote avatars without replacing inventory, skills, NPC, resource,
+banking, or interaction semantics. The default
 GB-Link map bindings are isolated under group 0xFE; cross-game map sharing
 requires explicit, verified coordinate/map bindings.
 
@@ -30,11 +31,13 @@ the existing MMO raw-WebSocket test server. It remains a loopback/development
 gateway; use a managed TLS reverse proxy for browser traffic and keep the
 unauthenticated MMO v1 endpoint private.
 
-The deterministic wire-translation and gateway integration checks are part of make as
-gblink-mmo-test. This is not yet a WebSocket proxy/gateway, production
-authentication integration, a live-server test, or proof of end-to-end game
-operation. The adapter deliberately does not accept or validate account
-tokens. See doc/MMO.md, “GB-Link GBA MMO protocol adapter”.
+The deterministic wire-translation and simulated gateway integration checks
+are part of make as gblink-mmo-test. The gateway is not a production service:
+it depends on a managed TLS reverse proxy for browser traffic and a private
+MMO v1 endpoint. It has not yet been tested against the live GB-Link service
+or physical 32-bit SIO hardware. The presence adapter deliberately does not
+accept or validate account tokens. See doc/MMO.md, “GB-Link GBA MMO protocol
+adapter”.
 
 ## Status, 20 December 2026
 
