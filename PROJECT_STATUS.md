@@ -1,5 +1,11 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
+### NovaBoot injected Thumb toolchain (20 December 2026)
+
+The first missing-tool failure was `clang` in the emulator container. Adding Clang allowed the next run, [50593967497](https://github.com/HelaFaye/gbagate/actions/runs/50593967497) on PR #8 head `d70968887d6bd42d359b7e99bbeeaa054f9a56af`, to reach `make mgba-novaboot-native`; the helper then failed because `ld.lld` was absent. The helper in `test/mgba/emerald.py::build_thumb` invokes `clang`, `ld.lld`, `llvm-nm` and `llvm-objcopy`.
+
+The workflow on PR #8 now installs Ubuntu's `clang`, `lld` and `llvm` packages and checks all four commands before emulator work. The diagnostic artifact upload tolerates absent logs after an earlier test failure; the successful upload step in run 50593967497 had no adapter logs and was not a test pass. Runs 50642128721 and 50642133576 are exercising the complete toolchain change; the preflight and native two-player regression remain unverified until their jobs pass. No battle/trade parity or physical hardware qualification is established by the earlier runs.
+
 ### Execution reprioritization (20 December 2026)
 
 The next implementation work is now sequenced more narrowly in
@@ -18,19 +24,7 @@ trade/save effects or matching battle results and return-to-play. The
 existing crowd, GB-Link and broad compatibility suites remain regression
 coverage, not the current feature-development priority.
 
-CI evidence at this update: run
-[50593967497](https://github.com/HelaFaye/gbagate/actions/runs/50593967497)
-on corrected PR #8 head `d70968887d6bd42d359b7e99bbeeaa054f9a56af` has
-passed compatibility, RMT-link and all seven hardware image variants. Host
-(`make gblink-asan`), crowd simulation and emulator/QEMU jobs are still in
-progress; the emulator has completed its board boot and UART-timeout checks
-and is running the three-board QEMU checks. It has not yet reached the
-source-built Emerald native-agent regression, so the explicit Clang dependency
-fix remains unverified at runtime. The earlier run
-[50593547266](https://github.com/HelaFaye/gbagate/actions/runs/50593547266)
-failed before gameplay because `clang` was absent; its missing diagnostic
-artifact was a secondary upload-path error, not a gameplay result. PR #12
-remains draft; no merge or rebase is implied by this reprioritization.
+CI evidence at this update: runs [50642128721](https://github.com/HelaFaye/gbagate/actions/runs/50642128721) (push) and [50642133576](https://github.com/HelaFaye/gbagate/actions/runs/50642133576) (pull request) are running against PR #8 head `1e30fd2b09d2fef8f00b5d8d65d0715264c38acd`. At the latest poll, the push run had completed all seven hardware image variants plus setup/skip accounting (9 of 13 jobs) with no failures; host, compatibility, crowd, RMT-link and emulator were still active. The PR run had seven jobs complete and no failures, with its emulator still initializing. The emulator has not yet reported the four-tool preflight or completed native test, so the full toolchain fix remains unverified at runtime. The preceding run [50593967497](https://github.com/HelaFaye/gbagate/actions/runs/50593967497) cleared the missing-Clang error but failed when `ld.lld` was absent during generated save-helper linking. The new `clang`, `lld`, and `llvm` package installation and explicit checks address all four executable requirements. PR #12 remains draft; its branch now includes the updated PR #8 base via a merge commit, not a rebase. No merge to the platform branch is implied.
 
 ### Pokémon Gen III multiplayer feature-parity track (19 December 2026)
 
@@ -259,9 +253,13 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   a8e6eef7079751421bdb5bf191590657a84ef4f7), using pret/agbcc
   da598c1d918402c42c0c0d7128ba14567f3175e9, verifies rom.sha1, and passes
   the generated symbols to the native multi-core harness. The ROM and generated
-  save remain ephemeral runner files and are not uploaded. The first CI result
-  is pending; no native runtime pass is claimed yet. The older two-/four-player
-  adapter and crowd tests still use the Python Task pending that run.
+  save remain ephemeral runner files and are not uploaded. The first native
+  regression attempt built the ROM and payload but stopped before gameplay
+  because the emulator container lacked Clang, which the Thumb injection
+  helper invokes. The CI follow-up installs Clang explicitly and corrects the
+  native diagnostic artifact path; the rerun must still demonstrate the
+  gameplay checks before any native runtime pass is claimed. The older
+  two-/four-player adapter and crowd tests still use the Python Task.
   An optional hardware raw-WebSocket MMO v1 client is now present and is
   separate from Celio Socket.IO; it requires a user-configured endpoint and
   an independently deployed server. Neither it nor the SPI sender has been

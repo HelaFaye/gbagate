@@ -266,7 +266,10 @@ jobs:
           apt-get install -y -qq cmake ninja-build pkg-config libglib2.0-dev libpixman-1-dev \
             libgcrypt20-dev libslirp-dev flex bison python3-venv mtools gcc-arm-none-eabi \
             iproute2 procps xvfb xauth python3-tk lua5.4 liblua5.4-dev lua-socket \
-            binutils-arm-none-eabi libpng-dev libmgba-dev >/dev/null
+            binutils-arm-none-eabi libpng-dev libmgba-dev clang lld llvm >/dev/null
+          for tool in clang ld.lld llvm-nm llvm-objcopy; do
+            command -v "$tool"
+          done
       - name: which fork commit
         id: fork
         shell: bash
@@ -477,10 +480,10 @@ jobs:
         with:
           name: mmo-adapter-diagnostics-${{ github.run_id }}
           path: |
-            build/mmo-adapter/board*/console.log
-            build/mmo-adapter/board*/qemu.log
-            build/mmo-adapter/board*/novaboot-*.ppm
-          if-no-files-found: error
+            build/novaboot-native/board*/console.log
+            build/novaboot-native/board*/qemu.log
+            build/novaboot-native/board*/novaboot-*.ppm
+          if-no-files-found: ignore
           retention-days: 14
 
       - name: run accurate carrier-touch mGBA regression
