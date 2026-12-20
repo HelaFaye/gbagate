@@ -2,9 +2,12 @@
 
 ### GB-Link GBA MMO protocol adapter (19 December 2026)
 
-The protobuf presence adapter and loopback WebSocket gateway are in progress
-on feat/gblink-mmo-protocol-adapter-20261219. The external contract was checked
-against GB-Link/gba-mmo@7b7e69eff8f65a5517af75a61daacc78734836a9
+PR #11, which adds the GB-Link GBA MMO presence translator and loopback
+WebSocket gateway, merged on 19 December 2026 (Pacific time) as
+`c185a75625cbe7c1d194ad357a8ebca7920fdf6e` into
+`fix/qemu-model-gba-novaboot-20261219`; it did not merge to `main`.
+The external contract was checked against
+GB-Link/gba-mmo@7b7e69eff8f65a5517af75a61daacc78734836a9
 (11 November 2026): the browser WebSocket client uses text control messages
 (login~~ / create~~) and binary nanopb-compatible PlayerStatus /
 ServerUpdate protobuf messages; the GBA bridge carries those payloads to
@@ -32,12 +35,25 @@ gateway; use a managed TLS reverse proxy for browser traffic and keep the
 unauthenticated MMO v1 endpoint private.
 
 The deterministic wire-translation and simulated gateway integration checks
-are part of make as gblink-mmo-test. The gateway is not a production service:
-it depends on a managed TLS reverse proxy for browser traffic and a private
-MMO v1 endpoint. It has not yet been tested against the live GB-Link service
-or physical 32-bit SIO hardware. The presence adapter deliberately does not
-accept or validate account tokens. See doc/MMO.md, “GB-Link GBA MMO protocol
-adapter”.
+are part of make as gblink-mmo-test. PR #11's pull-request CI run
+`50586911756` passed on head `177138d6230096aa082c573758bba89adb5d9618`:
+host `make`, `make strict`, the WebSocket coalescing mutation regression,
+and `make gblink-asan`; compatibility; the QEMU/mGBA emulator integration
+(including two adapters in the shared overworld); RMT-link; and every hardware
+image build variant. The `mmo-crowd` job also passed its synthetic 60–8,000
+player matrix across no-latency, Wi-Fi, mobile, and bad-link profiles. Its
+artifact is `mmo-crowd-50586911756`; it tests the shared server and synthetic
+grid, not the GB-Link gateway's production capacity.
+
+At 8,000 simulated players, the crowd log reports 3.234–3.429 server seconds
+per simulated second across the four profiles. The nearest-player table was
+late in 0.0% (none), 4.2% (Wi-Fi), 12.5% (mobile), and 17.2% (bad-link)
+of samples; refused steps were 1.7%, 23.1%, 16.8%, and 7.7%, respectively.
+These are synthetic-load observations, not a real-world capacity guarantee.
+The gateway remains a development service: live GB-Link service compatibility
+and physical 32-bit SIO hardware have not been tested. The presence adapter
+does not accept or validate account tokens. See doc/MMO.md, “GB-Link GBA MMO
+protocol adapter”.
 
 ## Status, 20 December 2026
 
