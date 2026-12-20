@@ -105,13 +105,33 @@ def core_name(core):
     return core.name_of(core.callback2() & ~1)
 
 
+def install_generated_save(core, save):
+    """Install and independently verify the game-generated save on one core."""
+    before = core.savedata()
+    if not core.put_savedata(save):
+        raise RuntimeError(
+            'core %d mGBA savedataRestore rejected %d-byte generated Emerald save '
+            '(pre-restore clone: %d bytes)' % (core.i, len(save), len(before)))
+    actual = core.savedata()
+    if actual != save:
+        limit = min(len(save), len(actual))
+        offset = next((i for i, (a, b) in enumerate(zip(save, actual)) if a != b), limit)
+        expected = '<EOF>' if offset >= len(save) else '%02x' % save[offset]
+        observed = '<EOF>' if offset >= len(actual) else '%02x' % actual[offset]
+        raise RuntimeError(
+            'core %d mGBA savedataRestore returned success but read-back differs: '
+            'input=%d bytes/%d valid sectors, output=%d bytes/%d valid sectors, '
+            'first difference=%#x expected=%s actual=%s (pre-restore clone: %d bytes)' %
+            (core.i, len(save), ES.sectors_ok(save), len(actual), ES.sectors_ok(actual),
+             offset, expected, observed, len(before)))
+
+
 def boot_native_payload(m, games, save, image, stats_addr):
     """Start every game where the BIOS leaves a received multiboot program
     with the Emerald cartridge inserted. No agent Task is injected."""
     for g in games:
         c = g.c
-        if not c.put_savedata(save) or c.savedata() != save:
-            raise RuntimeError('core %d could not install the generated Emerald save' % g.i)
+        install_generated_save(c, save)
         c.write(0x02000000, image)
         c.set_reg('cpsr', 0xDF)
         c.set_reg('pc', 0x020000C0)
