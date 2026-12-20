@@ -1,5 +1,44 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
+### GB-Link GBA MMO protocol adapter (19 December 2026)
+
+The protobuf presence adapter and loopback WebSocket gateway are in progress
+on feat/gblink-mmo-protocol-adapter-20261219. The external contract was checked
+against GB-Link/gba-mmo@7b7e69eff8f65a5517af75a61daacc78734836a9
+(11 November 2026): the browser WebSocket client uses text control messages
+(login~~ / create~~) and binary nanopb-compatible PlayerStatus /
+ServerUpdate protobuf messages; the GBA bridge carries those payloads to
+the ROM in 32-bit SIO words. This is distinct from GBAGate's board-to-server
+SLIP/MMO v1 protocol.
+
+qemu/gblink_mmo_proto.py translates only the shared player-presence subset:
+player position/direction to MN_STATE, MN_PLAYER / MN_GONE back to remote
+WorldObject entries, and MN_PLACE to an authoritative position correction.
+qemu/gblink_mmo_gateway.py proxies account-control text and original game
+protobuf messages to the existing GB-Link service; the presence translator
+adds remote avatars without replacing inventory, skills, NPC, resource,
+banking, or interaction semantics. The default
+GB-Link map bindings are isolated under group 0xFE; the gateway accepts
+repeatable explicit map/coordinate bindings for verified shared maps.
+
+The WebSocket gateway in `qemu/gblink_mmo_gateway.py` now proxies the original
+GB-Link account/game WebSocket protocol and opens a separate MMO v1 presence
+connection only after the upstream login reply is exactly `success`. The
+gateway does not forward account tokens to the presence server and filters
+only reserved synthetic-avatar interaction IDs that the original GB-Link
+server cannot resolve. Its end-to-end test uses a simulated GB-Link server and
+the existing MMO raw-WebSocket test server. It remains a loopback/development
+gateway; use a managed TLS reverse proxy for browser traffic and keep the
+unauthenticated MMO v1 endpoint private.
+
+The deterministic wire-translation and simulated gateway integration checks
+are part of make as gblink-mmo-test. The gateway is not a production service:
+it depends on a managed TLS reverse proxy for browser traffic and a private
+MMO v1 endpoint. It has not yet been tested against the live GB-Link service
+or physical 32-bit SIO hardware. The presence adapter deliberately does not
+accept or validate account tokens. See doc/MMO.md, “GB-Link GBA MMO protocol
+adapter”.
+
 ## Status, 20 December 2026
 
 What is under way, what is proven, and what waits on what. Newest first.
@@ -14,14 +53,12 @@ compatibility, hardware-image builds and the 60–8,000-player crowd test.
 Post-merge push and pull-request runs `50577210366` and `50577213801`
 were still running at this status update.
 
-PR #10 remains open on `feat/mmo-ws-test-gateway-20261219`, stacked above the
-transport branch. Its preceding head `a5d68551319c0aba0705488cad170ca4a1656a05`
-passed the complete pull-request workflow, including the crowd test, in run
-`50574938597`. A separate push run exposed an intermittent weakness in the
-coalesced-frame test: it assumed one nonblocking stream read returned a whole
-3 KB WebSocket payload. Commit `72328b7422babda9d2542098de9789cc0291d3a8`
-changes the test to tolerate legal short socket reads while preserving the
-`select()` regression assertion. CI for this updated head is pending.
+PR #10, the stdlib raw-WebSocket test gateway, merged into this
+integration branch on 20 December 2026 at
+`9f99417d9c46831b3a1d6ecb53a5e02084ceb6d3`. Its final head
+`31487e2576abf024cb091d57183919bf68eac2fc` includes the coalesced-frame
+test fix for legal short socket reads. The gateway remains a loopback
+development/test harness, not a production MMO service.
 
 The Python gateway remains a stdlib-only loopback development/test service,
 not a production MMO server. Neither a live board-to-gateway connection nor
