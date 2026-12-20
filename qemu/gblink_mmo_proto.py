@@ -370,10 +370,12 @@ class GbaMmoAdapter:
         """Consume SLIP-framed MMO v1 messages from the shared overworld."""
         for message_type, fields in self.net_reader.feed(payload):
             if message_type == N.WELCOME:
-                new_pid = fields["pid"]
-                if new_pid != self.pid:
-                    self.pid = new_pid
-                    self.last_state_sent = None
+                # The player position can reach the presence service before
+                # MN_WELCOME because login and presence use separate sockets.
+                # The gateway already assigns a unique synthetic map for
+                # unmapped sessions, so changing the server PID does not
+                # invalidate the last position frame or require a resend.
+                self.pid = fields["pid"]
             elif message_type == N.PLAYER:
                 pid = fields["pid"]
                 if pid != self.pid:

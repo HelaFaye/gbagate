@@ -143,6 +143,8 @@ class GbaMmoProtoTests(unittest.TestCase):
         self.assertEqual((local.group, local.num, local.x, local.y, local.facing),
                          (0xFE, 3, 15, 16, 2))
 
+        # Position may be sent before WELCOME on the separate presence socket.
+        # Assigning the MMO player id must not resend an unchanged position.
         adapter.handle_mmo_bytes(N.encode(N.WELCOME, pid=0, maxp=16))
         remote = N.State(0xFE, 3, 16, 18, 1, 0, 0)
         adapter.handle_mmo_bytes(N.encode(N.PLAYER, pid=1, state=remote))
