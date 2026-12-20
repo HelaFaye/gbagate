@@ -1,0 +1,11 @@
+{
+  "command": "python3 -I qemu/test_mmo_ws_server.py",
+  "mutants": [
+    {
+      "name": "coalesced WebSocket frames strand buffered bytes outside select",
+      "file": "qemu/mmo_ws_server.py",
+      "old": "data = self.sock.recv(size)",
+      "new": "data = self.sock.recv(8192)"
+    }
+  ]
+}

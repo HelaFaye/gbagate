@@ -1,8 +1,32 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
-## Status, 19 December 2026
+## Status, 20 December 2026
 
 What is under way, what is proven, and what waits on what. Newest first.
+
+### MMO board transport and WebSocket test gateway (20 December 2026)
+
+PR #9, "Add configurable hardware MMO WebSocket transport", is merged at
+`e6d7f968bb5d173ba6d890d7a7314ffc330171c9` into
+`fix/qemu-model-gba-novaboot-20261219`; this did not merge the feature to
+`main`. Its pull-request CI run `50574441709` passed host, emulator,
+compatibility, hardware-image builds and the 60–8,000-player crowd test.
+Post-merge push and pull-request runs `50577210366` and `50577213801`
+were still running at this status update.
+
+PR #10 remains open on `feat/mmo-ws-test-gateway-20261219`, stacked above the
+transport branch. Its preceding head `a5d68551319c0aba0705488cad170ca4a1656a05`
+passed the complete pull-request workflow, including the crowd test, in run
+`50574938597`. A separate push run exposed an intermittent weakness in the
+coalesced-frame test: it assumed one nonblocking stream read returned a whole
+3 KB WebSocket payload. Commit `72328b7422babda9d2542098de9789cc0291d3a8`
+changes the test to tolerate legal short socket reads while preserving the
+`select()` regression assertion. CI for this updated head is pending.
+
+The Python gateway remains a stdlib-only loopback development/test service,
+not a production MMO server. Neither a live board-to-gateway connection nor
+physical ESP32-S3/GBA transport qualification has been performed. The MMO v1
+application protocol still lacks player authentication/identity binding.
 
 ### GB-Link firmware 3.0 (in progress, not on this branch yet)
 
@@ -103,8 +127,22 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   (`make mgba-novaboot-native`) and boots the resident payload on each core,
   but it has not yet run in this session because an authorized Emerald ROM is
   required. The older two-/four-player adapter and crowd tests still use the
-  Python Task pending that run. Physical sender/cable behavior and production
-  network transport remain unverified. See `doc/MMO.md`, "Step 2, native MMO agent".
+  Python Task pending that run.
+  An optional hardware raw-WebSocket MMO v1 client is now present and is
+  separate from Celio Socket.IO; it requires a user-configured endpoint and
+  an independently deployed server. Neither it nor the SPI sender has been
+  tested on hardware, and no production server/endpoint is verified. See
+  `doc/MMO.md`, "Step 2, native MMO agent".
+- Follow-up review of the MMO stack (19 December 2026): the optional endpoint
+  made the setup-page worst case exceed its former 4 KiB buffer; PR #9 raises
+  `WIFI_PAGE_MAX` to 6 KiB (commit `0ebe06c2`). PR #10 inherits that fix,
+  waits for Celio child-process exit instead of sleeping 500 ms
+  (`24b0c801`, `0e66ecb3`), and fixes coalesced WebSocket frames becoming
+  invisible to the TCP server's `select()` loop (`70be7846`, regression
+  `bdc045ce`). The latest PR #9 run and PR #10 run are still pending; neither
+  fix is yet CI-verified. These changes do not qualify the hardware client or
+  gateway for production.
+
 - NovaBoot's entry into Emerald (16 December 2026): `rom/novaboot`'s stub
   enters AgbMain past its RAM clear (gen3-poke-multiplayer's method, the
   addresses read from the cartridge against pret's symbols), hooks the IRQ

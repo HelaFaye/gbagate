@@ -2066,6 +2066,14 @@ static bool mode_enter_novaboot(void *ctx, cg_game_t game, bool has_game) {
     s_mmo_stats_ms = 0;
     s_mmo_on = true;
     xSemaphoreGive(s_mmo_lock);
+#if !defined(GBAGATE_QEMU) && !defined(GBAGATE_UART_BRIDGE)
+    extern esp_err_t mmo_ws_start(void);
+    if (mmo_ws_start() != ESP_OK) {
+        s_mmo_on = false;
+        ESP_LOGE(TAG, "novaboot: configured MMO WebSocket could not start");
+        return false;
+    }
+#endif
     gba_link_gate_parent(NOVABOOT_LINK_PERIOD_US);
     ESP_LOGI(TAG, "novaboot: the agent's words to the server");
     return true;
@@ -2074,6 +2082,12 @@ static bool mode_enter_novaboot(void *ctx, cg_game_t game, bool has_game) {
 static void mode_exit_novaboot(void *ctx) {
     (void)ctx;
     s_mmo_on = false;
+#if !defined(GBAGATE_QEMU) && !defined(GBAGATE_UART_BRIDGE)
+    extern bool mmo_ws_stop_wait(void);
+    if (!mmo_ws_stop_wait()) {
+        ESP_LOGE(TAG, "novaboot: MMO WebSocket did not stop cleanly");
+    }
+#endif
     gba_link_gate_parent(0);       /* the gate is a child again */
 }
 
@@ -2119,8 +2133,16 @@ static void mode_tick_novaboot(void *ctx) {
 
 static void novaboot_gather(ui_novaboot_t *o) {
     memset(o, 0, sizeof *o);
+#if defined(GBAGATE_UART_BRIDGE)
     o->server = "UART";
-    o->server_stand_in = true;              /* the only transport there is */
+    o->server_stand_in = true;
+#elif !defined(GBAGATE_QEMU)
+    o->server = "Wi-Fi";
+    o->server_stand_in = false;
+#else
+    o->server = "QEMU";
+    o->server_stand_in = true;
+#endif
     o->pid = -1;
     if (!s_mmo_lock) {
         return;

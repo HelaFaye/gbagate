@@ -5,8 +5,10 @@ design today, for easy pairing and setup. This page says what is open, to
 whom, and what each opening allows, so nobody mistakes any of it for
 authentication. It also lists the choices for closing them.
 
-From the audit of 29 November 2026 (finding 6). Nothing below changes how the
-firmware behaves yet. The choices at the end are for the project to make.
+This table preserves the open-interface findings from the 29 November 2026
+audit (finding 6) and reflects the current optional MMO WebSocket client. The
+pairing, hotspot and local setup interfaces remain open; the choices at the
+end are still project decisions.
 
 ## What is reachable, by whom
 
@@ -14,7 +16,8 @@ firmware behaves yet. The choices at the end are for the project to make.
 |---|---|---|---|
 | ESP-NOW wireless cable (`peer_espnow_esp32s3.c`, `gbl_peer.c`) | any 2.4 GHz radio within range | pairing, while the cable is unlocked; a locked cable's traffic, if the attacker forges the locked peer's MAC | **Unencrypted** (`encrypt = false`). Datagrams carry a CRC-16, a mode, an epoch and a nonce: these catch mistakes, not an attacker, who can build valid ones. A locked cable drops other MACs, but MACs can be forged. |
 | Setup hotspot (`net_esp32s3.c`, `wifi_cfg.c`) | anyone in Wi-Fi range | joining the board's network | **Open** unless a hotspot password is set |
-| `/save` (setup page) | anyone on the board's network: the hotspot, or the LAN it has joined | changing the Wi-Fi credentials, the hotspot password and the Celio server | nothing: no login, no confirmation on the board |
+| `/save` (setup page) | anyone on the board's network: the hotspot, or the LAN it has joined | changing Wi-Fi credentials, the hotspot password, Celio, and the optional MMO WebSocket endpoint | nothing: no login, no confirmation on the board |
+| MMO raw WebSocket client (`mmo_ws_esp32s3.c`) | the configured remote endpoint, over Wi-Fi | receives player-state frames and sends commands/positions to the relay | WSS validates/encrypts the server connection when configured; the MMO v1 protocol has no application authentication or player identity proof |
 | `/gblink` WebSocket | anyone on the board's network | being the GB-Link host: driving the link and reading the game's traffic | nothing: the newest host takes over (`src/ws_owner.h`) |
 | USB | whoever plugs in | everything the USB protocol does, firmware update included | physical access |
 
@@ -29,10 +32,18 @@ firmware behaves yet. The choices at the end are for the project to make.
   At worst, this disturbs or alters a link session: a trade, a battle, MMO
   positions.
 - **On the board's network:**
-  - repoint the Celio server, so online sessions go through a server the
-    attacker runs;
+  - repoint the Celio or optional MMO server endpoint, so online sessions or
+    shared-world traffic go through a server the attacker runs;
   - change the Wi-Fi settings, which locks the owner out until they reset them;
   - take over `/gblink` from the owner's host.
+- **At a configured MMO endpoint:** transport TLS protects the connection
+  when `wss://` is used, but the v1 application protocol does not authenticate
+  a player or bind a connection to an account. The endpoint must not treat a
+  received `MN_HELLO` or player state as an authenticated identity.
+- **The development WebSocket gateway** (`qemu/mmo_ws_server.py`) binds to
+  loopback by default, but has no app authentication or persistence. Do not
+  bind it to a public interface or expose it through a reverse proxy as a
+  production service.
 - **Not exposed over the air:** the cartridge's save and the microSD card's
   files. The Save Tool runs only from the board's own buttons. No network
   interface reads or writes them.

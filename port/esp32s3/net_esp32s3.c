@@ -88,6 +88,11 @@ static volatile int   s_gblink_fd = -1;
 static volatile bool  s_ws_busy;  /* protected by s_ws_lock; includes connect/read */
 static volatile bool  s_retry_busy; /* network task is in esp_wifi_connect */
 
+/* Strong implementation in mmo_ws_esp32s3.c on ordinary hardware; the UART
+ * test image has no separate MMO WebSocket task. */
+bool mmo_ws_stop_wait(void);
+__attribute__((weak)) bool mmo_ws_stop_wait(void) { return true; }
+
 static void lock(void)   { xSemaphoreTake(s_lock, portMAX_DELAY); }
 static void unlock(void) { xSemaphoreGive(s_lock); }
 
@@ -722,6 +727,14 @@ esp_err_t net_suspend(void) {
     }
     s_suspended = true;
     xSemaphoreGive(s_ws_lock);
+    /* No network worker may outlive the radio owner. */
+    if (!mmo_ws_stop_wait()) {
+        xSemaphoreTake(s_ws_lock, portMAX_DELAY);
+        s_suspended = false;
+        xSemaphoreGive(s_ws_lock);
+        ESP_LOGE(TAG, "MMO WebSocket did not quiesce; radio hand-off refused");
+        return ESP_ERR_TIMEOUT;
+    }
     /* The suspension gate prevents a new reconnect. Stop the local Celio
      * session next; its final session packet may still use the open socket. */
     if (s_ws_task) xTaskNotifyGive(s_ws_task);
@@ -847,6 +860,25 @@ void net_session(char *out, size_t cap) {
     lock();
     snprintf(out, cap, "%s", s_cfg.session);
     unlock();
+}
+
+bool net_mmo_configured(void) {
+    if (ensure_tasks() != ESP_OK) return false;
+    lock();
+    const bool configured = s_cfg.ssid[0] != '\0' && s_cfg.mmo_url[0] != '\0';
+    unlock();
+    return configured;
+}
+
+bool net_mmo_url(char *out, size_t cap) {
+    if (!out || cap == 0 || ensure_tasks() != ESP_OK) return false;
+    lock();
+    const size_t len = strlen(s_cfg.mmo_url);
+    const bool present = len != 0 && len < cap;
+    if (present) memcpy(out, s_cfg.mmo_url, len + 1);
+    else out[0] = '\0';
+    unlock();
+    return present;
 }
 
 void net_clear_session(void) {

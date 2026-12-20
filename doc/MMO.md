@@ -352,9 +352,11 @@ Emerald (agent)  --link words-->  board: Link: NovaBoot  --mmo_net-->  server
     players on this board's map, `MN_GONE`, and `MN_PLACE` (a refused step).
   - Interest is the map; chunks come when maps get crowded.
 - **The mode:** Link: NovaBoot (a working name) in the Link chooser. It is offered only
-  where the board has a way to the server (`HW_CAP_SERVER`). Today that is
-  the hybrid emulator image's UART2 tunnel, which Diagnostics and the
-  mode's own page mark as a stand-in for the board's network.
+  where the board has a way to the server (`HW_CAP_SERVER`). The hybrid
+  emulator image uses its UART2 tunnel, marked as a stand-in. Ordinary hardware
+  requires both a saved Wi-Fi station and a separate raw MMO WebSocket URL in
+  `wifi.txt` (`mmo = wss://host/path`) or the setup page; this is separate from
+  the Celio Socket.IO URL.
 
 Tested:
 - `test_mmo` (host), against a model agent with the real agent's contract:
@@ -1029,14 +1031,19 @@ firmware flash built by `tools/build_hybrid.sh` (which enables
 session; the existing `novaboot_adapter.py` and crowd tests still use the
 injected Python Task until the native harness passes with an authorized ROM.
 The hardware
-`mode_enter_novaboot()` now stages `novaboot/novaboot.mb` from the active
+`mode_enter_novaboot()` stages `novaboot/novaboot.mb` from the active
 storage volume, validates the header, borrows the logo from a valid user-owned
 root-level `.gba` or `.mb` file, and sends it through the existing Normal
 32-bit SPI multiboot path. QEMU intentionally skips this physical send and
-continues to use the emulator's injected agent path. The sender is compile
-coverage only so far: it has not run on a board, and the hardware build still
-has no production MMO network transport (the current UART transport is the
-QEMU stand-in). No real GBA, board or network run is claimed.
+continues to use the emulator's injected agent path. The ordinary hardware
+build now includes an optional raw-WebSocket MMO v1 client: it requires a
+user-configured endpoint and a separately deployed compatible server. The
+UART transport remains the QEMU stand-in. Neither physical SPI transfer nor
+the hardware WebSocket path has run on a board; no production endpoint or
+server deployment has been verified. The stdlib-only `qemu/mmo_ws_server.py`
+gateway wraps the TCP test server as a raw-WebSocket binary-framing test; it
+binds to loopback by default and is not a production server. Its handshake,
+fragmentation, ping/pong and MMO HELLO/WELCOME tests run in host `make`.
 
 For the hardware image path, build with `make -C rom/novaboot`, copy
 `build/novaboot/novaboot.mb` to `novaboot/novaboot.mb` on the board's active
@@ -1267,10 +1274,14 @@ in the fork.
 2. The map generator from pokeemerald's symbols, and the boot check.
 3. One remote player drawn and walked from a script, on the emulator.
 4. The step protocol and server, two boards, then a simulated crowd. The
-   protocol, the board's relay and a test server run through emulated
-   adapters (above), and a crowd of 60 on the ROM's maps by the game's
-   collision ("A crowd on the maps"); next is the board's own network
-   transport.
+   protocol, the board's relay and a crowd of 60 on the ROM's maps by the
+   game's collision are verified through emulated adapters. An optional
+   hardware raw-WebSocket MMO v1 client and a stdlib loopback WebSocket
+   gateway for host/integration testing are now implemented. Next: exercise
+   the ESP-IDF client against a compatible endpoint, then qualify the client
+   with a separately deployed service on physical ESP32-S3/GBA hardware.
+   Neither live endpoint integration nor physical hardware operation is
+   claimed yet.
 5. Commands: interact, trainer card, battle through the existing link relay.
 6. Custom maps from existing tilesets ("Custom maps" above).
 7. Packet inspection on the board (below), before anything is opened to
