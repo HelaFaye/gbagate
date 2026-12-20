@@ -23,8 +23,11 @@ Each agent had received a type-4, two-payload-word frame and then got
 partially sent. The next transfer therefore inserted idle inside the frame.
 
 The relay now clears the unsent old-map queue but finishes any frame already
-on the wire. A completed ordinary frame remains counted as one outstanding
-credit; `MMO_PLACE` remains outside the credit scheme. A deterministic
+on the wire. The relay preserves its cumulative sent counter because the
+agent's acknowledgment is a snapshot from before its eight-word state report
+crosses the link; frames selected during that exchange remain outstanding.
+Unsent queue entries are discarded and `MMO_PLACE` remains outside the
+credit scheme. A deterministic
 `test_map_change_mid_frame` regression drives the board's eight-word
 `MMO_SPAWN` while the agent's eight-word new-map state arrives, verifies the
 old frame's checksum is preserved, checks the ack/credit reconciliation, and

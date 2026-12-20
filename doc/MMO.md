@@ -137,9 +137,12 @@ word-at-a-time transport, but each MMO message remains atomic on the wire.
 When the agent reports a new map, the relay discards unsent commands from the
 old map and queues fresh figures for the new one. If an encoded frame has
 already begun, the relay completes its checksum before sending idle or a
-new-map command. The active non-`MMO_PLACE` frame remains counted as one
-mailbox credit until the agent acknowledges it. The agent filters stale
-spawns by map identity and clears its command mailbox on the map change. This
+new-map command. The relay keeps its live cumulative sent counter: the agent's
+acknowledgment is sampled before its eight-word state message crosses the
+link, so other frames may start or finish while that report is in flight.
+Only selected frames increment sent; unsent queue entries are discarded, and
+`MMO_PLACE` remains outside the credit count. The agent filters stale spawns
+by map identity and clears its command mailbox on the map change. This
 prevents a map transition from inserting `MMO_IDLE` where a checksum belongs
 and desynchronizing the frame decoder. The deterministic host regression is
 `test_map_change_mid_frame` in `test/test_mmo.c`, part of `make`.

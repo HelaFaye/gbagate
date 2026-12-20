@@ -203,14 +203,16 @@ static void own_state(mmo_relay_t *r, const mmo_msg_t *m) {
          * at the next header. The active frame still consumes one credit
          * unless it is MMO_PLACE, which is deliberately outside the credits. */
         const bool out_active = r->out_i < r->out_n;
-        const bool out_credited = out_active &&
-            (((r->out[0] >> 4) & 0x0Fu) != MMO_PLACE);
         r->qn = 0;
         r->qh = 0;
         if (!out_active) {
             r->out_n = r->out_i = 0;
         }
-        r->sent = (uint16_t)((r->acked + (out_credited ? 1u : 0u)) & 0x7FFFu);
+        /* Keep the live sent counter. The agent's ack is a snapshot taken
+         * before its state frame crosses the link; ordinary frames can start
+         * or finish while those words are in flight. They remain outstanding
+         * until a later state acknowledges them. Unsent q[] entries never
+         * increment sent, and MMO_PLACE remains outside the credit count. */
         for (int p = 0; p < MMO_MAX_PLAYERS; p++) {
             r->peer[p].shown = false;
             r->peer[p].resync = false;
