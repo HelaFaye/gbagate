@@ -374,7 +374,7 @@ static void test_relay(void) {
  * checksum, then start only new-map commands; idle is not a legal substitute
  * for the checksum in the middle of an encoded frame. */
 static void test_map_change_mid_frame(void) {
-    printf("map change during an outgoing frame\\n");
+    printf("map change during an outgoing frame\n");
     server_t srv = {0};
     mmo_relay_t r;
     mmo_relay_init(&r, to_server, &srv);
