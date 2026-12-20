@@ -27,8 +27,12 @@
  *     is lost and nothing has to be placed again for it.
  *
  * When this board's own player changes map, the game has dropped every
- * figure: the queue is emptied and the players on the new map are spawned
- * afresh. A command queue that overflows (an agent that stopped taking them)
+ * figure: queued commands for the old map are discarded and players on the
+ * new map are spawned afresh. A frame already being sent is finished through
+ * its checksum before idle or a new-map command; its credit is retained.
+ * This preserves the wire decoder's frame boundary while the agent filters
+ * stale spawns by map and clears its mailbox on the map transition. A command
+ * queue that overflows (an agent that stopped taking them)
  * marks the players it lost a step for, and they are placed again once
  * there is room.
  *

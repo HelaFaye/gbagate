@@ -197,14 +197,20 @@ static void own_state(mmo_relay_t *r, const mmo_msg_t *m) {
     r->have_me = true;
 
     if (first || moved_map) {
-        /* A new map (or an agent we have not heard from): the game holds no
-         * figures. What was queued was for the map before, and the agent has
-         * emptied its mailbox: count from where it is. A frame half sent is
-         * dropped by its reader. */
+        /* The game has emptied its figure mailbox for this map. Discard
+         * commands that have not started, but never truncate a frame already
+         * on the wire: the receiver needs its checksum before it can resume
+         * at the next header. The active frame still consumes one credit
+         * unless it is MMO_PLACE, which is deliberately outside the credits. */
+        const bool out_active = r->out_i < r->out_n;
+        const bool out_credited = out_active &&
+            (((r->out[0] >> 4) & 0x0Fu) != MMO_PLACE);
         r->qn = 0;
         r->qh = 0;
-        r->out_n = r->out_i = 0;
-        r->sent = r->acked;
+        if (!out_active) {
+            r->out_n = r->out_i = 0;
+        }
+        r->sent = (uint16_t)((r->acked + (out_credited ? 1u : 0u)) & 0x7FFFu);
         for (int p = 0; p < MMO_MAX_PLAYERS; p++) {
             r->peer[p].shown = false;
             r->peer[p].resync = false;

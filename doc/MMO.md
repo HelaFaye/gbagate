@@ -132,6 +132,18 @@ next ones play at run speed until it catches up, and past a limit the player
 is placed directly. This is what keeps a 300 ms phone connection looking
 smooth.
 
+**Frame boundaries across map changes.** The board-to-agent stream is a
+word-at-a-time transport, but each MMO message remains atomic on the wire.
+When the agent reports a new map, the relay discards unsent commands from the
+old map and queues fresh figures for the new one. If an encoded frame has
+already begun, the relay completes its checksum before sending idle or a
+new-map command. The active non-`MMO_PLACE` frame remains counted as one
+mailbox credit until the agent acknowledges it. The agent filters stale
+spawns by map identity and clears its command mailbox on the map change. This
+prevents a map transition from inserting `MMO_IDLE` where a checksum belongs
+and desynchronizing the frame decoder. The deterministic host regression is
+`test_map_change_mid_frame` in `test/test_mmo.c`, part of `make`.
+
 **Two channels.**
 
 | channel | carries | delivery |

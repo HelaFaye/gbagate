@@ -2,33 +2,35 @@
 
 ### NovaBoot native Emerald multi-core regression (20 December 2026)
 
-The native regression now reaches the original game's overworld through the
+The native regression reaches the original game's overworld through the
 resident NovaBoot payload and QEMU board path. On PR #8 run
 [50650452549](https://github.com/HelaFaye/gbagate/actions/runs/50650452549),
 the ABI-aligned `libmgba.so.0.10` shims restored the generated 128 KiB
-Emerald save; the native payload reported successfully and returned to the
-ROM; the test advanced both cores through the intro to the title/overworld;
-both agents claimed the serial ports; both QEMU boards booted, connected,
-and joined the server; and the two games rendered each other's players.
-Movement, simultaneous-tile collision correction, mailbox/RX-ring capacity,
-server delivery, and the game's `OpenLink` / `CloseLink` serial-port
-handoff and return all passed.
+Emerald save; the native payload reported and returned to the ROM; both games
+entered the overworld; both agents claimed their serial ports; both QEMU
+boards booted, joined the server, and rendered the other player. Movement,
+collision correction, mailbox/RX-ring capacity, server delivery and
+`OpenLink`/`CloseLink` handoff and return all passed.
 
-The only failing assertion was `no bad frame reached a native agent`:
-each agent counted exactly one malformed frame
-(`bad_frames=1`), while `rx_dropped=0`, `mailbox_overflow=0`, the
-server saw no bad frames, no words were resent, and all sent messages were
-consumed by the boards. The decoder increments `bad_frames` for three
-distinct cases: invalid header, `0xFFFF` while a frame is incomplete, or
-checksum mismatch. The original stats did not identify which case fired.
-The agent now retains per-cause counters and the last rejected word,
-decoder state, checksum/expected value, and frame number; the regression
-reports these fields without weakening the assertion. This is diagnostic
-instrumentation only; decoder behavior and the wire protocol are unchanged.
+The later malformed-frame diagnostics on PR #8 run
+[50651995888](https://github.com/HelaFaye/gbagate/actions/runs/50651995888)
+isolated one checksum mismatch per agent (no bad header, premature
+`0xFFFF`, RX drop, mailbox overflow, server-side bad frame, or resend).
+Each agent had received a type-4, two-payload-word frame and then got
+`MMO_IDLE` (`0x0000`) instead of the expected checksum
+(`0xffdd`/`0xffdc`). The board relay's `own_state()` cleared
+`out_n/out_i` on the map-change report even when a frame was already
+partially sent. The next transfer therefore inserted idle inside the frame.
 
-The next PR #8 CI run should identify whether the one-per-core event is
-initial stream noise, an interrupted frame, or an actual checksum mismatch.
-No payload or server framing change is justified until that evidence exists.
+The relay now clears the unsent old-map queue but finishes any frame already
+on the wire. A completed ordinary frame remains counted as one outstanding
+credit; `MMO_PLACE` remains outside the credit scheme. A deterministic
+`test_map_change_mid_frame` regression drives the board's eight-word
+`MMO_SPAWN` while the agent's eight-word new-map state arrives, verifies the
+old frame's checksum is preserved, checks the ack/credit reconciliation, and
+then verifies a new-map spawn. The strict bad-frame assertion remains in the
+native integration test. Changes are awaiting host and CI confirmation.
+
 PR #8 remains open and non-draft; PR #12 remains a draft stacked on the
 current PR #8 head. No platform-branch merge has been made.
 
