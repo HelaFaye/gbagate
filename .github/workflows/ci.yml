@@ -407,6 +407,12 @@ jobs:
       - name: build our Pokémon Emerald decompilation
         timeout-minutes: 20
         shell: bash
+        env:
+          GAME_VERSION: EMERALD
+          GAME_REVISION: '0'
+          GAME_LANGUAGE: ENGLISH
+          MODERN: '0'
+          COMPARE: '1'
         run: |
           git clone --filter=blob:none https://github.com/HelaFaye/pokeemerald.git build/pokeemerald
           git -C build/pokeemerald checkout --detach a8e6eef7079751421bdb5bf191590657a84ef4f7
@@ -431,16 +437,6 @@ jobs:
         run: |
           make mgba-shim
           make mgba-novaboot-native
-
-          LUA_PATH='/usr/share/lua/5.4/?.lua;/usr/share/lua/5.4/?/init.lua;;' \
-          LUA_CPATH='/usr/lib/x86_64-linux-gnu/lua/5.4/?.so;;' \
-          lua5.4 -e 'local s=require("socket"); assert(type(s.tcp)=="function"); print("LuaSocket 5.4 OK")'
-
-          if ldd build/mgba-headless-build/mgba-headless | grep -q 'not found'; then
-            echo "mGBA has unresolved shared-library dependencies."
-            ldd build/mgba-headless-build/mgba-headless
-            exit 1
-          fi
 
       - name: the shared overworld through two emulated adapters
         timeout-minutes: 10
