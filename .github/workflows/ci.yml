@@ -402,13 +402,11 @@ jobs:
           git -C build/pokeemerald checkout --detach a8e6eef7079751421bdb5bf191590657a84ef4f7
           git clone --filter=blob:none https://github.com/pret/agbcc.git build/pokeemerald/agbcc
           git -C build/pokeemerald/agbcc checkout --detach da598c1d918402c42c0c0d7128ba14567f3175e9
-          ./build.sh
-          ./install.sh ../
-          make -j2 COMPARE=1 all syms
-          sha1sum -c rom.sha1
-          mkdir -p "$GITHUB_WORKSPACE/build/ref"
-          cp pokeemerald.sym "$GITHUB_WORKSPACE/build/ref/pokeemerald.sym"
-        working-directory: build/pokeemerald
+          (cd build/pokeemerald/agbcc && ./build.sh && ./install.sh ../)
+          make -C build/pokeemerald -j2 COMPARE=1 all syms
+          (cd build/pokeemerald && sha1sum -c rom.sha1)
+          mkdir -p build/ref
+          cp build/pokeemerald/pokeemerald.sym build/ref/pokeemerald.sym
 
       # This is the first CI run of the resident NovaBoot agent on actual
       # Emerald code: mGBA cores, the native payload, and the QEMU hybrid board.
