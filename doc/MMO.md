@@ -1341,7 +1341,7 @@ upstream code. Its supported subset is:
 | MN_WELCOME | local adapter state | Retain the server-assigned player id |
 | MN_PLAYER | ServerUpdate.world_object | Add a remote player sprite |
 | MN_GONE | ServerUpdate.removed_world_object_ids | Remove the corresponding remote sprite |
-| MN_PLACE | ServerUpdate.player_status | Return an authoritative position correction |
+| MN_PLACE | ServerUpdate.player_status | Correct position; echo the put-back epoch after the matching PlayerStatus arrives |
 
 The upstream MapLocation enum is 1=LUMBER_RIDGE, 2=VAR_ROCK,
 3=TOWN. The default binding uses MMO map group 0xFE with the same map
@@ -1353,7 +1353,9 @@ screen model used by the Emerald server. That intentionally quantizes GB-Link's
 8-pixel movement grid to the coarser shared tile model. GB-Link directions
 map as UP to NORTH, DOWN to SOUTH, LEFT to WEST, RIGHT to EAST; the upstream
 UNKNOWN_DIRECTION default follows its own player sprite's right-facing
-fallback, while corrections use the explicit RIGHT enum. Remote sprites use
+fallback, while corrections use the explicit RIGHT enum. If MN_PLACE carries
+an epoch, stale reports are suppressed and the epoch is echoed only after the
+GBA reports the corrected coordinates. Remote sprites use
 the upstream player sprite IDs (0, 16, 32, 48) and TALL_16x32.
 
 The upstream game bridge caps each protobuf ServerUpdate at 508 bytes.

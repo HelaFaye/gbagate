@@ -169,6 +169,25 @@ class GbaMmoProtoTests(unittest.TestCase):
         decoded = decode_player_status(corrections[0])
         self.assertEqual((decoded.x, decoded.y, decoded.direction), (288, 320, 4))
 
+    def test_place_epoch_is_acknowledged_only_after_corrected_position(self):
+        adapter = GbaMmoAdapter()
+        adapter.handle_server_update(server_update(3))
+        adapter.handle_player_status(player_status(80, 96, 1))
+        place = N.State(0xFE, 3, 6, 6, 2, 0, 0)
+        adapter.handle_mmo_bytes(N.encode(N.PLACE, state=place, epoch=7))
+
+        _state, first = adapter.handle_server_update(server_update(3))
+        self.assertEqual(len(nested_fields(first[-1], 4)), 1)
+        _state, repeated = adapter.handle_server_update(server_update(3))
+        self.assertEqual(len(nested_fields(repeated[-1], 4)) if repeated else 0, 0)
+
+        self.assertIsNone(adapter.handle_player_status(player_status(80, 96, 1)))
+        corrected = adapter.handle_player_status(player_status(96, 96, 1))
+        decoded = N.Reader().feed(corrected)[0][1]
+        self.assertEqual(decoded["epoch"], 7)
+        self.assertEqual((decoded["state"].x, decoded["state"].y), (6, 6))
+        self.assertIsNone(adapter.pending_correction)
+
     def test_remote_player_limit_and_payload_size(self):
         adapter = GbaMmoAdapter()
         adapter.handle_server_update(server_update(3))

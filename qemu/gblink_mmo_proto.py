@@ -230,6 +230,9 @@ class GbaMmoAdapter:
         self.remote = {}
         self.visible_object_ids = set()
         self.pending_correction = None
+        self.pending_epoch = None
+        self.pending_map_id = None
+        self.correction_sent = False
         self.net_reader = N.Reader()
 
     def _binding(self):
@@ -263,9 +266,34 @@ class GbaMmoAdapter:
             0, 0
         )
 
+    def _clear_pending_correction(self):
+        self.pending_correction = None
+        self.pending_epoch = None
+        self.pending_map_id = None
+        self.correction_sent = False
+
     def handle_player_status(self, payload):
-        """Consume a GBA MMO PlayerStatus and return an MMO v1 STATE frame."""
-        self.position = decode_player_status(payload)
+        """Consume PlayerStatus; acknowledge MN_PLACE only after it is applied."""
+        status = decode_player_status(payload)
+        if self.pending_correction is not None:
+            expected = self.pending_correction
+            if self.map_id != self.pending_map_id:
+                self._clear_pending_correction()
+            elif (status.x, status.y, status.direction) != (
+                    expected.x, expected.y, expected.direction):
+                # This may be an in-flight pre-correction step. Do not let it
+                # clear the server's put-back state or overwrite the old tile.
+                return None
+            else:
+                self.position = status
+                state = self._local_state()
+                if state is None:
+                    return None
+                frame = N.encode(N.STATE, state=state, epoch=self.pending_epoch)
+                self.last_state_sent = _state_key(state)
+                self._clear_pending_correction()
+                return frame
+        self.position = status
         return self._state_frame_if_changed()
 
     def _state_frame_if_changed(self):
@@ -307,6 +335,9 @@ class GbaMmoAdapter:
                     (state.y - offset_y) * scale,
                     direction
                 )
+                self.pending_epoch = fields.get("epoch")
+                self.pending_map_id = self.map_id
+                self.correction_sent = False
 
     def _presence_update(self):
         binding = self._binding()
@@ -373,13 +404,18 @@ class GbaMmoAdapter:
         """
         map_id = decode_server_update_map(payload)
         if map_id is not None:
+            if (self.pending_correction is not None and
+                    map_id != self.pending_map_id):
+                self._clear_pending_correction()
             self.map_id = map_id
-        state_frame = self._state_frame_if_changed()
+        state_frame = (None if self.pending_correction is not None
+                       else self._state_frame_if_changed())
         additions = []
         presence = self._presence_update()
         if presence is not None:
             additions.append(presence)
-        if self.pending_correction is not None and self.map_id is not None:
+        if (self.pending_correction is not None and not self.correction_sent and
+                self.map_id == self.pending_map_id):
             correction = self.pending_correction
             correction_frame = (
                 _field_bytes(4, _encode_player_status(
@@ -389,5 +425,5 @@ class GbaMmoAdapter:
             )
             if len(correction_frame) <= MAX_SERVER_UPDATE_BYTES:
                 additions.append(correction_frame)
-                self.pending_correction = None
+                self.correction_sent = True
         return state_frame, tuple(additions)
