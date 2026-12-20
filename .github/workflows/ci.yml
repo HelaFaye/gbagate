@@ -392,6 +392,16 @@ jobs:
 
           test -x build/mgba-headless-build/mgba-headless
 
+          LUA_PATH='/usr/share/lua/5.4/?.lua;/usr/share/lua/5.4/?/init.lua;;' \
+          LUA_CPATH='/usr/lib/x86_64-linux-gnu/lua/5.4/?.so;;' \
+          lua5.4 -e 'local s=require("socket"); assert(type(s.tcp)=="function"); print("LuaSocket 5.4 OK")'
+
+          if ldd build/mgba-headless-build/mgba-headless | grep -q 'not found'; then
+            echo "mGBA has unresolved shared-library dependencies."
+            ldd build/mgba-headless-build/mgba-headless
+            exit 1
+          fi
+
       # Build the exact Emerald ROM from our public decompilation source. The
       # generated ROM and save stay on this ephemeral runner; neither is uploaded.
       - name: build our Pokémon Emerald decompilation
