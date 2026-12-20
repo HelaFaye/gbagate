@@ -1,68 +1,72 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
-### NovaBoot native Emerald startup gate (20 December 2026)
+### NovaBoot native Emerald multi-core regression (20 December 2026)
 
-The mGBA multi-core ABI correction is verified at the save-restore stage.
-PR #8 runs
-[50648372053](https://github.com/HelaFaye/gbagate/actions/runs/50648372053)
-and
-[50648376191](https://github.com/HelaFaye/gbagate/actions/runs/50648376191),
-and PR #12 run
-[50648515302](https://github.com/HelaFaye/gbagate/actions/runs/50648515302),
-all passed generated-save installation and the NovaBoot stub's report /
-handoff validation. The previous failure in `m_savedata_put` disappeared
-after `test/mgba/mgba_multi.c` included the system library's generated
-`<mgba/flags.h>` before `core.h`; without it the conditional
-`struct mCore` function table was misaligned. The installed runtime is
-`libmgba-dev 0.10.2+dfsg-1.1build3` / `libmgba.so.0.10`.
+The native regression now reaches the original game's overworld through the
+resident NovaBoot payload and QEMU board path. On PR #8 run
+[50650452549](https://github.com/HelaFaye/gbagate/actions/runs/50650452549),
+the ABI-aligned `libmgba.so.0.10` shims restored the generated 128 KiB
+Emerald save; the native payload reported successfully and returned to the
+ROM; the test advanced both cores through the intro to the title/overworld;
+both agents claimed the serial ports; both QEMU boards booted, connected,
+and joined the server; and the two games rendered each other's players.
+Movement, simultaneous-tile collision correction, mailbox/RX-ring capacity,
+server delivery, and the game's `OpenLink` / `CloseLink` serial-port
+handoff and return all passed.
 
-The next check failed because the harness waited 3,000 frames for the
-title screen without sending input. Emerald's `MainCB2_Intro` waits for a
-new keypress after its cinematic; the test only sent START/A after the
-title-screen assertion, so it could never satisfy that assertion by input.
-The harness now pulses START for one frame and releases it while each core
-is in `MainCB2_Intro`, then waits for the title/menu callback. On timeout it
-will report the intro counter, VBlank count and new-key state per core.
-This uses the game's normal intro-skip control; it does not patch ROM/game
-logic or bypass the native agent.
+The only failing assertion was `no bad frame reached a native agent`:
+each agent counted exactly one malformed frame
+(`bad_frames=1`), while `rx_dropped=0`, `mailbox_overflow=0`, the
+server saw no bad frames, no words were resent, and all sent messages were
+consumed by the boards. The decoder increments `bad_frames` for three
+distinct cases: invalid header, `0xFFFF` while a frame is incomplete, or
+checksum mismatch. The original stats did not identify which case fired.
+The agent now retains per-cause counters and the last rejected word,
+decoder state, checksum/expected value, and frame number; the regression
+reports these fields without weakening the assertion. This is diagnostic
+instrumentation only; decoder behavior and the wire protocol are unchanged.
 
-The native payload report and return-to-ROM handoff have been observed, but
-the payload's sustained startup checks, serial-port ownership handoff to
-Emerald, board-through-QEMU connection and overworld integration remain
-unverified until the new CI run gets past the title screen. PR #8 remains
-open and non-draft. PR #12 remains a draft stacked on this branch. No
-platform-branch merge has been made.
+The next PR #8 CI run should identify whether the one-per-core event is
+initial stream noise, an interrupted frame, or an actual checksum mismatch.
+No payload or server framing change is justified until that evidence exists.
+PR #8 remains open and non-draft; PR #12 remains a draft stacked on the
+current PR #8 head. No platform-branch merge has been made.
 
 
 ### Execution reprioritization (20 December 2026)
 
-The next implementation work is now sequenced more narrowly in
-`doc/MMO.md`: (1) prove native serial-port ownership handoff, including the
-agent-to-game `OpenLink` transition and game-to-agent `CloseLink` return;
-(2) complete a two-player Cable Club trade; (3) complete a two-player single
-battle; (4) expand to Double and four-player Multi Battles. Record mixing,
-cooperative activities, Union Room social completion and cross-title support
-follow in that order. RFU/Wireless handoff is a separate acceptance mode; a
-wired pass cannot qualify it.
+The next implementation work remains sequenced in `doc/MMO.md`: (1) prove
+native serial-port ownership handoff, including the agent-to-game
+`OpenLink` transition and game-to-agent `CloseLink` return; (2) complete a
+two-player Cable Club trade; (3) complete a two-player single battle; (4)
+expand to Double and four-player Multi Battles. Record mixing, cooperative
+activities, Union Room social completion and cross-title support follow in
+that order. RFU/Wireless handoff is a separate acceptance mode; a wired pass
+cannot qualify it.
 
 The handoff regression must verify callback ownership and transfer progress
-on both sides, with no lost/duplicated words or mailbox overflow. The gameplay
-regressions must complete the original game's activity and verify persistent
-trade/save effects or matching battle results and return-to-play. The
-existing crowd, GB-Link and broad compatibility suites remain regression
+on both sides, with no lost/duplicated words or mailbox overflow. The
+gameplay regressions must complete the original game's activity and verify
+persistent trade/save effects or matching battle results and return-to-play.
+The existing crowd, GB-Link and broad compatibility suites remain regression
 coverage, not the current feature-development priority.
 
-CI evidence at this update: PR #8 head `d0dc782a2d2981eea605f84c83e56a8f41ffac41` has a fresh run against the
-intro-startup correction. Runs
-[50648372053](https://github.com/HelaFaye/gbagate/actions/runs/50648372053)
-and
-[50648376191](https://github.com/HelaFaye/gbagate/actions/runs/50648376191)
-confirmed that generated-save restoration and the NovaBoot stub handoff now
-pass. Their next failure was the harness waiting for a title screen without
-sending START while Emerald was in `MainCB2_Intro`. PR #8 now pulses START
-and verifies the title/menu transition. PR #12 is synchronized with that
-new base through an ordinary two-parent merge commit, remains draft, and
-has not been merged to the platform branch.
+CI evidence at this update: PR #8 head
+`cec5269e12df749cfa6138953b9ac1bf6dd8eb85` has active pull-request run
+[50651995888](https://github.com/HelaFaye/gbagate/actions/runs/50651995888)
+and push run
+[50651989528](https://github.com/HelaFaye/gbagate/actions/runs/50651989528).
+At the latest poll, the PR run has 9 successful jobs and 3 active (emulator,
+host, crowd), with no failures. The push run has 8 successful jobs, 3
+active, and one unrelated `compat` failure caused by Celio-Server failing
+to bind port 443 (`EADDRINUSE`); the emulator and crowd jobs remain active.
+The earlier PR #12 run
+[50650555255](https://github.com/HelaFaye/gbagate/actions/runs/50650555255)
+passed its corrected wired-battle diagnostic but its subsequent native
+Emerald regression hit the same one-bad-frame-per-agent assertion as the
+earlier PR #8 run. PR #12 is now synced to the current PR #8 diagnostic head
+with an ordinary two-parent merge commit; it remains a draft. No platform
+branch merge has been made.
 
 ### Pokémon Gen III multiplayer feature-parity track (19 December 2026)
 
@@ -101,25 +105,38 @@ qualification remain separate evidence levels.
 
 ### Wired battle startup: serial IRQ diagnostic (20 December 2026)
 
-The first wired-battle experiment showed asymmetric progress: player 0's
-`gLink.serialIntrCounter` stayed at 9 while player 1's advanced, despite
-continued modeled cable transfers. In the source ROM
-(`HelaFaye/pokeemerald` commit
-`a8e6eef7079751421bdb5bf191590657a84ef4f7`), `SerialCB` increments this
-counter, and master `LinkVSync` restarts transfers when the counter is at
-least 9 and `lag != LAG_MASTER`. The observed `lag=0` is `LAG_NONE`, so
-the master-side transfer-start condition is met. The frozen counter
-narrowed the investigation to serial interrupt/callback servicing.
+The four-player diagnostic in PR #12 run
+[50650555255](https://github.com/HelaFaye/gbagate/actions/runs/50650555255)
+passed shared-overworld discovery and movement, map transitions into and
+out of Professor Birch's lab, and player-to-player dialog. The two-player
+battle startup then stalled after both games exchanged link-player records.
+The master/player 0 `gLink.serialIntrCounter` remained at 9 while player 1's
+counter advanced; the wired cable model continued to complete transfers.
 
-PR #12 run
-[50648515302](https://github.com/HelaFaye/gbagate/actions/runs/50648515302)
-did not collect any battle snapshots. The diagnostic aborted before its
-first snapshot because it called `.get()` on the custom `Symbols` object.
-`Symbols` stores the symbol table in `.addr`; the diagnostic now resolves
-the expected callback using `c.sym.addr.get('SerialCB', 0)`. No new serial
-callback, GBA interrupt-register, or `gMain.intrCheck` observations have
-been recorded yet. The corrected diagnostic is observational; no cable-model
-or game-code change is justified until it identifies the failing layer.
+The corrected instrumentation confirms the registered callback is
+`SerialCB` on both cores: actual Thumb pointer `0x0800ba39`, with symbol
+address `0x0800ba38`. Both cores have `IME=1` and the serial IRQ enabled
+in `IE` (master `0x00c5`, child `0x0085`). At the recorded snapshots,
+`IF=0x0001`, `intrCheck=0x0084`, `receivedNothing=1`, `hwError=0`,
+`lag=0`, and `vsyncDisabled=0`. The master is player 0
+(`SIOCNT=0x600b`); the child is player 1 (`SIOCNT=0x601f`). Their
+interrupt counters were respectively 9 and 255 after the first key send,
+9 and 80 after ten sends, and 9 and 124 at the battle-start timeout
+(27,516 modeled transfers).
+
+These observations show the callback pointer and interrupt-enable
+configuration are present, but do not establish why the master is not
+servicing further serial callbacks. `intrCheck` is a game-maintained flag
+and the snapshots are point-in-time register samples; neither proves
+interrupt delivery over the full interval. No trainer battle began, no
+Pokemon/HP exchange occurred, and the games did not return from a battle.
+The diagnostic remains non-blocking and observational; no cable model or
+game logic was changed based on this evidence.
+
+The next diagnostic should distinguish a missing serial IRQ assertion from a
+pending/serviced interrupt whose callback path fails to advance
+`serialIntrCounter`. Keep the four-player overworld results separate from
+battle parity: they pass, but Cable Club battle acceptance remains open.
 
 
 
