@@ -1,5 +1,37 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
+### Execution reprioritization (20 December 2026)
+
+The next implementation work is now sequenced more narrowly in
+`doc/MMO.md`: (1) prove native serial-port ownership handoff, including the
+agent-to-game `OpenLink` transition and game-to-agent `CloseLink` return;
+(2) complete a two-player Cable Club trade; (3) complete a two-player single
+battle; (4) expand to Double and four-player Multi Battles. Record mixing,
+cooperative activities, Union Room social completion and cross-title support
+follow in that order. RFU/Wireless handoff is a separate acceptance mode; a
+wired pass cannot qualify it.
+
+The handoff regression must verify callback ownership and transfer progress
+on both sides, with no lost/duplicated words or mailbox overflow. The gameplay
+regressions must complete the original game's activity and verify persistent
+trade/save effects or matching battle results and return-to-play. The
+existing crowd, GB-Link and broad compatibility suites remain regression
+coverage, not the current feature-development priority.
+
+CI evidence at this update: run
+[50593967497](https://github.com/HelaFaye/gbagate/actions/runs/50593967497)
+on corrected PR #8 head `d70968887d6bd42d359b7e99bbeeaa054f9a56af` has
+passed compatibility, RMT-link and all seven hardware image variants. Host
+(`make gblink-asan`), crowd simulation and emulator/QEMU jobs are still in
+progress; the emulator has completed its board boot and UART-timeout checks
+and is running the three-board QEMU checks. It has not yet reached the
+source-built Emerald native-agent regression, so the explicit Clang dependency
+fix remains unverified at runtime. The earlier run
+[50593547266](https://github.com/HelaFaye/gbagate/actions/runs/50593547266)
+failed before gameplay because `clang` was absent; its missing diagnostic
+artifact was a secondary upload-path error, not a gameplay result. PR #12
+remains draft; no merge or rebase is implied by this reprioritization.
+
 ### Pokémon Gen III multiplayer feature-parity track (19 December 2026)
 
 Feature parity with Pokémon Emerald's existing multiplayer facilities is now
