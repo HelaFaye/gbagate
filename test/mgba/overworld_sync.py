@@ -555,20 +555,32 @@ def link_snapshot(label, m, g):
     ie = c.r16(0x04000200)
     iflag = c.r16(0x04000202)
     ime = c.r16(0x04000208)
+    cpsr = c.reg('cpsr')
+    irq_masked = (cpsr >> 7) & 1
+    intr_table = c.sym['gIntrTable']
+    serial_intr = c.r32(intr_table + 4)
+    serial_intr_expected = c.sym.addr.get('SerialIntr', 0)
+    serial_intr_name = c.name_of(serial_intr & ~1) if serial_intr else 'none'
+    intr_vector = c.r32(0x03007FFC)
+    intr_main_buffer = c.sym.addr.get('IntrMain_Buffer', 0)
     vsync_disabled = c.r8(c.sym['gLinkVSyncDisabled'])
     wireless = c.r8(c.sym['gWirelessCommType'])
     print('    link %s player=%d frame=%d status=%08x master=%d localId=%d '
           'state=%d players=%d receivedNothing=%d serialIntr=%d hwError=%d lag=%d '
           'SIOCNT=%04x serialCB=%08x(%s) expectedSerialCB=%08x '
+          'serialHandler=%08x(%s) expectedSerialHandler=%08x '
+          'intrVector=%08x expectedIntrMain=%08x CPSR=%08x irqMasked=%d '
           'intrCheck=%04x IE=%04x IF=%04x IME=%04x vsyncDisabled=%d wireless=%d '
           'callback=%08x transfers=%d last=%s' % (
               label, g.i, m.lib.m_frame(g.i), status,
               c.r8(base), c.r8(base + 2), c.r8(base + 1), c.r8(base + 3),
               c.r8(base + 0x0C), c.r8(base + 0x0D), c.r8(base + 0x10),
               c.r8(base + 0x13), c.r16(0x04000128), serial_cb,
-              serial_cb_name, serial_cb_expected, intr_check, ie, iflag, ime,
-              vsync_disabled, wireless, c.r32(c.sym['gLinkCallback']),
-              last[0], ['%04x' % x for x in last[1]]))
+              serial_cb_name, serial_cb_expected, serial_intr, serial_intr_name,
+              serial_intr_expected, intr_vector, intr_main_buffer, cpsr,
+              irq_masked, intr_check, ie, iflag, ime, vsync_disabled, wireless,
+              c.r32(c.sym['gLinkCallback']), last[0],
+              ['%04x' % x for x in last[1]]))
 
 
 def battle(m, games, out):

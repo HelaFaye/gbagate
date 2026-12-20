@@ -133,10 +133,14 @@ Pokemon/HP exchange occurred, and the games did not return from a battle.
 The diagnostic remains non-blocking and observational; no cable model or
 game logic was changed based on this evidence.
 
-The next diagnostic should distinguish a missing serial IRQ assertion from a
-pending/serviced interrupt whose callback path fails to advance
-`serialIntrCounter`. Keep the four-player overworld results separate from
-battle parity: they pass, but Cable Club battle acceptance remains open.
+The next diagnostic now additionally records `gIntrTable[1]` against the
+`SerialIntr` symbol, the installed IRQ vector at `0x03007ffc`, and the ARM
+CPSR IRQ-disable bit. These values distinguish a bad ROM interrupt-vector
+entry or masked CPU IRQs from the already-verified `gMain.serialCallback`
+registration and `IE`/`IME` settings. The run is observational; it does not
+change the GBA interrupt table, emulator IRQ delivery, or cable model. Keep
+the four-player overworld results separate from battle parity: they pass, but
+Cable Club battle acceptance remains open.
 
 
 
