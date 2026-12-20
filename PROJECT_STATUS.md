@@ -106,6 +106,16 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   an independently deployed server. Neither it nor the SPI sender has been
   tested on hardware, and no production server/endpoint is verified. See
   `doc/MMO.md`, "Step 2, native MMO agent".
+- Follow-up review of the MMO stack (19 December 2026): the optional endpoint
+  made the setup-page worst case exceed its former 4 KiB buffer; PR #9 raises
+  `WIFI_PAGE_MAX` to 6 KiB (commit `0ebe06c2`). PR #10 inherits that fix,
+  waits for Celio child-process exit instead of sleeping 500 ms
+  (`24b0c801`, `0e66ecb3`), and fixes coalesced WebSocket frames becoming
+  invisible to the TCP server's `select()` loop (`70be7846`, regression
+  `bdc045ce`). The latest PR #9 run and PR #10 run are still pending; neither
+  fix is yet CI-verified. These changes do not qualify the hardware client or
+  gateway for production.
+
 - NovaBoot's entry into Emerald (16 December 2026): `rom/novaboot`'s stub
   enters AgbMain past its RAM clear (gen3-poke-multiplayer's method, the
   addresses read from the cartridge against pret's symbols), hooks the IRQ
