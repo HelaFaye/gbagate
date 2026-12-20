@@ -23,7 +23,12 @@ Multi Battle, record mixing, cooperative activities and complete Union Room
 social actions have no end-to-end acceptance tests yet.
 
 The first implementation gate is to make the native agent yield the serial
-port correctly and complete Emerald's own link trade/battle flows. Only after
+port correctly and complete Emerald's own link trade/battle flows. A
+non-blocking CI diagnostic now runs the existing four-core wired battle
+experiment against the source-built Emerald ROM and preserves its log as an
+artifact; it is diagnostic only, not a passing parity gate. The first
+debugging target is the documented stall after StartSendingKeysToLink, where
+the wired link service skips game callbacks on frames with no received data. Only after
 those are reliable should the remaining Cable Club and Wireless Club
 activities be added. The current native-agent PR test covers overworld and
 port ownership; it does not establish multiplayer feature parity. The exact
