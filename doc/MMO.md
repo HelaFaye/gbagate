@@ -132,6 +132,21 @@ next ones play at run speed until it catches up, and past a limit the player
 is placed directly. This is what keeps a 300 ms phone connection looking
 smooth.
 
+**Frame boundaries across map changes.** The board-to-agent stream is a
+word-at-a-time transport, but each MMO message remains atomic on the wire.
+When the agent reports a new map, the relay discards unsent commands from the
+old map and queues fresh figures for the new one. If an encoded frame has
+already begun, the relay completes its checksum before sending idle or a
+new-map command. The relay keeps its live cumulative sent counter: the agent's
+acknowledgment is sampled before its eight-word state message crosses the
+link, so other frames may start or finish while that report is in flight.
+Only selected frames increment sent; unsent queue entries are discarded, and
+`MMO_PLACE` remains outside the credit count. The agent filters stale spawns
+by map identity and clears its command mailbox on the map change. This
+prevents a map transition from inserting `MMO_IDLE` where a checksum belongs
+and desynchronizing the frame decoder. The deterministic host regression is
+`test_map_change_mid_frame` in `test/test_mmo.c`, part of `make`.
+
 **Two channels.**
 
 | channel | carries | delivery |
@@ -1020,9 +1035,17 @@ ownership moves to Emerald while `sLinkOpen` is set and back to the agent
 when it clears. The mutation spec covers loss of the callback and a wrong
 serial callback installation.
 
-This is not yet a completed Step 2: the dual-toolchain build and the
-ROM-dependent mGBA test must pass on this branch; the two-/four-player
-adapter and crowd tests still use the injected Python Task. The hardware
+The native multi-adapter regression is now available as
+`EMERALD_ROM=/path/to/emerald.gba make mgba-novaboot-native`. It boots the
+resident payload on every mGBA core, then exercises the board relay, server,
+collisions, movement and shared serial-port ownership. It uses the model-GBA
+UART test mode; it does not validate the physical SPI multiboot transfer or
+GBA BIOS acceptance. It requires the user's own Emerald ROM and a hybrid
+firmware flash built by `tools/build_hybrid.sh` (which enables
+`GBAGATE_MODEL_GBA_TEST=1` by default). This harness has not been run in this
+session; the existing `novaboot_adapter.py` and crowd tests still use the
+injected Python Task until the native harness passes with an authorized ROM.
+The hardware
 `mode_enter_novaboot()` stages `novaboot/novaboot.mb` from the active
 storage volume, validates the header, borrows the logo from a valid user-owned
 root-level `.gba` or `.mb` file, and sends it through the existing Normal

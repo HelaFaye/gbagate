@@ -289,6 +289,26 @@ class _Core(Emu):
     def w16(self, a, v): self.m.lib.m_w16(self.i, a, v & 0xFFFF)
     def w32(self, a, v): self.m.lib.m_w32(self.i, a, v & 0xFFFFFFFF)
 
+    def reg(self, name):
+        value = ctypes.c_uint32()
+        if self.m.lib.m_get_reg(self.i, name.encode(), ctypes.byref(value)) != 0:
+            raise RuntimeError('mGBA has no register %r on core %d' % (name, self.i))
+        return value.value
+
+    def set_reg(self, name, value):
+        if self.m.lib.m_set_reg(self.i, name.encode(), value & 0xFFFFFFFF) != 0:
+            raise RuntimeError('mGBA would not set register %r on core %d' % (name, self.i))
+
+    def savedata(self):
+        self.m.lib.m_savedata_get.restype = ctypes.c_size_t
+        buf = (ctypes.c_uint8 * 0x20000)()
+        n = self.m.lib.m_savedata_get(self.i, buf, len(buf))
+        return bytes(buf[:n])
+
+    def put_savedata(self, data):
+        buf = (ctypes.c_uint8 * len(data)).from_buffer_copy(data)
+        return self.m.lib.m_savedata_put(self.i, buf, len(data)) == 0
+
     def screen(self):
         buf = (ctypes.c_uint8 * (240 * 160 * 3))()
         self.m.lib.m_screen(self.i, buf)

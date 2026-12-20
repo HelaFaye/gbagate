@@ -87,6 +87,18 @@ typedef struct {
     u32 places;
     u32 mailbox_used;
     u32 tx_words;
+    /* Decoder diagnostics; appended so the original ten stats stay ABI-stable. */
+    u32 bad_header;
+    u32 bad_early_idle;
+    u32 bad_checksum;
+    u32 last_bad_reason;
+    u32 last_bad_word;
+    u32 last_bad_have;
+    u32 last_bad_n;
+    u32 last_bad_type;
+    u32 last_bad_sum;
+    u32 last_bad_expected;
+    u32 last_bad_frame;
 } nb_agent_stats_t;
 
 /* Exported for the mGBA regression; it lives inside the copied payload. */
@@ -101,6 +113,33 @@ static place_t s_place;
 static volatile u16 s_mailbox_map;
 static volatile u16 s_last_state[6];
 static volatile u16 s_have_last_state;
+
+enum {
+    NB_BAD_FRAME_HEADER = 1,
+    NB_BAD_FRAME_EARLY_IDLE,
+    NB_BAD_FRAME_CHECKSUM,
+};
+
+static void note_bad_frame(u32 reason, u16 word, u16 expected)
+{
+    decoder_t *d = &s_decoder;
+    nb_agent_stats.bad_frames++;
+    if (reason == NB_BAD_FRAME_HEADER) {
+        nb_agent_stats.bad_header++;
+    } else if (reason == NB_BAD_FRAME_EARLY_IDLE) {
+        nb_agent_stats.bad_early_idle++;
+    } else if (reason == NB_BAD_FRAME_CHECKSUM) {
+        nb_agent_stats.bad_checksum++;
+    }
+    nb_agent_stats.last_bad_reason = reason;
+    nb_agent_stats.last_bad_word = word;
+    nb_agent_stats.last_bad_have = d->have;
+    nb_agent_stats.last_bad_n = d->n;
+    nb_agent_stats.last_bad_type = d->type;
+    nb_agent_stats.last_bad_sum = d->sum;
+    nb_agent_stats.last_bad_expected = expected;
+    nb_agent_stats.last_bad_frame = nb_agent_stats.frames;
+}
 
 static int game_has_port(void)
 {
@@ -211,7 +250,7 @@ static void hear_word(u16 word, u16 group, u16 num)
             return;
         }
         if ((word & 0xFF00u) != MMO_HDR || (word & 0x00F0u) == 0) {
-            nb_agent_stats.bad_frames++;
+            note_bad_frame(NB_BAD_FRAME_HEADER, word, 0);
             return;
         }
         d->type = (u16)((word >> 4) & 0x0Fu);
@@ -222,7 +261,7 @@ static void hear_word(u16 word, u16 group, u16 num)
     }
 
     if (word == 0xFFFFu) {
-        nb_agent_stats.bad_frames++;
+        note_bad_frame(NB_BAD_FRAME_EARLY_IDLE, word, 0);
         d->have = 0;
         return;
     }
@@ -233,15 +272,16 @@ static void hear_word(u16 word, u16 group, u16 num)
         return;
     }
 
-    d->have = 0;
     const u16 expected = d->sum == 0xFFFFu ? 0xFFFEu : d->sum;
     if (word != expected) {
-        nb_agent_stats.bad_frames++;
+        note_bad_frame(NB_BAD_FRAME_CHECKSUM, word, expected);
+        d->have = 0;
         if ((word & 0xFF00u) == MMO_HDR && (word & 0x00F0u) != 0) {
             hear_word(word, group, num);     /* it may be the next header */
         }
         return;
     }
+    d->have = 0;
 
     if (d->type == MMO_PLACE) {
         if (d->n == 4u) {

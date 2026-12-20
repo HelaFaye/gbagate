@@ -1,5 +1,43 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
+### NovaBoot native Emerald multi-core regression (20 December 2026)
+
+The native regression reaches the original game's overworld through the
+resident NovaBoot payload and QEMU board path. On PR #8 run
+[50650452549](https://github.com/HelaFaye/gbagate/actions/runs/50650452549),
+the ABI-aligned `libmgba.so.0.10` shims restored the generated 128 KiB
+Emerald save; the native payload reported and returned to the ROM; both games
+entered the overworld; both agents claimed their serial ports; both QEMU
+boards booted, joined the server, and rendered the other player. Movement,
+collision correction, mailbox/RX-ring capacity, server delivery and
+`OpenLink`/`CloseLink` handoff and return all passed.
+
+The later malformed-frame diagnostics on PR #8 run
+[50651995888](https://github.com/HelaFaye/gbagate/actions/runs/50651995888)
+isolated one checksum mismatch per agent (no bad header, premature
+`0xFFFF`, RX drop, mailbox overflow, server-side bad frame, or resend).
+Each agent had received a type-4, two-payload-word frame and then got
+`MMO_IDLE` (`0x0000`) instead of the expected checksum
+(`0xffdd`/`0xffdc`). The board relay's `own_state()` cleared
+`out_n/out_i` on the map-change report even when a frame was already
+partially sent. The next transfer therefore inserted idle inside the frame.
+
+The relay now clears the unsent old-map queue but finishes any frame already
+on the wire. The relay preserves its cumulative sent counter because the
+agent's acknowledgment is a snapshot from before its eight-word state report
+crosses the link; frames selected during that exchange remain outstanding.
+Unsent queue entries are discarded and `MMO_PLACE` remains outside the
+credit scheme. A deterministic
+`test_map_change_mid_frame` regression drives the board's eight-word
+`MMO_SPAWN` while the agent's eight-word new-map state arrives, verifies the
+old frame's checksum is preserved, checks the ack/credit reconciliation, and
+then verifies a new-map spawn. The strict bad-frame assertion remains in the
+native integration test. Changes are awaiting host and CI confirmation.
+
+PR #8 remains open and non-draft; PR #12 remains a draft stacked on the
+current PR #8 head. No platform-branch merge has been made.
+
+
 ### GB-Link GBA MMO protocol adapter (19 December 2026)
 
 PR #11, which adds the GB-Link GBA MMO presence translator and loopback
@@ -184,8 +222,21 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   program, and sends it over the multiboot SPI path. The two-adapter QEMU
   regression uses `GBAGATE_MODEL_GBA_TEST=1`: its GBA model is attached over
   UART1, so the test explicitly bypasses SPI multiboot and checks the relay /
-  server path only. Native payload runtime validation remains ROM-dependent;
-  the two-/four-player mGBA adapter/crowd tests still use the Python Task.
+  server path only. A native multi-adapter mGBA regression harness now exists
+  (`make mgba-novaboot-native`) and boots the resident payload on each core,
+  but it has not yet run in this session because the CI job previously
+  lacked a reproducible ROM input. PR #8 now builds the ROM from the pinned
+  public HelaFaye/pokeemerald decompilation (commit
+  a8e6eef7079751421bdb5bf191590657a84ef4f7), using pret/agbcc
+  da598c1d918402c42c0c0d7128ba14567f3175e9, verifies rom.sha1, and passes
+  the generated symbols to the native multi-core harness. The ROM and generated
+  save remain ephemeral runner files and are not uploaded. The first native
+  regression attempt built the ROM and payload but stopped before gameplay
+  because the emulator container lacked Clang, which the Thumb injection
+  helper invokes. The CI follow-up installs Clang explicitly and corrects the
+  native diagnostic artifact path; the rerun must still demonstrate the
+  gameplay checks before any native runtime pass is claimed. The older
+  two-/four-player adapter and crowd tests still use the Python Task.
   An optional hardware raw-WebSocket MMO v1 client is now present and is
   separate from Celio Socket.IO; it requires a user-configured endpoint and
   an independently deployed server. Neither it nor the SPI sender has been

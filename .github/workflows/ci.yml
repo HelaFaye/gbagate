@@ -32,6 +32,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: syntax-check the native NovaBoot mGBA harness
+        run: |
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          for name in ("test/mgba/emerald.py", "test/mgba/novaboot_native_adapter.py"):
+              ast.parse(Path(name).read_text(), filename=name)
+              print(f"syntax OK: {name}")
+          PY
       # mbe2e loads the real tester ROM, built from rom/ with a bare ARM toolchain.
       # Its packages are cached per runner image: a hit installs them from the
       # cache with no mirror at all (twice an update hung on a stalled mirror
@@ -256,7 +265,11 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq cmake ninja-build pkg-config libglib2.0-dev libpixman-1-dev \
             libgcrypt20-dev libslirp-dev flex bison python3-venv mtools gcc-arm-none-eabi \
-            iproute2 procps xvfb xauth python3-tk lua5.4 liblua5.4-dev lua-socket >/dev/null
+            iproute2 procps xvfb xauth python3-tk lua5.4 liblua5.4-dev lua-socket \
+            binutils-arm-none-eabi libpng-dev libmgba-dev clang lld llvm >/dev/null
+          for tool in clang ld.lld llvm-nm llvm-objcopy; do
+            command -v "$tool"
+          done
       - name: which fork commit
         id: fork
         shell: bash
@@ -392,6 +405,48 @@ jobs:
             exit 1
           fi
 
+      # Build the exact Emerald ROM from our public decompilation source. The
+      # generated ROM and save stay on this ephemeral runner; neither is uploaded.
+      - name: build our Pokémon Emerald decompilation
+        timeout-minutes: 20
+        shell: bash
+        env:
+          GAME_VERSION: EMERALD
+          GAME_REVISION: '0'
+          GAME_LANGUAGE: ENGLISH
+          MODERN: '0'
+          COMPARE: '1'
+        run: |
+          git clone --filter=blob:none https://github.com/HelaFaye/pokeemerald.git build/pokeemerald
+          git -C build/pokeemerald checkout --detach a8e6eef7079751421bdb5bf191590657a84ef4f7
+          git clone --filter=blob:none https://github.com/pret/agbcc.git build/pokeemerald/agbcc
+          git -C build/pokeemerald/agbcc checkout --detach da598c1d918402c42c0c0d7128ba14567f3175e9
+          (cd build/pokeemerald/agbcc && ./build.sh && ./install.sh ../)
+          make -C build/pokeemerald -j2 COMPARE=1 all syms
+          (cd build/pokeemerald && sha1sum -c rom.sha1)
+          mkdir -p build/ref
+          cp build/pokeemerald/pokeemerald.sym build/ref/pokeemerald.sym
+
+      # This is the first CI run of the resident NovaBoot agent on actual
+      # Emerald code: mGBA cores, the native payload, and the QEMU hybrid board.
+      # No ROM or generated save is uploaded as an Actions artifact.
+      - name: run native NovaBoot multi-core Emerald regression
+        timeout-minutes: 35
+        shell: bash
+        env:
+          EMERALD_ROM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.gba
+          POKEEMERALD_SYM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.sym
+          GBAGATE_HYBRID_FLASH: ${{ github.workspace }}/build/hw-gate-carrier-touch-mgba/flash-qemu.bin
+        run: |
+          make mgba-shim
+          echo "Native ctypes shim dependency (distinct from the source-built headless executable):"
+          dpkg-query -W -f='${Package} ${Version}\n' libmgba-dev
+          for shim in build/libmgba_shim.so build/libmgba_multi.so; do
+            echo "$shim"
+            ldd "$shim" | grep 'libmgba'
+          done
+          make mgba-novaboot-native
+
       - name: the shared overworld through two emulated adapters
         timeout-minutes: 10
         shell: bash
@@ -406,10 +461,10 @@ jobs:
         with:
           name: mmo-adapter-diagnostics-${{ github.run_id }}
           path: |
-            build/mmo-adapter/board*/console.log
-            build/mmo-adapter/board*/qemu.log
-            build/mmo-adapter/board*/novaboot-*.ppm
-          if-no-files-found: error
+            build/novaboot-native/board*/console.log
+            build/novaboot-native/board*/qemu.log
+            build/novaboot-native/board*/novaboot-*.ppm
+          if-no-files-found: ignore
           retention-days: 14
 
       - name: run accurate carrier-touch mGBA regression
