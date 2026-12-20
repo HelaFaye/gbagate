@@ -17,6 +17,26 @@ import { SimDevice } from './sim_transport.mjs';
 // (a browser can still hold an older Celio-Client than its partner's).
 const out = process.argv[2];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Do not return while Celio still owns the fixed port 443.
+async function stopChild(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(force);
+      resolve();
+    };
+    const force = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    }, 1500);
+    child.once('exit', finish);
+    if (child.exitCode !== null || child.signalCode !== null) finish();
+    else child.kill('SIGTERM');
+  });
+}
 const C = await import(`${out}/celio_client.mjs`);
 const CB = await import(`${process.argv[3] || out}/celio_client.mjs`);
 const { LinkExchangeSession, CommandEmitterSocketIO, StatusEmitterAbstract, LinkDeviceUtils,
@@ -112,7 +132,7 @@ try {
 } finally {
   console.log = quiet.log; console.warn = quiet.warn;
   devA.kill(); devB.kill();
-  server.kill();
+  await stopChild(server);
 }
 
 if (!ok) {

@@ -12,6 +12,26 @@ import { spawn } from 'node:child_process';
 import { SimDevice } from './sim_transport.mjs';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Do not start another Celio instance until the previous child has exited.
+async function stopServer(server) {
+  if (!server || server.exitCode !== null || server.signalCode !== null) return;
+  await new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(force);
+      resolve();
+    };
+    const force = setTimeout(() => {
+      if (server.exitCode === null && server.signalCode === null) server.kill('SIGKILL');
+    }, 1500);
+    server.once('exit', finish);
+    if (server.exitCode !== null || server.signalCode !== null) finish();
+    else server.kill('SIGTERM');
+  });
+}
 const STATE = ['idle', 'connecting', 'entering', 'waiting', 'starting', 'linked', 'closed', 'failed'];
 
 /** A small seeded generator, so a run with the same settings is the same run. */
@@ -221,8 +241,7 @@ export async function runPair(serverJs, { lat = {}, budgetMs = 25000, seed = 1, 
     try { r.a = await Promise.race([view(devA), sleep(1000)]); r.b = await Promise.race([view(devB), sleep(1000)]); } catch { /* gone */ }
     netA.close(); netB.close();
     devA.kill(); devB.kill();
-    server.kill();
-    await sleep(500);   // the port, freed
+    await stopServer(server);
   }
   return r;
 }
@@ -274,8 +293,7 @@ export async function runCrowd(serverJs, { pairs = [{}, {}], budgetMs = 40000, s
   } finally {
     for (const n of nets) n.close();
     for (const d of devs.flat()) d.kill();
-    server.kill();
-    await sleep(500);
+    await stopServer(server);
   }
   return out;
 }

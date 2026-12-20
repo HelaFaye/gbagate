@@ -94,6 +94,8 @@ jobs:
           make -C rom/novaboot
           make -C rom/novaboot clean && make -C rom/novaboot TOOLCHAIN=clang
       - run: make strict
+      - name: prove the WebSocket coalescing regression catches the old read size
+        run: python3 tools/mutants.py test/mutants/mmo_ws_server.json
       - run: make gblink-asan
 
   compat:
