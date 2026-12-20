@@ -1379,11 +1379,11 @@ current default map namespace is isolated; players from Emerald and GB-Link
 will not appear together until a verified map and coordinate binding is
 configured. If the upstream map is unknown or has no binding, the adapter
 moves that player to a per-player synthetic map (group 0xFF) so it cannot
-remain visible at its previous location. View-mode deployments should set
-an explicit unique off-map number because that mode assigns every local
-client the same self id. The QEMU translator tests prove only protobuf/message
-conversion, not a live WebSocket session, physical 32-bit SIO, or an end-to-end
-game.
+remain visible at its previous location. The gateway allocates unique
+synthetic map numbers for active sessions, including view-mode deployments
+where the server assigns every board the same self id. The QEMU tests prove
+the simulated gateway and protobuf conversion, not a live GB-Link service,
+physical 32-bit SIO, or an end-to-end hardware game.
 
 Run the focused checks with:
 
@@ -1397,33 +1397,33 @@ make gblink-mmo-test
 
 The gateway is a loopback development service which proxies the existing
 GB-Link game protocol and adds MMO v1 player presence only after the upstream
-server replies \`success\` to \`login~~TOKEN\`. Account creation is proxied but
+server replies `success` to `login~~TOKEN`. Account creation is proxied but
 does not start a presence session. Account tokens are never sent to the MMO v1
 service. The gateway does not replace the GB-Link account server.
 
 A local deployment can run the existing GBAGate test presence service and
 the gateway as two separate processes:
 
-\`\`\`sh
+```sh
 python3 -I qemu/mmo_ws_server.py --host 127.0.0.1 --port 8765 --path /mmo --view
 python3 -I qemu/gblink_mmo_gateway.py \\
   --listen-host 127.0.0.1 --listen-port 8766 --path /gblink \\
   --gblink-upstream wss://gbammoserver.gblink.io \\
   --mmo-upstream ws://127.0.0.1:8765/mmo
-\`\`\`
+```
 
 The browser's GB-Link WebSocket URL is then pointed at the gateway's
-\`/gblink\` endpoint (through the same-origin TLS reverse proxy in production).
-For a non-loopback listener, specify one or more exact \`--allowed-origin\`
-values. The gateway rejects cleartext \`ws://\` upstreams except loopback
+`/gblink` endpoint (through the same-origin TLS reverse proxy in production).
+For a non-loopback listener, specify one or more exact `--allowed-origin`
+values. The gateway rejects cleartext `ws://` upstreams except loopback
 test endpoints, and does not implement inbound TLS itself.
 
-The gateway preserves GB-Link text controls and game protobuf messages. It
+The gateway preserves GB-Link text controls and all game protobuf fields. It
 removes only a reserved synthetic MMO avatar id from
-\`PlayerStatus.interaction_object_id\`: those remote WorldObjects do not exist
+`PlayerStatus.interaction_object_id`: those remote WorldObjects do not exist
 in GB-Link's own WorldObjectTracker, and forwarding such an id could make
 the original game server dereference a missing object. Bank actions and other
-PlayerStatus fields remain unchanged. The browser receives the original
+PlayerStatus fields remain unchanged byte-for-byte. The browser receives the original
 ServerUpdate first, then independent additive ServerUpdate messages for
 remote figures and server-issued corrections. Both stay within the 508-byte
 GBA receive payload limit.
@@ -1438,7 +1438,7 @@ player-capacity and single-threaded development-server limitations.
 
 Focused end-to-end checks:
 
-\`\`\`sh
+```sh
 python3 -I qemu/test_gblink_mmo_gateway.py
 make gblink-mmo-test
-\`\`\`
+```

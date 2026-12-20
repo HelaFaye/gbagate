@@ -157,23 +157,42 @@ def decode_player_status(payload):
 
 
 def strip_remote_interaction(payload):
-    """Remove only a GB-Link interaction id that refers to an MMO avatar.
+    """Remove only an MMO avatar interaction id, preserving all other bytes.
 
     Remote-presence WorldObjects belong to the MMO service, not GB-Link's
     WorldObjectTracker. Forwarding their synthetic ids to the original game
     server would make Player.updateWithStatus dereference a missing object.
+    Unmodified protobuf fields are copied byte-for-byte, including unknown
+    fields and non-canonical-but-valid varints.
     """
+    data = bytes(payload)
+    if len(data) > MAX_PROTOBUF_BYTES:
+        raise ProtobufError("protobuf message exceeds adapter limit")
     output = bytearray()
-    for number, wire, value in _iter_fields(payload):
-        if number == 4 and wire == 0 and REMOTE_OBJECT_BASE <= value < REMOTE_OBJECT_BASE + MMO_MAX_PLAYERS:
-            continue
-        key = _varint((number << 3) | wire)
+    offset = 0
+    while offset < len(data):
+        start = offset
+        key, offset = _read_varint(data, offset)
+        number, wire = key >> 3, key & 7
+        if number == 0:
+            raise ProtobufError("protobuf field number zero is invalid")
+        value = None
         if wire == 0:
-            output.extend(key + _varint(value))
-        elif wire == 1 or wire == 5:
-            output.extend(key + value)
+            value, offset = _read_varint(data, offset)
+        elif wire == 1:
+            offset += 8
         elif wire == 2:
-            output.extend(key + _varint(len(value)) + value)
+            length, offset = _read_varint(data, offset)
+            offset += length
+        elif wire == 5:
+            offset += 4
+        else:
+            raise ProtobufError("protobuf groups and reserved wire types are unsupported")
+        if offset > len(data):
+            raise ProtobufError("truncated protobuf field")
+        if not (number == 4 and wire == 0 and
+                REMOTE_OBJECT_BASE <= value < REMOTE_OBJECT_BASE + MMO_MAX_PLAYERS):
+            output.extend(data[start:offset])
     return bytes(output)
 
 

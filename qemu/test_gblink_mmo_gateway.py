@@ -254,6 +254,11 @@ class GblinkMmoGatewaySafetyTests(unittest.TestCase):
         self.assertNotIn(4, numbers)
         self.assertEqual(numbers, [1, 2, 3, 5, 6])
 
+    def test_interaction_filter_preserves_untouched_raw_fields(self):
+        # Field 1 uses a valid but non-minimal varint representation.
+        payload = b"\\x08\\x90\\x00" + field(2, 32) + field(4, REMOTE_OBJECT_BASE | 3)
+        self.assertEqual(strip_remote_interaction(payload), b"\\x08\\x90\\x00" + field(2, 32))
+
 
     def test_protobuf_unknown_direction_defaults_right(self):
         decoded = decode_player_status(field(1, 16) + field(2, 32))
