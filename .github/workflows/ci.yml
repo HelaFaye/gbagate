@@ -265,7 +265,8 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq cmake ninja-build pkg-config libglib2.0-dev libpixman-1-dev \
             libgcrypt20-dev libslirp-dev flex bison python3-venv mtools gcc-arm-none-eabi \
-            iproute2 procps xvfb xauth python3-tk lua5.4 liblua5.4-dev lua-socket >/dev/null
+            iproute2 procps xvfb xauth python3-tk lua5.4 liblua5.4-dev lua-socket \
+            binutils-arm-none-eabi libpng-dev libmgba-dev >/dev/null
       - name: which fork commit
         id: fork
         shell: bash
@@ -390,6 +391,38 @@ jobs:
             --target mgba-headless --parallel 2
 
           test -x build/mgba-headless-build/mgba-headless
+
+      # Build the exact Emerald ROM from our public decompilation source. The
+      # generated ROM and save stay on this ephemeral runner; neither is uploaded.
+      - name: build our Pokémon Emerald decompilation
+        timeout-minutes: 20
+        shell: bash
+        run: |
+          git clone --filter=blob:none https://github.com/HelaFaye/pokeemerald.git build/pokeemerald
+          git -C build/pokeemerald checkout --detach a8e6eef7079751421bdb5bf191590657a84ef4f7
+          git clone --filter=blob:none https://github.com/pret/agbcc.git build/pokeemerald/agbcc
+          git -C build/pokeemerald/agbcc checkout --detach da598c1d918402c42c0c0d7128ba14567f3175e9
+          ./build.sh
+          ./install.sh ../
+          make -j2 COMPARE=1 all syms
+          sha1sum -c rom.sha1
+          mkdir -p "$GITHUB_WORKSPACE/build/ref"
+          cp pokeemerald.sym "$GITHUB_WORKSPACE/build/ref/pokeemerald.sym"
+        working-directory: build/pokeemerald
+
+      # This is the first CI run of the resident NovaBoot agent on actual
+      # Emerald code: mGBA cores, the native payload, and the QEMU hybrid board.
+      # No ROM or generated save is uploaded as an Actions artifact.
+      - name: run native NovaBoot multi-core Emerald regression
+        timeout-minutes: 35
+        shell: bash
+        env:
+          EMERALD_ROM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.gba
+          POKEEMERALD_SYM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.sym
+          GBAGATE_HYBRID_FLASH: ${{ github.workspace }}/build/hw-gate-carrier-touch-mgba/flash-qemu.bin
+        run: |
+          make mgba-shim
+          make mgba-novaboot-native
 
           LUA_PATH='/usr/share/lua/5.4/?.lua;/usr/share/lua/5.4/?/init.lua;;' \
           LUA_CPATH='/usr/lib/x86_64-linux-gnu/lua/5.4/?.so;;' \
