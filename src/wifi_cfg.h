@@ -126,7 +126,7 @@ typedef struct {
  * are never written into it (the boxes say "unchanged if empty"). Every
  * string is HTML-escaped. Returns the length, or 0 if cap is too small.
  */
-#define WIFI_PAGE_MAX 4096
+#define WIFI_PAGE_MAX 6144
 size_t wifi_setup_html(char *out, size_t cap, const wifi_cfg_t *c, const wifi_page_t *pg);
 
 #ifdef __cplusplus
