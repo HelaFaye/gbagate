@@ -343,7 +343,28 @@ def main(rom, out, n):
               (cables, [c[6] for c in counts]))
         check('no word lost to a full native RX ring', not any(c[4] for c in counts), counts)
         check('no native agent mailbox overflowed', not any(c[2] for c in counts), counts)
-        check('no bad frame reached a native agent', not any(c[3] for c in counts), counts)
+        bad_detail = [struct.unpack('<11I', g.c.read(stats_addr + 40, 44)) for g in games]
+        bad_names = {0: 'none', 1: 'invalid header', 2: '0xFFFF inside a frame', 3: 'checksum mismatch'}
+        bad_report = []
+        for g, stats, detail in zip(games, counts, bad_detail):
+            bad_report.append({
+                'player': g.i,
+                'bad_header': detail[0],
+                'bad_early_idle': detail[1],
+                'bad_checksum': detail[2],
+                'last': {
+                    'reason': bad_names.get(detail[3], 'unknown %d' % detail[3]),
+                    'word': '0x%04x' % detail[4],
+                    'have': detail[5],
+                    'n': detail[6],
+                    'type': detail[7],
+                    'sum': '0x%04x' % detail[8],
+                    'expected': '0x%04x' % detail[9],
+                    'agent_frame': detail[10],
+                },
+                'stats': stats,
+            })
+        check('no bad frame reached a native agent', not any(c[3] for c in counts), bad_report)
         check('none reached the server', srv.bad_frames() == 0, srv.bad_frames())
         check('no word had to be sent again', not any(b.resent for b in boards), [b.resent for b in boards])
         check('the server sent every message whole', not any(x.send_failed for x in srv.boards),

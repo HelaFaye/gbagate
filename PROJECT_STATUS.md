@@ -1,37 +1,36 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
-### NovaBoot native Emerald startup gate (20 December 2026)
+### NovaBoot native Emerald multi-core regression (20 December 2026)
 
-The mGBA multi-core ABI correction is verified at the save-restore stage.
-PR #8 runs
-[50648372053](https://github.com/HelaFaye/gbagate/actions/runs/50648372053)
-and
-[50648376191](https://github.com/HelaFaye/gbagate/actions/runs/50648376191),
-and PR #12 run
-[50648515302](https://github.com/HelaFaye/gbagate/actions/runs/50648515302),
-all passed generated-save installation and the NovaBoot stub's report /
-handoff validation. The previous failure in `m_savedata_put` disappeared
-after `test/mgba/mgba_multi.c` included the system library's generated
-`<mgba/flags.h>` before `core.h`; without it the conditional
-`struct mCore` function table was misaligned. The installed runtime is
-`libmgba-dev 0.10.2+dfsg-1.1build3` / `libmgba.so.0.10`.
+The native regression now reaches the original game's overworld through the
+resident NovaBoot payload and QEMU board path. On PR #8 run
+[50650452549](https://github.com/HelaFaye/gbagate/actions/runs/50650452549),
+the ABI-aligned `libmgba.so.0.10` shims restored the generated 128 KiB
+Emerald save; the native payload reported successfully and returned to the
+ROM; the test advanced both cores through the intro to the title/overworld;
+both agents claimed the serial ports; both QEMU boards booted, connected,
+and joined the server; and the two games rendered each other's players.
+Movement, simultaneous-tile collision correction, mailbox/RX-ring capacity,
+server delivery, and the game's `OpenLink` / `CloseLink` serial-port
+handoff and return all passed.
 
-The next check failed because the harness waited 3,000 frames for the
-title screen without sending input. Emerald's `MainCB2_Intro` waits for a
-new keypress after its cinematic; the test only sent START/A after the
-title-screen assertion, so it could never satisfy that assertion by input.
-The harness now pulses START for one frame and releases it while each core
-is in `MainCB2_Intro`, then waits for the title/menu callback. On timeout it
-will report the intro counter, VBlank count and new-key state per core.
-This uses the game's normal intro-skip control; it does not patch ROM/game
-logic or bypass the native agent.
+The only failing assertion was `no bad frame reached a native agent`:
+each agent counted exactly one malformed frame
+(`bad_frames=1`), while `rx_dropped=0`, `mailbox_overflow=0`, the
+server saw no bad frames, no words were resent, and all sent messages were
+consumed by the boards. The decoder increments `bad_frames` for three
+distinct cases: invalid header, `0xFFFF` while a frame is incomplete, or
+checksum mismatch. The original stats did not identify which case fired.
+The agent now retains per-cause counters and the last rejected word,
+decoder state, checksum/expected value, and frame number; the regression
+reports these fields without weakening the assertion. This is diagnostic
+instrumentation only; decoder behavior and the wire protocol are unchanged.
 
-The native payload report and return-to-ROM handoff have been observed, but
-the payload's sustained startup checks, serial-port ownership handoff to
-Emerald, board-through-QEMU connection and overworld integration remain
-unverified until the new CI run gets past the title screen. PR #8 remains
-open and non-draft. PR #12 remains a draft stacked on this branch. No
-platform-branch merge has been made.
+The next PR #8 CI run should identify whether the one-per-core event is
+initial stream noise, an interrupted frame, or an actual checksum mismatch.
+No payload or server framing change is justified until that evidence exists.
+PR #8 remains open and non-draft; PR #12 remains a draft stacked on the
+current PR #8 head. No platform-branch merge has been made.
 
 
 ### GB-Link GBA MMO protocol adapter (19 December 2026)
