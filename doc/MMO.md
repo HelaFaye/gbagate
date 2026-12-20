@@ -1266,10 +1266,14 @@ in the fork.
 2. The map generator from pokeemerald's symbols, and the boot check.
 3. One remote player drawn and walked from a script, on the emulator.
 4. The step protocol and server, two boards, then a simulated crowd. The
-   protocol, the board's relay and a test server run through emulated
-   adapters (above), and a crowd of 60 on the ROM's maps by the game's
-   collision ("A crowd on the maps"); next is the board's own network
-   transport.
+   protocol, the board's relay and a crowd of 60 on the ROM's maps by the
+   game's collision are verified through emulated adapters. An optional
+   hardware raw-WebSocket MMO v1 client and a stdlib loopback WebSocket
+   gateway for host/integration testing are now implemented. Next: exercise
+   the ESP-IDF client against a compatible endpoint, then qualify the client
+   with a separately deployed service on physical ESP32-S3/GBA hardware.
+   Neither live endpoint integration nor physical hardware operation is
+   claimed yet.
 5. Commands: interact, trainer card, battle through the existing link relay.
 6. Custom maps from existing tilesets ("Custom maps" above).
 7. Packet inspection on the board (below), before anything is opened to
