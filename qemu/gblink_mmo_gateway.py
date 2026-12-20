@@ -306,7 +306,7 @@ class GblinkMmoGateway:
     """Proxy GB-Link's game WebSocket and attach authenticated MMO presence."""
 
     def __init__(self, listen_host, listen_port, path, gblink_url, mmo_url,
-                 *, allowed_origins=(), max_clients=32):
+                 *, allowed_origins=(), max_clients=32, map_bindings=None):
         if not path.startswith("/"):
             raise ValueError("path must start with /")
         if not _is_loopback_host(listen_host) and not allowed_origins:
@@ -321,6 +321,7 @@ class GblinkMmoGateway:
         self.gblink_url = gblink_url
         self.mmo_url = mmo_url
         self.allowed_origins = tuple(allowed_origins)
+        self.map_bindings = map_bindings
         self.semaphore = asyncio.Semaphore(max(1, int(max_clients)))
         self.server = None
         self.sessions = set()
@@ -388,7 +389,9 @@ class GblinkMmoGateway:
                     self.gblink_url, max_message=MAX_GBLINK_MESSAGE
                 )
                 off_map_id = self._allocate_off_map_id()
-                adapter = GbaMmoAdapter(off_map_num=off_map_id)
+                adapter = GbaMmoAdapter(
+                    map_bindings=self.map_bindings, off_map_num=off_map_id
+                )
                 session = {
                     "client": client,
                     "upstream": upstream,
@@ -568,12 +571,35 @@ class GblinkMmoGateway:
                 await peer.close(1000)
 
 
+def _parse_map_binding(value):
+    try:
+        parts = [int(part, 0) for part in value.split(":")]
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("map binding values must be integers") from exc
+    if len(parts) != 5:
+        raise argparse.ArgumentTypeError(
+            "map binding format is GBMAP:GROUP:NUMBER:X_OFFSET:Y_OFFSET"
+        )
+    game_map, group, number, offset_x, offset_y = parts
+    if game_map not in (1, 2, 3) or not 0 <= group <= 255 or not 0 <= number <= 255:
+        raise argparse.ArgumentTypeError("GB map must be 1..3 and MMO group/map must be bytes")
+    return game_map, (group, number, offset_x, offset_y)
+
+
 async def _main_async(args):
+    bindings = None
+    if args.map_binding:
+        bindings = {}
+        for game_map, binding in args.map_binding:
+            if game_map in bindings:
+                raise ValueError("each GB-Link map may have only one --map-binding")
+            bindings[game_map] = binding
     gateway = GblinkMmoGateway(
         args.listen_host, args.listen_port, args.path,
         args.gblink_upstream, args.mmo_upstream,
         allowed_origins=args.allowed_origin,
-        max_clients=args.max_clients
+        max_clients=args.max_clients,
+        map_bindings=bindings
     )
     address = await gateway.start()
     print("GB-Link MMO gateway listening on %s:%d%s" %
@@ -599,6 +625,11 @@ def main():
     parser.add_argument("--allowed-origin", action="append", default=[],
                         help="exact browser Origin allowed; required for non-loopback binds")
     parser.add_argument("--max-clients", type=int, default=32)
+    parser.add_argument(
+        "--map-binding", action="append", type=_parse_map_binding, default=[],
+        metavar="GBMAP:GROUP:NUMBER:X_OFFSET:Y_OFFSET",
+        help="verified coordinate binding; repeat for GB-Link map ids 1, 2 and 3"
+    )
     args = parser.parse_args()
     if not 1 <= args.listen_port <= 65535 or args.max_clients < 1:
         parser.error("listen port must be 1..65535 and max clients must be positive")

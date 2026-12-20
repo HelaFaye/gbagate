@@ -1415,6 +1415,12 @@ For a non-loopback listener, specify one or more exact `--allowed-origin`
 values. The gateway rejects cleartext `ws://` upstreams except loopback
 test endpoints, and does not implement inbound TLS itself.
 
+The gateway accepts repeatable `--map-binding GBMAP:GROUP:NUMBER:X_OFFSET:Y_OFFSET`
+arguments for verified cross-game mappings. For example, bind GB-Link map 3
+(Town) to a chosen MMO map group/number with tile offsets after verifying the
+actual map layout and coordinate origin. Omitted bindings keep all three
+GB-Link maps in the isolated group 0xFE namespace.
+
 The gateway preserves GB-Link text controls and all game protobuf fields. It
 removes only a reserved synthetic MMO avatar id from
 `PlayerStatus.interaction_object_id`: those remote WorldObjects do not exist

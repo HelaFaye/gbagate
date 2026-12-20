@@ -18,8 +18,8 @@ qemu/gblink_mmo_gateway.py proxies account-control text and original game
 protobuf messages to the existing GB-Link service; the presence translator
 adds remote avatars without replacing inventory, skills, NPC, resource,
 banking, or interaction semantics. The default
-GB-Link map bindings are isolated under group 0xFE; cross-game map sharing
-requires explicit, verified coordinate/map bindings.
+GB-Link map bindings are isolated under group 0xFE; the gateway accepts
+repeatable explicit map/coordinate bindings for verified shared maps.
 
 The WebSocket gateway in `qemu/gblink_mmo_gateway.py` now proxies the original
 GB-Link account/game WebSocket protocol and opens a separate MMO v1 presence
