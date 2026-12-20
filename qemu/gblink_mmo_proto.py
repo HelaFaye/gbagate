@@ -150,7 +150,7 @@ def decode_player_status(payload):
             candidate = candidate[:-1]
     if 1 not in fields or 2 not in fields:
         raise ProtobufError("PlayerStatus must include x and y")
-    direction = fields.get(3, 1)
+    direction = fields.get(3, 0)
     if direction not in _GBLINK_TO_FACING:
         raise ProtobufError("PlayerStatus has an unsupported Direction")
     return PlayerStatus(_int32(fields[1]), _int32(fields[2]), direction)
@@ -287,13 +287,11 @@ class GbaMmoAdapter:
             return N.State(OFF_MAP_GROUP, off_map_num, 0, 0, facing, 0, 0)
         group, number, offset_x, offset_y = binding
         scale = self.pixels_per_tile
-        return N.State(
-            group, number,
-            status.x // scale + offset_x,
-            status.y // scale + offset_y,
-            facing,
-            0, 0
-        )
+        tile_x = status.x // scale + offset_x
+        tile_y = status.y // scale + offset_y
+        if not (-32768 <= tile_x <= 32767 and -32768 <= tile_y <= 32767):
+            raise ProtobufError("GB-Link coordinates exceed MMO v1 signed-tile range")
+        return N.State(group, number, tile_x, tile_y, facing, 0, 0)
 
     def _clear_pending_correction(self):
         self.pending_correction = None

@@ -163,6 +163,10 @@ class GblinkMmoGatewayTests(unittest.IsolatedAsyncioTestCase):
                 break
             await asyncio.sleep(0.01)
         self.assertTrue(self.mmo.boards and self.mmo.boards[0].welcomed)
+        # Establish the game's authoritative current map before PlayerStatus.
+        initial = server_update(3)
+        await self.fake_game.peer.send_binary(initial)
+        self.assertEqual(await self.receive(self.client, 0x2), initial)
 
     async def test_login_is_proxied_and_remote_presence_is_added_separately(self):
         await self.login()
@@ -192,6 +196,7 @@ class GblinkMmoGatewayTests(unittest.IsolatedAsyncioTestCase):
             await other.send_binary(N.encode(
                 N.STATE, state=N.State(0xFE, 3, 16, 18, 1, 0, 0)
             ))
+            await asyncio.sleep(0.1)
 
             # The original GB-Link game update is preserved byte-for-byte.
             original = server_update(3, field(11, 12345))
@@ -240,6 +245,11 @@ class GblinkMmoGatewaySafetyTests(unittest.TestCase):
         numbers = [number for number, _wire, _value in decode_fields(filtered)]
         self.assertNotIn(4, numbers)
         self.assertEqual(numbers, [1, 2, 3, 5, 6])
+
+
+    def test_protobuf_unknown_direction_defaults_right(self):
+        decoded = decode_player_status(field(1, 16) + field(2, 32))
+        self.assertEqual(decoded.direction, 0)
 
     def test_bridge_word_padding_is_accepted_without_changing_position(self):
         decoded = decode_player_status(player_status(80, 96, 1) + b"\0\0\0")

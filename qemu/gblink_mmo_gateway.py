@@ -53,6 +53,7 @@ class WebSocketPeer:
         self.expect_masked = bool(expect_masked)
         self.max_message = int(max_message)
         self.closed = False
+        self._transport_closed = False
         self._write_lock = asyncio.Lock()
 
     async def _send_frame(self, opcode, payload, *, fin=True):
@@ -82,7 +83,8 @@ class WebSocketPeer:
             await self.writer.drain()
 
     async def send_text(self, text):
-        await self._send_frame(0x1, str(text).encode("utf-8"))
+        payload = bytes(text) if isinstance(text, (bytes, bytearray)) else str(text).encode("utf-8")
+        await self._send_frame(0x1, payload)
 
     async def send_binary(self, payload):
         await self._send_frame(0x2, payload)
@@ -91,19 +93,20 @@ class WebSocketPeer:
         await self._send_frame(0xA, payload)
 
     async def close(self, code=1000, reason=""):
-        if self.closed:
-            return
-        data = struct.pack("!H", int(code)) + str(reason).encode("utf-8")[:123]
-        try:
-            await self._send_frame(0x8, data)
-        except (OSError, WebSocketError):
-            pass
+        if not self.closed:
+            data = struct.pack("!H", int(code)) + str(reason).encode("utf-8")[:123]
+            try:
+                await self._send_frame(0x8, data)
+            except (OSError, WebSocketError):
+                pass
         self.closed = True
-        self.writer.close()
-        try:
-            await self.writer.wait_closed()
-        except OSError:
-            pass
+        if not self._transport_closed:
+            self._transport_closed = True
+            self.writer.close()
+            try:
+                await self.writer.wait_closed()
+            except OSError:
+                pass
 
     async def read_message(self):
         """Return (opcode, payload); None means the peer closed."""
@@ -321,13 +324,23 @@ class GblinkMmoGateway:
         self.semaphore = asyncio.Semaphore(max(1, int(max_clients)))
         self.server = None
         self.sessions = set()
-        self._off_map_counter = 1
+        self._off_map_ids = set()
 
     @property
     def address(self):
         if self.server is None or not self.server.sockets:
             return None
         return self.server.sockets[0].getsockname()
+
+    def _allocate_off_map_id(self):
+        for value in range(1, 255):
+            if value not in self._off_map_ids:
+                self._off_map_ids.add(value)
+                return value
+        raise RuntimeError("no unique synthetic off-map ids remain")
+
+    def _release_off_map_id(self, value):
+        self._off_map_ids.discard(value)
 
     async def start(self):
         self.server = await asyncio.start_server(
@@ -361,6 +374,8 @@ class GblinkMmoGateway:
         upstream = None
         presence = None
         presence_task = None
+        session = None
+        off_map_id = None
         upstream_task = None
         client_task = None
         try:
@@ -372,8 +387,8 @@ class GblinkMmoGateway:
                 upstream = await connect_websocket(
                     self.gblink_url, max_message=MAX_GBLINK_MESSAGE
                 )
-                adapter = GbaMmoAdapter(off_map_num=self._off_map_counter)
-                self._off_map_counter = 1 if self._off_map_counter >= 254 else self._off_map_counter + 1
+                off_map_id = self._allocate_off_map_id()
+                adapter = GbaMmoAdapter(off_map_num=off_map_id)
                 session = {
                     "client": client,
                     "upstream": upstream,
@@ -403,6 +418,9 @@ class GblinkMmoGateway:
         except (WebSocketError, OSError, asyncio.TimeoutError, ValueError) as exc:
             print("GB-Link MMO gateway session rejected: %s" % exc, file=sys.stderr)
         finally:
+            if session is not None:
+                presence = session.get("presence")
+                presence_task = session.get("presence_task")
             for task in (client_task, upstream_task, presence_task):
                 if task is not None and not task.done():
                     task.cancel()
@@ -416,6 +434,8 @@ class GblinkMmoGateway:
                         await peer.close(1000)
                     except (OSError, WebSocketError):
                         pass
+            if off_map_id is not None:
+                self._release_off_map_id(off_map_id)
             if writer is not None and not writer.is_closing():
                 writer.close()
                 try:
@@ -455,12 +475,11 @@ class GblinkMmoGateway:
                 return
             opcode, payload = message
             if opcode == 0x1:
-                text = payload.decode("utf-8", "replace")
-                if text.startswith("login~~"):
+                if payload.startswith(b"login~~"):
                     session["login_pending"] = True
                     session["authenticated"] = False
                     await self._close_presence(session)
-                await session["upstream"].send_text(text)
+                await session["upstream"].send_text(payload)
                 continue
 
             outgoing = payload
@@ -492,7 +511,7 @@ class GblinkMmoGateway:
                     else:
                         session["authenticated"] = False
                         await self._close_presence(session)
-                await session["client"].send_text(payload.decode("utf-8", "replace"))
+                await session["client"].send_text(payload)
                 continue
 
             additions = ()
