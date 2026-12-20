@@ -239,7 +239,7 @@ class WebSocketStream:
         if self.closed:
             return b""
         try:
-            data = self.sock.recv(8192)
+            data = self.sock.recv(size)
         except BlockingIOError:
             raise
         if not data:
