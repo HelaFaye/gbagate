@@ -238,6 +238,12 @@ class GblinkMmoGatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(6, [n for n, _wire, _value in decode_fields(proxied)])
         self.assertEqual(decode_player_status(proxied).x, 240)
 
+    async def test_browser_message_limit_matches_gblink_upstream(self):
+        await self.client.send_binary(b"x" * 1025)
+        closed = await asyncio.wait_for(self.client.read_message(), 2)
+        self.assertIsNone(closed)
+        self.assertTrue(self.fake_game.incoming.empty())
+
     async def test_login_failure_does_not_connect_to_presence(self):
         await self.client.send_text("login~~invalid-token")
         reply = await self.receive(self.client, 0x1)

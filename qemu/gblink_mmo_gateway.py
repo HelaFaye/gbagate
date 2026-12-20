@@ -205,7 +205,8 @@ def _header_map(lines):
     return headers
 
 
-async def accept_websocket(reader, writer, *, path, allowed_origins=()):
+async def accept_websocket(reader, writer, *, path, allowed_origins=(),
+                          max_message=MAX_WS_MESSAGE):
     lines = await _read_http_headers(reader)
     try:
         method, target, version = lines[0].split(" ", 2)
@@ -237,7 +238,8 @@ async def accept_websocket(reader, writer, *, path, allowed_origins=()):
         "Sec-WebSocket-Accept: %s\r\n\r\n" % accept
     ).encode("ascii"))
     await writer.drain()
-    return WebSocketPeer(reader, writer, client_role=False, expect_masked=True)
+    return WebSocketPeer(reader, writer, client_role=False,
+                         expect_masked=True, max_message=max_message)
 
 
 async def connect_websocket(url, *, max_message=MAX_WS_MESSAGE):
@@ -385,7 +387,8 @@ class GblinkMmoGateway:
             async with self.semaphore:
                 client = await accept_websocket(
                     reader, writer, path=self.path,
-                    allowed_origins=self.allowed_origins
+                    allowed_origins=self.allowed_origins,
+                    max_message=MAX_GBLINK_MESSAGE
                 )
                 upstream = await connect_websocket(
                     self.gblink_url, max_message=MAX_GBLINK_MESSAGE
