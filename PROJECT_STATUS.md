@@ -2,45 +2,46 @@
 
 ### NovaBoot native Emerald save-install blocker (20 December 2026)
 
-The LLVM toolchain issue is resolved: the emulator job now finds
-`clang`, `ld.lld`, `llvm-nm` and `llvm-objcopy`. Runs
-[50642128721](https://github.com/HelaFaye/gbagate/actions/runs/50642128721)
-(push) and
-[50642133576](https://github.com/HelaFaye/gbagate/actions/runs/50642133576)
-(PR #8), followed by PR #12 run
-[50642647263](https://github.com/HelaFaye/gbagate/actions/runs/50642647263),
-all passed that preflight but failed in
-`test/mgba/novaboot_native_adapter.py` while installing the generated
-Emerald save. The prior combined condition could not tell whether
-`savedataRestore` rejected the save or accepted it but returned different
-bytes. The adapter now reports those outcomes separately, including source
-and read-back lengths, valid-sector counts, and the first differing byte.
-No save bytes or ROMs are printed or uploaded.
+The LLVM toolchain preflight now passes all four required commands:
+`clang`, `ld.lld`, `llvm-nm`, and `llvm-objcopy`. The two completed
+PR #8 emulator runs,
+[50646839888](https://github.com/HelaFaye/gbagate/actions/runs/50646839888)
+and
+[50646835919](https://github.com/HelaFaye/gbagate/actions/runs/50646835919),
+now isolate the native save-install failure: `savedataRestore` returned
+false for a 131,072-byte generated Emerald save, while the fresh target
+already exposed a 131,072-byte save clone. This is a restore rejection, not a
+read-back mismatch. Both runs report
+`libmgba-dev 0.10.2+dfsg-1.1build3` and resolve the ctypes shims to
+`libmgba.so.0.10`; the separate pinned headless executable remains
+mGBA `d58ea8a86f30598fbf3958585de3d33028535072`.
 
-There is an important dependency distinction. The native Python shims built
-by `make mgba-shim` use `-lmgba`, resolving the installed
-`libmgba-dev` package. CI separately builds pinned mGBA revision
-`d58ea8a86f30598fbf3958585de3d33028535072` as
-`mgba-headless` (with `libmgba.so.0.11`), which the accurate carrier-touch
-regression uses. That source revision is not automatically the library used
-by the native ctypes shims. The workflow now records the package version and
-the actual `ldd` resolution for both native shim libraries. Do not attribute
-the native save failure to the pinned source implementation until the
-resolved library is verified.
+The failing call is made through `E.Multi` and
+`test/mgba/mgba_multi.c:m_savedata_put`. mGBA 0.10.2's upstream
+`_GBACoreSavedataRestore` uses `VFileMemChunk` and, with
+`writeback=false`, returns success after masking the save unless the
+VFile allocation fails. Code review found that `mgba_shim.c` includes the
+generated `<mgba/flags.h>` before `core.h`, but `mgba_multi.c` did not.
+That header supplies feature macros such as `USE_DEBUGGERS` which alter the
+conditional layout of `struct mCore`. The multi-core shim therefore risked
+reading a different function-table layout than the installed library. The
+multi-core translation unit now includes `mgba/flags.h` first, matching
+the single-core shim. This is the leading ABI diagnosis; it is not marked
+fixed until the new native regression passes.
 
-The native adapter currently stops before starting the NovaBoot stub; these
-runs therefore provide no evidence yet about native payload startup,
-agent/board integration, or overworld behavior. The save-install diagnostic
-rerun is the next gate. Keep the wired battle experiment separate: PR #12's
-non-blocking diagnostic in run 50642647263 stalled during key exchange.
-Player 0's serial interrupt count stayed at 9 while player 1's count advanced
-to 124 by timeout; both snapshots had `receivedNothing=1`,
-`hwError=0` and `lag=0`. This is evidence of asymmetric interrupt
-progress and a stalled startup, not a proven root cause. No Emerald battle
-or trade parity and no physical hardware qualification are established.
+The next gate is the rerun on the updated PR #8 head. If save restore passes,
+the test can proceed into NovaBoot payload startup, serial-port ownership
+handoff, and the QEMU board integration. Until then, these runs establish
+no native payload startup or gameplay-parity result. The old wired-battle
+diagnostic separately showed player 0's serial interrupt counter fixed at
+9 while player 1 advanced, with `receivedNothing=1`, `hwError=0`, and
+`lag=0`; PR #12 now captures the serial callback pointer, GBA `IE`,
+`IF`, `IME`, and interrupt-check state to distinguish callback/IRQ
+delivery failure from cable-transfer progress. The updated battle diagnostic
+is observational and has not yet produced a result.
 
-PR #8 remains open; PR #12 remains draft. No merge to the platform branch
-has been made.
+PR #8 remains open and non-draft. PR #12 remains open and draft, based on
+the latest PR #8 head. No merge to the platform branch has been made.
 
 
 ### GB-Link GBA MMO protocol adapter (19 December 2026)
