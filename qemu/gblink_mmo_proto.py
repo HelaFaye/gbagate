@@ -29,7 +29,7 @@ MAX_PROTOBUF_BYTES = 1024
 MAX_SERVER_UPDATE_BYTES = 508
 MAX_REMOTE_PLAYERS = MMO_MAX_PLAYERS - 1
 WORLD_OBJECT_TALL_16X32 = 10  # SpriteSize.TALL_16x32 in upstream proto.
-REMOTE_OBJECT_BASE = 0x80000000
+REMOTE_OBJECT_BASE = 0x40000000
 OFF_MAP_GROUP = 0xFF
 
 # GB-Link Direction enum -> our mmo_state facing:
@@ -136,16 +136,45 @@ class PlayerStatus:
 def decode_player_status(payload):
     """Decode the position subset of upstream PlayerStatus.
 
-    Fields 1, 2 and 3 are x, y and Direction. Other valid protobuf fields
-    (interaction and bank actions) are ignored by this presence translator.
+    The upstream serial bridge pads PlayerStatus to 32-bit words. It may
+    therefore append up to three zero bytes after the protobuf message.
     """
-    fields = _single_varints(payload, {1, 2, 3})
+    candidate = bytes(payload)
+    for padding in range(4):
+        try:
+            fields = _single_varints(candidate, {1, 2, 3})
+            break
+        except ProtobufError:
+            if padding == 3 or not candidate.endswith(b"\\x00"):
+                raise
+            candidate = candidate[:-1]
     if 1 not in fields or 2 not in fields:
         raise ProtobufError("PlayerStatus must include x and y")
     direction = fields.get(3, 1)
     if direction not in _GBLINK_TO_FACING:
         raise ProtobufError("PlayerStatus has an unsupported Direction")
     return PlayerStatus(_int32(fields[1]), _int32(fields[2]), direction)
+
+
+def strip_remote_interaction(payload):
+    """Remove only a GB-Link interaction id that refers to an MMO avatar.
+
+    Remote-presence WorldObjects belong to the MMO service, not GB-Link's
+    WorldObjectTracker. Forwarding their synthetic ids to the original game
+    server would make Player.updateWithStatus dereference a missing object.
+    """
+    output = bytearray()
+    for number, wire, value in _iter_fields(payload):
+        if number == 4 and wire == 0 and REMOTE_OBJECT_BASE <= value < REMOTE_OBJECT_BASE + MMO_MAX_PLAYERS:
+            continue
+        key = _varint((number << 3) | wire)
+        if wire == 0:
+            output.extend(key + _varint(value))
+        elif wire == 1 or wire == 5:
+            output.extend(key + value)
+        elif wire == 2:
+            output.extend(key + _varint(len(value)) + value)
+    return bytes(output)
 
 
 def decode_server_update_map(payload):

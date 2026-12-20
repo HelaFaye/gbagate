@@ -96,6 +96,7 @@ mmo-ws-test:
 # GB-Link's GBA MMO protobuf <-> MMO v1 player-presence protocol adapter.
 gblink-mmo-test:
 	@python3 -I qemu/test_gblink_mmo_proto.py
+	@python3 -I qemu/test_gblink_mmo_gateway.py
 
 # The memory agent's compiled image (rom/agent.mb, what the board sends) on
 # an emulated ARM7, driven by the board's own client through ctypes. Needs

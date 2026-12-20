@@ -20,7 +20,17 @@ interaction semantics remain owned by the GB-Link game server. The default
 GB-Link map bindings are isolated under group 0xFE; cross-game map sharing
 requires explicit, verified coordinate/map bindings.
 
-The deterministic wire-translation checks are part of make as
+The WebSocket gateway in `qemu/gblink_mmo_gateway.py` now proxies the original
+GB-Link account/game WebSocket protocol and opens a separate MMO v1 presence
+connection only after the upstream login reply is exactly `success`. The
+gateway does not forward account tokens to the presence server and filters
+only reserved synthetic-avatar interaction IDs that the original GB-Link
+server cannot resolve. Its end-to-end test uses a simulated GB-Link server and
+the existing MMO raw-WebSocket test server. It remains a loopback/development
+gateway; use a managed TLS reverse proxy for browser traffic and keep the
+unauthenticated MMO v1 endpoint private.
+
+The deterministic wire-translation and gateway integration checks are part of make as
 gblink-mmo-test. This is not yet a WebSocket proxy/gateway, production
 authentication integration, a live-server test, or proof of end-to-end game
 operation. The adapter deliberately does not accept or validate account
