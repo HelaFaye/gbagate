@@ -81,7 +81,7 @@ GBA/adapter testing for timing and RF behavior. A feature is not "parity"
 merely because a menu opens, peers are discovered, or a protocol handshake
 succeeds: the complete activity and its persistent effects must be checked.
 
-**Current gap assessment (19 December 2026)**
+**Current gap assessment (20 December 2026)**
 
 - Demonstrated: two-player Emerald Wireless Union Room discovery and avatar
   rendering; four-player Multi-Play link-player exchange; four-player shared
@@ -91,7 +91,12 @@ succeeds: the complete activity and its persistent effects must be checked.
   battle experiment exists in `test/mgba/overworld_sync.py`; it is not yet
   an accepted native-agent parity test. The current experiment has reported
   a stall during link-key exchange/battle startup and must be made reliable
-  before it counts.
+  before it counts. The diagnostic now records the game's link state,
+  received-nothing flag, serial interrupt counter, hardware-error/lag flags,
+  SIOCNT, active link callback and cable transfer count at several points
+  after key sending and at battle-start success/timeout. These observations
+  distinguish a game-side callback stall from a cable model that is not
+  clocking transfers; they do not change game behavior.
 - Not yet demonstrated end-to-end: completed trade, double battle,
   four-player Multi Battle, record mixing, Berry Crush, Pokéblock blending,
   Link Contest, Wireless minigames, and complete Union Room social actions.
