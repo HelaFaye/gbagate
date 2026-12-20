@@ -19,7 +19,7 @@
 //   node test_celio_mp4.mjs <build>
 import path from 'node:path';
 import { SimDevice } from './sim_transport.mjs';
-import { network, sleep, startServer, until, view } from './celio_harness.mjs';
+import { network, sleep, startServer, stopServer, until, view } from './celio_harness.mjs';
 
 const out = path.resolve(process.argv[2]);
 const URL_ = 'ws://127.0.0.1:443/socket.io/?EIO=4&transport=websocket';
@@ -84,7 +84,7 @@ try {
 } finally {
   netA.close(); netB.close();
   A.kill(); B.kill();
-  server.kill();
+  await stopServer(server);
   await sleep(300);
 }
 console.log(`celio Multi-Play   3 GBAs + 1 on two boards, through Celio-Server: ${ok ? 'every GBA hears every other, no checksum errors' : 'FAILED'}`);

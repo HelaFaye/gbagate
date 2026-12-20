@@ -14,7 +14,7 @@ import { SimDevice } from './sim_transport.mjs';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Do not start another Celio instance until the previous child has exited.
-async function stopServer(server) {
+export async function stopServer(server) {
   if (!server || server.exitCode !== null || server.signalCode !== null) return;
   await new Promise((resolve) => {
     let settled = false;

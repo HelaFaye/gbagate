@@ -28,6 +28,14 @@ not a production MMO server. Neither a live board-to-gateway connection nor
 physical ESP32-S3/GBA transport qualification has been performed. The MMO v1
 application protocol still lacks player authentication/identity binding.
 
+The first post-merge compatibility run after PR #10 exposed two additional
+Celio test cases (test_celio_4p.mjs and test_celio_mp4.mjs) that still
+terminated their shared-port server with kill() without awaiting the child
+exit. Both now use the common stopServer() exit barrier. The same run also
+reported a transient RFU netplay bind collision on its randomized port; the
+engine teardown is already awaited, so that failure needs a clean rerun before
+attributing it to a code defect.
+
 ### GB-Link firmware 3.0 (in progress, not on this branch yet)
 
 The GB-Link host software now requires adapter firmware 3.0.0: Celio-Client
