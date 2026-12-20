@@ -20,7 +20,7 @@
 //   node test_celio_4p.mjs <build>
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { sleep, startServer } from './celio_harness.mjs';
+import { sleep, startServer, stopServer } from './celio_harness.mjs';
 
 const out = path.resolve(process.argv[2]);
 const require = createRequire(path.join(out, 'node_modules', 'x.js'));
@@ -171,7 +171,7 @@ async function run(serverJs, lines) {
     check(`no exception (${e.message})`, false);
   } finally {
     for (const p of [...players, ...pair, intruder].filter(Boolean)) p.close();
-    server.kill();
+    await stopServer(server);
     await sleep(500);
   }
   if (fails) console.log(log.join('').split('\n').slice(-30).join('\n'));
