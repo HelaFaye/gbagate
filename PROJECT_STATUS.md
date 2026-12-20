@@ -43,13 +43,6 @@ PR #8 remains open; PR #12 remains draft. No merge to the platform branch
 has been made.
 
 
-### NovaBoot injected Thumb toolchain (20 December 2026)
-
-The emulator job's earlier missing-compiler defect is resolved on this branch: Clang is now installed. The next run, [50593967497](https://github.com/HelaFaye/gbagate/actions/runs/50593967497) on PR #8 head `d70968887d6bd42d359b7e99bbeeaa054f9a56af`, reached `make mgba-novaboot-native` after the emulator build, carrier/devkit boots, UART receive-timeout check, three-board QEMU checks, headless mGBA build and source-built Emerald ROM all succeeded. It then stopped during generated save-helper compilation because `ld.lld` was absent. The helper in `test/mgba/emerald.py::build_thumb` requires all four executables: `clang`, `ld.lld`, `llvm-nm` and `llvm-objcopy`.
-
-The workflow now installs the Ubuntu `clang`, `lld` and `llvm` packages and checks those four commands before emulator work. The diagnostic upload step is now non-fatal when the native regression has not produced its expected logs; it succeeded in run 50593967497 with no adapter logs to upload. That upload result is not a test pass. Re-run the full emulator job and verify the native two-player regression actually executes before interpreting any link or gameplay outcome. No battle/trade parity or physical hardware qualification is established by run 50593967497.
-
-
 ### GB-Link GBA MMO protocol adapter (19 December 2026)
 
 PR #11, which adds the GB-Link GBA MMO presence translator and loopback
