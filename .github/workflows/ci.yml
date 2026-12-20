@@ -424,6 +424,31 @@ jobs:
           mkdir -p build/ref
           cp build/pokeemerald/pokeemerald.sym build/ref/pokeemerald.sym
 
+      # Non-blocking diagnostic for the existing wired battle experiment.
+      # It must become a required parity gate only after link startup and the
+      # complete battle lifecycle pass reliably; preserve its log meanwhile.
+      - name: diagnose Emerald wired battle startup
+        id: emerald-battle-diagnostic
+        continue-on-error: true
+        timeout-minutes: 20
+        shell: bash
+        env:
+          EMERALD_ROM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.gba
+          POKEEMERALD_SYM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.sym
+        run: |
+          make mgba-shim
+          test/mgba/fetch_symbols.sh
+          python3 -I test/mgba/overworld_sync.py "$EMERALD_ROM" build/emerald-parity --battle 2>&1 | tee build/emerald-link-battle-diagnostic.log
+
+      - name: upload Emerald battle diagnostic
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: emerald-battle-diagnostic-${{ github.run_id }}
+          path: build/emerald-link-battle-diagnostic.log
+          if-no-files-found: ignore
+          retention-days: 14
+
       # This is the first CI run of the resident NovaBoot agent on actual
       # Emerald code: mGBA cores, the native payload, and the QEMU hybrid board.
       # No ROM or generated save is uploaded as an Actions artifact.
