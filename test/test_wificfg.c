@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "wifi_cfg.h"
+#include "settings.h"
 
 static int g_fail = 0;
 
@@ -42,6 +43,7 @@ static void test_defaults(void) {
     check_str("no network by default", c.ssid, "");
     check_str("Celio-Client's own server", c.celio, WIFI_CELIO_DEFAULT);
     check("the default server is a valid URL", wifi_cfg_url_ok(c.celio), 1);
+    check_str("MMO server is unset until configured", c.mmo_url, "");
 }
 
 static void test_text_file(void) {
@@ -54,12 +56,14 @@ static void test_text_file(void) {
               "  password=hunter22  \r\n"
               "; a comment\r\n"
               "celio = ws://192.168.1.20:443\r\n"
-              "session = V1StGXR8_Z5jdHi6B-myT", &r);
+              "session = V1StGXR8_Z5jdHi6B-myT\r\n"
+              "mmo = wss://world.example/game/v1", &r);
     check_str("BOM, CRLF, upper-case key: ssid", c.ssid, "Home Network");
     check_str("spaces trimmed around the value", c.pass, "hunter22");
     check_str("a local server", c.celio, "ws://192.168.1.20:443");
-    check_str("last line without a newline", c.session, "V1StGXR8_Z5jdHi6B-myT");
-    check("four keys taken", r.applied, 4);
+    check_str("session value", c.session, "V1StGXR8_Z5jdHi6B-myT");
+    check_str("raw MMO WebSocket endpoint", c.mmo_url, "wss://world.example/game/v1");
+    check("five keys taken", r.applied, 5);
     check("nothing wrong", r.unknown + r.rejected, 0);
     check("no bad line", r.first_bad, 0);
 
@@ -86,6 +90,10 @@ static void test_text_mistakes(void) {
     check("typo'd keys and a line without '=' are unknown", r.unknown, 3);
     check("bad values are rejected", r.rejected, 3);
     check("the first bad line is 2", r.first_bad, 2);
+    parse(&c, "mmo=http://world.example/mmo\n", &r);
+    check_str("non-WebSocket MMO URL is refused", c.mmo_url, "");
+    check("invalid MMO URL is reported", r.rejected, 1);
+    check("the invalid MMO URL is on line 1", r.first_bad, 1);
 
     char ssid[64];
     memset(ssid, 'a', 33);
@@ -154,23 +162,41 @@ static void test_url_split(void) {
     check("host too long", wifi_url_split("ws://abcdefgh", &tls, host, 8, &port, path, sizeof path), 0);
     check("path too long", wifi_url_split("ws://h/abc", &tls, host, sizeof host, &port, path, 40), 0);
     check("not a ws URL", wifi_url_split("https://h", &tls, host, sizeof host, &port, path, sizeof path), 0);
+
+    check("raw wss endpoint", wifi_ws_url_split("wss://world.example:8443/mmo/v1?room=abc",
+          &tls, host, sizeof host, &port, path, sizeof path), 1);
+    check("raw endpoint TLS", tls, 1);
+    check_str("raw endpoint host", host, "world.example");
+    check("raw endpoint port", port, 8443);
+    check_str("raw endpoint path and query preserved", path, "/mmo/v1?room=abc");
+    check("raw endpoint defaults to /", wifi_ws_url_split("ws://10.0.0.2",
+          &tls, host, sizeof host, &port, path, sizeof path) && strcmp(path, "/") == 0, 1);
+    check("raw endpoint query gets a slash", wifi_ws_url_split("wss://host?token=abc",
+          &tls, host, sizeof host, &port, path, sizeof path) && strcmp(path, "/?token=abc") == 0, 1);
+    check("raw endpoint rejects a fragment", wifi_ws_url_split("wss://host/mmo#frag",
+          &tls, host, sizeof host, &port, path, sizeof path), 0);
+    check("raw endpoint rejects userinfo", wifi_ws_url_split("wss://user@host/mmo",
+          &tls, host, sizeof host, &port, path, sizeof path), 0);
 }
 
 static void test_form(void) {
     wifi_cfg_t c;
     wifi_parse_t r;
     wifi_cfg_defaults(&c);
-    form(&c, "ssid=Caf%C3%A9+Wi-Fi&password=p%40ss+word&celio=wss%3A%2F%2Fx.org&session=", &r);
+    form(&c, "ssid=Caf%C3%A9+Wi-Fi&password=p%40ss+word&celio=wss%3A%2F%2Fx.org&session=&mmo=wss%3A%2F%2Fworld.example%2Fmmo", &r);
     check_str("+ is a space, %XX a byte (UTF-8 kept)", c.ssid, "Caf\xC3\xA9 Wi-Fi");
     check_str("password decoded", c.pass, "p@ss word");
     check_str("server decoded", c.celio, "wss://x.org");
     check_str("an empty session: create one", c.session, "");
-    check("four fields", r.applied, 4);
+    check_str("MMO WebSocket endpoint saved", c.mmo_url, "wss://world.example/mmo");
+    check("five fields", r.applied, 5);
 
     form(&c, "ssid=Caf%C3%A9+Wi-Fi&password=&hotspot_password=", &r);
     check_str("an empty password box keeps the password", c.pass, "p@ss word");
     form(&c, "password=&clear_password=1", &r);
     check_str("clear_password empties it", c.pass, "");
+    form(&c, "mmo=", &r);
+    check_str("empty MMO field disables the optional transport", c.mmo_url, "");
 
     form(&c, "ssid=a%2", &r);
     check("a truncated escape is rejected", r.rejected, 1);
@@ -195,11 +221,27 @@ static void test_blob(void) {
     strcpy(a.pass, "hunter22");
     strcpy(a.session, "abc");
     strcpy(a.ap_pass, "12345678");
+    strcpy(a.mmo_url, "wss://world.example/mmo");
     uint8_t buf[WIFI_CFG_BLOB_MAX];
     size_t n = wifi_cfg_pack(&a, buf, sizeof buf);
     check("packs", n > 0, 1);
     check("round trip", wifi_cfg_unpack(&b, buf, n), 1);
     check("... identical", memcmp(&a, &b, sizeof a), 0);
+
+    /* Read the old five-string NVS blob without clearing saved Wi-Fi. */
+    size_t legacy_end = 5;
+    for (size_t i = 0; i < 5; i++) legacy_end += 1 + buf[legacy_end];
+    uint8_t legacy[WIFI_CFG_BLOB_MAX];
+    memcpy(legacy, buf, legacy_end);
+    legacy[4] = 1;
+    uint32_t crc = settings_crc32(legacy, legacy_end);
+    legacy[legacy_end++] = (uint8_t)crc;
+    legacy[legacy_end++] = (uint8_t)(crc >> 8);
+    legacy[legacy_end++] = (uint8_t)(crc >> 16);
+    legacy[legacy_end++] = (uint8_t)(crc >> 24);
+    check("version-1 blob remains readable", wifi_cfg_unpack(&b, legacy, legacy_end), 1);
+    check_str("version-1 MMO URL defaults empty", b.mmo_url, "");
+    check_str("version-1 SSID is retained", b.ssid, "Net");
 
     /* every field at its longest still fits the blob */
     memset(a.ssid, 's', WIFI_SSID_MAX); a.ssid[WIFI_SSID_MAX] = '\0';
@@ -208,6 +250,8 @@ static void test_blob(void) {
     memset(a.celio + 6, 'c', WIFI_URL_MAX - 6); a.celio[WIFI_URL_MAX] = '\0';
     memset(a.session, 'x', WIFI_SESSION_MAX); a.session[WIFI_SESSION_MAX] = '\0';
     memset(a.ap_pass, 'b', WIFI_PASS_MAX); a.ap_pass[WIFI_PASS_MAX] = '\0';
+    strcpy(a.mmo_url, "wss://");
+    memset(a.mmo_url + 6, 'm', WIFI_URL_MAX - 6); a.mmo_url[WIFI_URL_MAX] = '\0';
     n = wifi_cfg_pack(&a, buf, sizeof buf);
     check("the longest config fits WIFI_CFG_BLOB_MAX", n > 0, 1);
     check("... and round-trips", wifi_cfg_unpack(&b, buf, n) && memcmp(&a, &b, sizeof a) == 0, 1);
@@ -243,6 +287,7 @@ static void test_page(void) {
     strcpy(c.ssid, "<script>alert(1)</script>");
     strcpy(c.pass, "hunter22secret");
     strcpy(c.session, "abc");
+    strcpy(c.mmo_url, "wss://world.example/mmo");
     wifi_page_t pg = { "on \"Home\" at 192.168.1.7", "Saved. Joining now.", "V1StGXR8_Z5jdHi6B-myT" };
     size_t n = wifi_setup_html(html, sizeof html, &c, &pg);
     check("the page fits WIFI_PAGE_MAX", n > 0, 1);
@@ -257,7 +302,7 @@ static void test_page(void) {
     check("every key the parser takes is a field",
           strstr(html, "name=\"ssid\"") && strstr(html, "name=\"password\"") &&
           strstr(html, "name=\"celio\"") && strstr(html, "name=\"session\"") &&
-          strstr(html, "name=\"hotspot_password\""), 1);
+          strstr(html, "name=\"hotspot_password\"") && strstr(html, "name=\"mmo\""), 1);
     check("posts to /save", strstr(html, "action=\"/save\"") != NULL, 1);
     check("a short buffer gives 0", wifi_setup_html(html, 200, &c, &pg), 0);
     c.pass[0] = '\0';
@@ -271,6 +316,7 @@ static void test_page(void) {
     memset(c.session, '<', WIFI_SESSION_MAX); c.session[WIFI_SESSION_MAX] = '\0';
     memset(c.pass, 'x', 20); c.pass[20] = '\0';
     strcpy(c.ap_pass, "12345678");
+    memset(c.mmo_url, '&', WIFI_URL_MAX); c.mmo_url[WIFI_URL_MAX] = '\0';
     wifi_page_t big = { c.celio, c.celio, c.session };
     check("the worst case still fits", wifi_setup_html(html, sizeof html, &c, &big) > 0, 1);
 }
