@@ -497,6 +497,10 @@ class GblinkMmoGateway:
             if session["authenticated"]:
                 try:
                     outgoing = strip_remote_interaction(payload)
+                    if not outgoing:
+                        # A payload containing only a synthetic interaction
+                        # id has no position or game action left to forward.
+                        continue
                 except ProtobufError:
                     # Malformed payloads are left to the original GB-Link
                     # server; do not let presence parsing change gameplay.

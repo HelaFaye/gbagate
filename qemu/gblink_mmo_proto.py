@@ -201,6 +201,11 @@ def strip_remote_interaction(payload):
             if padding == 3 or not parse_data or parse_data[-1] != 0:
                 raise
             parse_data = parse_data[:-1]
+    # If the reserved interaction id was the only protobuf field, return
+    # empty so the gateway drops this malformed no-position update instead
+    # of letting GB-Link interpret absent x/y as its default coordinates.
+    if not output:
+        return b""
     # Preserve the original serial-word padding after filtering.
     output.extend(data[len(parse_data):])
     return bytes(output)

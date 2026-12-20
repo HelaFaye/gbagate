@@ -219,12 +219,13 @@ class GblinkMmoGatewayTests(unittest.IsolatedAsyncioTestCase):
         finally:
             await other.close()
 
-    async def test_incomplete_position_does_not_restore_synthetic_interaction_id(self):
+    async def test_interaction_only_payload_is_dropped_instead_of_resetting_player_position(self):
         await self.login()
-        payload = field(4, REMOTE_OBJECT_BASE | 9)
-        await self.client.send_binary(payload)
+        await self.client.send_binary(field(4, REMOTE_OBJECT_BASE | 9))
+        valid = player_status(240, 256, 1)
+        await self.client.send_binary(valid)
         proxied = await asyncio.wait_for(self.fake_game.incoming.get(), 2)
-        self.assertEqual(proxied, b"")
+        self.assertEqual(proxied, valid)
 
     async def test_remote_avatar_interaction_id_is_removed_but_game_fields_survive(self):
         await self.login()
