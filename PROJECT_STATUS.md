@@ -1,5 +1,31 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
+### GB-Link GBA MMO protocol adapter (19 December 2026)
+
+A protocol-only compatibility layer is in progress on
+feat/gblink-mmo-protocol-adapter-20261219. The external contract was checked
+against GB-Link/gba-mmo@7b7e69eff8f65a5517af75a61daacc78734836a9
+(11 November 2026): the browser WebSocket client uses text control messages
+(login~~ / create~~) and binary nanopb-compatible PlayerStatus /
+ServerUpdate protobuf messages; the GBA bridge carries those payloads to
+the ROM in 32-bit SIO words. This is distinct from GBAGate's board-to-server
+SLIP/MMO v1 protocol.
+
+qemu/gblink_mmo_proto.py translates only the shared player-presence subset:
+player position/direction to MN_STATE, MN_PLAYER / MN_GONE back to remote
+WorldObject entries, and MN_PLACE to an authoritative position correction.
+Existing GB-Link protobuf updates are forwarded unchanged by the intended
+gateway, so inventory, skills, NPCs, resources, banking, account and
+interaction semantics remain owned by the GB-Link game server. The default
+GB-Link map bindings are isolated under group 0xFE; cross-game map sharing
+requires explicit, verified coordinate/map bindings.
+
+The deterministic wire-translation checks are part of make as
+gblink-mmo-test. This is not yet a WebSocket proxy/gateway, production
+authentication integration, a live-server test, or proof of end-to-end game
+operation. The adapter deliberately does not accept or validate account
+tokens. See doc/MMO.md, “GB-Link GBA MMO protocol adapter”.
+
 ## Status, 20 December 2026
 
 What is under way, what is proven, and what waits on what. Newest first.

@@ -1310,3 +1310,73 @@ a server it does not run.
 
 This comes after the 250-player tests and the audit, which will show which
 activities players actually use, so those are covered first.
+
+
+## GB-Link GBA MMO protocol adapter
+
+The GB-Link GBA MMO application is a separate game and transport from the
+Emerald NovaBoot client. The checked upstream contract is
+GB-Link/gba-mmo@7b7e69eff8f65a5517af75a61daacc78734836a9 (11 November 2026),
+a public fork of maciel310/gba-mmo. Its web client uses the WebSocket
+protocol in web/src/services/WsClient.js: text control messages
+(login~~ / create~~) and binary protobuf messages. The browser bridge
+(web/src/services/Bridge.js) carries PlayerStatus bytes from the GBA and
+ServerUpdate bytes to it, framed on the GBA side as 32-bit words with
+0xBEEF length and 0xDEADBEEF terminator markers.
+
+This is not our MMO v1 wire format. Our board-side WebSocket transport uses
+binary SLIP frames containing MN_HELLO, MN_STATE, MN_WELCOME,
+MN_PLAYER, MN_GONE and MN_PLACE. Reusing the existing NovaBoot serial
+agent for this game would therefore be incorrect: the GBA MMO ROM has its
+own 32-bit SIO slave protocol and its own protobuf data model.
+
+### Translation contract
+
+qemu/gblink_mmo_proto.py implements the protocol boundary without copying
+upstream code. Its supported subset is:
+
+| GB-Link GBA MMO | MMO v1 | Adapter behavior |
+|---|---|---|
+| PlayerStatus.x, .y, .direction | MN_STATE | Convert pixel coordinates to MMO tile coordinates and map direction |
+| MN_WELCOME | local adapter state | Retain the server-assigned player id |
+| MN_PLAYER | ServerUpdate.world_object | Add a remote player sprite |
+| MN_GONE | ServerUpdate.removed_world_object_ids | Remove the corresponding remote sprite |
+| MN_PLACE | ServerUpdate.player_status | Return an authoritative position correction |
+
+The upstream MapLocation enum is 1=LUMBER_RIDGE, 2=VAR_ROCK,
+3=TOWN. The default binding uses MMO map group 0xFE with the same map
+number, so these locations cannot accidentally collide with Emerald map IDs.
+Callers may supply explicit (group, map, x_offset, y_offset) bindings after
+verifying the intended shared map and coordinate origin. The default
+coordinate scale is 16 pixels per MMO tile, matching the 15-by-10 tile
+screen model used by the Emerald server. GB-Link directions map as
+UP to NORTH, DOWN to SOUTH, LEFT to WEST, RIGHT to EAST. Remote sprites use
+the upstream player sprite IDs (0, 16, 32, 48) and TALL_16x32.
+
+The upstream game bridge caps each protobuf ServerUpdate at 508 bytes.
+The adapter sends presence as a separate additive ServerUpdate rather than
+rewriting or truncating the original game update. It prioritizes nearby
+players and caps the remote-player set at the MMO v1 board limit of 15.
+
+### What this does not do yet
+
+This module is a tested protocol translator, not a running WebSocket proxy.
+A complete deployment gateway must preserve the upstream account flow
+(login~~ / create~~), authenticate tokens using the GB-Link account
+store, forward the original protobuf game messages unchanged, and connect
+the presence translator to a deployed MMO v1 service. It must not replace
+GB-Link's login with an unauthenticated success reply.
+
+The adapter does not translate inventories, skill progression, NPCs,
+resources, bank actions, dialogue, teleports, or GB-Link-specific object
+interaction. Those remain part of the original GB-Link game protocol. The
+current default map namespace is isolated; players from Emerald and GB-Link
+will not appear together until a verified map and coordinate binding is
+configured. The QEMU translator tests prove only protobuf/message conversion,
+not a live WebSocket session, physical 32-bit SIO, or an end-to-end game.
+
+Run the focused checks with:
+
+sh
+python3 -I qemu/test_gblink_mmo_proto.py
+make gblink-mmo-test

@@ -96,3 +96,5 @@ This branch adds Battle Chip Gate and GB-Link adapter behavior, RFU/AGB-015 radi
 - Enforce exclusive ownership of the ESP32-S3 radio across ONLINE, WIRELESS, SDR_RX, OFF, and FAULT states. A failed stop/cleanup is a hard barrier; do not start another owner while radio state is uncertain. Test partial startup, failed teardown, restoration, and reset/recovery paths.
 - Save-tool and firmware-update code must validate inputs, isolate secrets and user save data, and never rewrite source saves in tests. Use synthetic fixtures and authorized devices only.
 - Keep RF timing, analog levels, USB, and final GBA/AGB-015 interoperability as hardware evidence, not QEMU/host-test claims. Integrate deterministic host checks into the existing `.github/workflows/ci.yml`.
+
+- qemu/gblink_mmo_proto.py is a protocol-only translator for the GB-Link GBA MMO protobuf presence subset. It is not a production WebSocket gateway and must not synthesize account authentication. Preserve GB-Link's original login, game-state, inventory and interaction messages when a gateway is added; cross-game maps require explicit verified bindings.
