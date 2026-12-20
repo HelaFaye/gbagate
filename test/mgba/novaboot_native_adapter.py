@@ -145,12 +145,23 @@ def boot_native_payload(m, games, save, image, stats_addr):
         resume, stack, size = struct.unpack('<3I', g.c.read(REPORT + 4, 12))
         if resume != 0x080003CF or stack != 24 or size == 0:
             raise RuntimeError('core %d NovaBoot handoff invalid: %r' % (g.i, (resume, stack, size)))
-    for _ in range(3000):
-        if all('Title' in core_name(g.c) or 'MainMenu' in core_name(g.c) for g in games):
+    # Emerald's scripted intro does not advance to the title screen on its
+    # own until the game receives a fresh keypress. Pulse START (and release
+    # it on the next emulated frame) while each core is in MainCB2_Intro.
+    # MainCB2_Intro only consumes it after its palette fade is inactive.
+    for _ in range(600):
+        names = [core_name(g.c) for g in games]
+        if all('Title' in name or 'MainMenu' in name for name in names):
             break
-        m.run(1)
-    if not all('Title' in core_name(g.c) or 'MainMenu' in core_name(g.c) for g in games):
-        raise RuntimeError('not every Emerald reached its title screen: %s' % [core_name(g.c) for g in games])
+        keys = [E.START if name == 'MainCB2_Intro' else 0 for name in names]
+        m.run(1, keys)
+        m.run(1, [0] * len(games))
+    names = [core_name(g.c) for g in games]
+    if not all('Title' in name or 'MainMenu' in name for name in names):
+        states = [(g.i, name, g.c.r32(g.c.sym['gIntroFrameCounter']),
+                   g.c.r32(g.c.sym['gMain'] + 0x20),
+                   g.c.r16(g.c.sym['gMain'] + 0x2E)) for g, name in zip(games, names)]
+        raise RuntimeError('not every Emerald reached its title screen after intro START pulses: %r' % (states,))
     for g in games:
         for attempt in range(200):
             if core_name(g.c) == 'CB2_Overworld':

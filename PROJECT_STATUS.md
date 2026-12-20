@@ -1,47 +1,37 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
-### NovaBoot native Emerald save-install blocker (20 December 2026)
+### NovaBoot native Emerald startup gate (20 December 2026)
 
-The LLVM toolchain preflight now passes all four required commands:
-`clang`, `ld.lld`, `llvm-nm`, and `llvm-objcopy`. The two completed
-PR #8 emulator runs,
-[50646839888](https://github.com/HelaFaye/gbagate/actions/runs/50646839888)
+The mGBA multi-core ABI correction is verified at the save-restore stage.
+PR #8 runs
+[50648372053](https://github.com/HelaFaye/gbagate/actions/runs/50648372053)
 and
-[50646835919](https://github.com/HelaFaye/gbagate/actions/runs/50646835919),
-now isolate the native save-install failure: `savedataRestore` returned
-false for a 131,072-byte generated Emerald save, while the fresh target
-already exposed a 131,072-byte save clone. This is a restore rejection, not a
-read-back mismatch. Both runs report
-`libmgba-dev 0.10.2+dfsg-1.1build3` and resolve the ctypes shims to
-`libmgba.so.0.10`; the separate pinned headless executable remains
-mGBA `d58ea8a86f30598fbf3958585de3d33028535072`.
+[50648376191](https://github.com/HelaFaye/gbagate/actions/runs/50648376191),
+and PR #12 run
+[50648515302](https://github.com/HelaFaye/gbagate/actions/runs/50648515302),
+all passed generated-save installation and the NovaBoot stub's report /
+handoff validation. The previous failure in `m_savedata_put` disappeared
+after `test/mgba/mgba_multi.c` included the system library's generated
+`<mgba/flags.h>` before `core.h`; without it the conditional
+`struct mCore` function table was misaligned. The installed runtime is
+`libmgba-dev 0.10.2+dfsg-1.1build3` / `libmgba.so.0.10`.
 
-The failing call is made through `E.Multi` and
-`test/mgba/mgba_multi.c:m_savedata_put`. mGBA 0.10.2's upstream
-`_GBACoreSavedataRestore` uses `VFileMemChunk` and, with
-`writeback=false`, returns success after masking the save unless the
-VFile allocation fails. Code review found that `mgba_shim.c` includes the
-generated `<mgba/flags.h>` before `core.h`, but `mgba_multi.c` did not.
-That header supplies feature macros such as `USE_DEBUGGERS` which alter the
-conditional layout of `struct mCore`. The multi-core shim therefore risked
-reading a different function-table layout than the installed library. The
-multi-core translation unit now includes `mgba/flags.h` first, matching
-the single-core shim. This is the leading ABI diagnosis; it is not marked
-fixed until the new native regression passes.
+The next check failed because the harness waited 3,000 frames for the
+title screen without sending input. Emerald's `MainCB2_Intro` waits for a
+new keypress after its cinematic; the test only sent START/A after the
+title-screen assertion, so it could never satisfy that assertion by input.
+The harness now pulses START for one frame and releases it while each core
+is in `MainCB2_Intro`, then waits for the title/menu callback. On timeout it
+will report the intro counter, VBlank count and new-key state per core.
+This uses the game's normal intro-skip control; it does not patch ROM/game
+logic or bypass the native agent.
 
-The next gate is the rerun on the updated PR #8 head. If save restore passes,
-the test can proceed into NovaBoot payload startup, serial-port ownership
-handoff, and the QEMU board integration. Until then, these runs establish
-no native payload startup or gameplay-parity result. The old wired-battle
-diagnostic separately showed player 0's serial interrupt counter fixed at
-9 while player 1 advanced, with `receivedNothing=1`, `hwError=0`, and
-`lag=0`; PR #12 now captures the serial callback pointer, GBA `IE`,
-`IF`, `IME`, and interrupt-check state to distinguish callback/IRQ
-delivery failure from cable-transfer progress. The updated battle diagnostic
-is observational and has not yet produced a result.
-
-PR #8 remains open and non-draft. PR #12 remains open and draft, based on
-the latest PR #8 head. No merge to the platform branch has been made.
+The native payload report and return-to-ROM handoff have been observed, but
+the payload's sustained startup checks, serial-port ownership handoff to
+Emerald, board-through-QEMU connection and overworld integration remain
+unverified until the new CI run gets past the title screen. PR #8 remains
+open and non-draft. PR #12 remains a draft stacked on this branch. No
+platform-branch merge has been made.
 
 
 ### GB-Link GBA MMO protocol adapter (19 December 2026)
