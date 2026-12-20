@@ -83,9 +83,12 @@ class GbaMmoProtoTests(unittest.TestCase):
         remote = N.State(0xFE, 3, 5, 6, 1, 0, 0)
         adapter.handle_mmo_bytes(N.encode(N.PLAYER, pid=4, state=remote))
         adapter.handle_server_update(server_update(3))
-        _state, additions = adapter.handle_server_update(server_update(0))
+        state_frame, additions = adapter.handle_server_update(server_update(0))
         removed = [v for n, w, v in _iter_fields(additions[0]) if n == 10 and w == 0]
         self.assertEqual(removed, [REMOTE_OBJECT_BASE | 4])
+        self.assertIsNotNone(state_frame)
+        off_map = N.Reader().feed(state_frame)[0][1]["state"]
+        self.assertEqual((off_map.group, off_map.num), (0, 0))
 
     def test_player_status_rejects_malformed_or_missing_coordinates(self):
         with self.assertRaises(ProtobufError):

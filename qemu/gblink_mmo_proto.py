@@ -233,17 +233,22 @@ class GbaMmoAdapter:
         return self.map_bindings.get(self.map_id)
 
     def _local_state(self):
-        binding = self._binding()
-        if binding is None or self.position is None:
+        if self.position is None or self.map_id is None:
             return None
-        group, number, offset_x, offset_y = binding
+        binding = self._binding()
         status = self.position
+        facing = _GBLINK_TO_FACING[status.direction]
+        if binding is None:
+            # Move the client out of its previous world/map. Leaving its old
+            # state in the shared server would leave a stale remote figure.
+            return N.State(0, 0, 0, 0, facing, 0, 0)
+        group, number, offset_x, offset_y = binding
         scale = self.pixels_per_tile
         return N.State(
             group, number,
             status.x // scale + offset_x,
             status.y // scale + offset_y,
-            _GBLINK_TO_FACING[status.direction],
+            facing,
             0, 0
         )
 
@@ -354,7 +359,7 @@ class GbaMmoAdapter:
         """
         map_id = decode_server_update_map(payload)
         if map_id is not None:
-            self.map_id = map_id or None
+            self.map_id = map_id
         state_frame = self._state_frame_if_changed()
         additions = []
         presence = self._presence_update()
