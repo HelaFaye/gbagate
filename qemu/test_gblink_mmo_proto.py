@@ -81,6 +81,7 @@ class GbaMmoProtoTests(unittest.TestCase):
         adapter = GbaMmoAdapter()
         adapter.handle_mmo_bytes(N.encode(N.WELCOME, pid=4, maxp=16))
         adapter.handle_server_update(server_update(3))
+        adapter.handle_player_status(player_status(80, 96, 1))
         remote = N.State(0xFE, 3, 5, 6, 1, 0, 0)
         adapter.handle_mmo_bytes(N.encode(N.PLAYER, pid=2, state=remote))
         adapter.handle_server_update(server_update(3))
