@@ -1378,7 +1378,7 @@ interaction. Those remain part of the original GB-Link game protocol. The
 current default map namespace is isolated; players from Emerald and GB-Link
 will not appear together until a verified map and coordinate binding is
 configured. If the upstream map is unknown or has no binding, the adapter
-moves that player to a per-player synthetic map (group 0xFF) so it cannot
+moves that player to a per-player synthetic map (group 0xFF (reserved; explicit map bindings cannot use it)) so it cannot
 remain visible at its previous location. The gateway allocates unique
 synthetic map numbers for active sessions, including view-mode deployments
 where the server assigns every board the same self id. The QEMU tests prove

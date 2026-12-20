@@ -107,6 +107,8 @@ class GbaMmoProtoTests(unittest.TestCase):
 
     def test_default_maps_are_isolated_and_configurable(self):
         self.assertEqual(DEFAULT_MAP_BINDINGS[1], (0xFE, 1, 0, 0))
+        with self.assertRaises(ValueError):
+            GbaMmoAdapter({3: (0xFF, 1, 0, 0)})
         adapter = GbaMmoAdapter({3: (1, 0, 4, -2)})
         frame = adapter.handle_server_update(server_update(3))[0]
         self.assertIsNone(frame)

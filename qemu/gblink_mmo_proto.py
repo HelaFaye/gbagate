@@ -273,6 +273,8 @@ class GbaMmoAdapter:
             group, number, offset_x, offset_y = (int(v) for v in binding)
             if not 0 <= group <= 255 or not 0 <= number <= 255:
                 raise ValueError("MMO map group and number must be bytes")
+            if group == OFF_MAP_GROUP:
+                raise ValueError("MMO map group 0xFF is reserved for unmapped sessions")
             if (group, number) in reverse:
                 raise ValueError("each GB-Link map must bind to a distinct MMO map")
             reverse.add((group, number))

@@ -2,8 +2,8 @@
 
 ### GB-Link GBA MMO protocol adapter (19 December 2026)
 
-A protocol-only compatibility layer is in progress on
-feat/gblink-mmo-protocol-adapter-20261219. The external contract was checked
+The protobuf presence adapter and loopback WebSocket gateway are in progress
+on feat/gblink-mmo-protocol-adapter-20261219. The external contract was checked
 against GB-Link/gba-mmo@7b7e69eff8f65a5517af75a61daacc78734836a9
 (11 November 2026): the browser WebSocket client uses text control messages
 (login~~ / create~~) and binary nanopb-compatible PlayerStatus /
