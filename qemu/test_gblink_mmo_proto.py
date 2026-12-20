@@ -204,10 +204,13 @@ class GbaMmoProtoTests(unittest.TestCase):
         self.assertEqual(len(nested_fields(repeated[-1], 4)) if repeated else 0, 0)
 
         self.assertIsNone(adapter.handle_player_status(player_status(80, 96, 1)))
-        corrected = adapter.handle_player_status(player_status(96, 96, 1))
+        # Facing may change while the authoritative tile correction is
+        # being applied; the epoch is about the tile, not the direction.
+        corrected = adapter.handle_player_status(player_status(96, 96, 4))
         decoded = N.Reader().feed(corrected)[0][1]
         self.assertEqual(decoded["epoch"], 7)
         self.assertEqual((decoded["state"].x, decoded["state"].y), (6, 6))
+        self.assertEqual(decoded["state"].facing, 4)
         self.assertIsNone(adapter.pending_correction)
 
     def test_remote_player_limit_and_payload_size(self):

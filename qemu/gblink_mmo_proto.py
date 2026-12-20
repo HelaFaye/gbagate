@@ -340,8 +340,7 @@ class GbaMmoAdapter:
             expected = self.pending_correction
             if self.map_id != self.pending_map_id:
                 self._clear_pending_correction()
-            elif (status.x, status.y, status.direction) != (
-                    expected.x, expected.y, expected.direction):
+            elif (status.x, status.y) != (expected.x, expected.y):
                 # This may be an in-flight pre-correction step. Do not let it
                 # clear the server's put-back state or overwrite the old tile.
                 return None
