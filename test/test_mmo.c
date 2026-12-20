@@ -389,7 +389,7 @@ static void test_map_change_mid_frame(void) {
 
     mmo_state_t old_peer = { .group = 0, .num = 9, .x = 12, .y = 13, .facing = 3 };
     tell(&r, 1, old_peer);
-    check("old-map spawn is queued", r.qn, 1);
+    check("old-map spawn and facing commands are queued", r.qn, 2);
 
     mmo_state_t lab = { .group = 1, .num = 4, .x = 6, .y = 8, .facing = 1 };
     agent_warp(&a, lab.group, lab.num, lab.x, lab.y);
@@ -401,6 +401,7 @@ static void test_map_change_mid_frame(void) {
         board_word = mmo_relay_word(&r, agent_word(&a));
         agent_hear(&a, board_word);
     }
+    check("the in-flight old-map frame is the spawn", (r.out[0] >> 4) & 0x0Fu, MMO_SPAWN);
     check("only the old-map spawn checksum remains", r.out_n - r.out_i, 1);
     const uint16_t expected_check = r.out[r.out_i];
     board_word = mmo_relay_word(&r, agent_word(&a)); /* map changes on its checksum */
