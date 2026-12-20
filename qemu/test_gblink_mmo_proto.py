@@ -63,15 +63,29 @@ class GbaMmoProtoTests(unittest.TestCase):
         status = decode_player_status(field(1, 8) + field(2, 16))
         self.assertEqual(status.direction, 0)
 
-    def test_unknown_direction_is_rendered_right_but_place_uses_right_enum(self):
+    def test_unknown_direction_falls_back_right_and_place_uses_right_enum(self):
         adapter = GbaMmoAdapter()
         adapter.handle_server_update(server_update(3))
+        frame = adapter.handle_player_status(field(1, 8) + field(2, 16))
+        local = N.Reader().feed(frame)[0][1]["state"]
+        self.assertEqual(local.facing, 4)
+
         adapter.handle_mmo_bytes(N.encode(
             N.PLACE, state=N.State(0xFE, 3, 7, 9, 4, 0, 0)
         ))
         _state, additions = adapter.handle_server_update(server_update(3))
         correction = decode_player_status(nested_fields(additions[-1], 4)[0])
         self.assertEqual(correction.direction, 4)
+
+    def test_unknown_map_removes_previously_visible_remote_players(self):
+        adapter = GbaMmoAdapter()
+        adapter.handle_server_update(server_update(3))
+        remote = N.State(0xFE, 3, 5, 6, 1, 0, 0)
+        adapter.handle_mmo_bytes(N.encode(N.PLAYER, pid=4, state=remote))
+        adapter.handle_server_update(server_update(3))
+        _state, additions = adapter.handle_server_update(server_update(0))
+        removed = [v for n, w, v in _iter_fields(additions[0]) if n == 10 and w == 0]
+        self.assertEqual(removed, [REMOTE_OBJECT_BASE | 4])
 
     def test_player_status_rejects_malformed_or_missing_coordinates(self):
         with self.assertRaises(ProtobufError):
