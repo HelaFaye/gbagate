@@ -1349,9 +1349,11 @@ number, so these locations cannot accidentally collide with Emerald map IDs.
 Callers may supply explicit (group, map, x_offset, y_offset) bindings after
 verifying the intended shared map and coordinate origin. The default
 coordinate scale is 16 pixels per MMO tile, matching the 15-by-10 tile
-screen model used by the Emerald server. GB-Link directions map as UP to NORTH, DOWN to SOUTH, LEFT to WEST,
-RIGHT to EAST; the upstream UNKNOWN_DIRECTION default follows its own
-player sprite's right-facing fallback. Remote sprites use
+screen model used by the Emerald server. That intentionally quantizes GB-Link's
+8-pixel movement grid to the coarser shared tile model. GB-Link directions
+map as UP to NORTH, DOWN to SOUTH, LEFT to WEST, RIGHT to EAST; the upstream
+UNKNOWN_DIRECTION default follows its own player sprite's right-facing
+fallback, while corrections use the explicit RIGHT enum. Remote sprites use
 the upstream player sprite IDs (0, 16, 32, 48) and TALL_16x32.
 
 The upstream game bridge caps each protobuf ServerUpdate at 508 bytes.

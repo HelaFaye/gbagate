@@ -63,6 +63,16 @@ class GbaMmoProtoTests(unittest.TestCase):
         status = decode_player_status(field(1, 8) + field(2, 16))
         self.assertEqual(status.direction, 0)
 
+    def test_unknown_direction_is_rendered_right_but_place_uses_right_enum(self):
+        adapter = GbaMmoAdapter()
+        adapter.handle_server_update(server_update(3))
+        adapter.handle_mmo_bytes(N.encode(
+            N.PLACE, state=N.State(0xFE, 3, 7, 9, 4, 0, 0)
+        ))
+        _state, additions = adapter.handle_server_update(server_update(3))
+        correction = decode_player_status(nested_fields(additions[-1], 4)[0])
+        self.assertEqual(correction.direction, 4)
+
     def test_player_status_rejects_malformed_or_missing_coordinates(self):
         with self.assertRaises(ProtobufError):
             decode_player_status(field(1, 20))

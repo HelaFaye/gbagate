@@ -34,7 +34,7 @@ REMOTE_OBJECT_BASE = 0x80000000
 # GB-Link Direction enum -> our mmo_state facing:
 # UP=1, DOWN=2, LEFT=3, RIGHT=4; ours: SOUTH=1, NORTH=2, WEST=3, EAST=4.
 _GBLINK_TO_FACING = {0: 4, 1: 2, 2: 1, 3: 3, 4: 4}
-_FACING_TO_GBLINK = {v: k for k, v in _GBLINK_TO_FACING.items()}
+_FACING_TO_GBLINK = {2: 1, 1: 2, 3: 3, 4: 4}
 _SPRITE_BY_FACING = {2: 0, 1: 16, 3: 32, 4: 48}
 
 
