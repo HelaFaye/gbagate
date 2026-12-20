@@ -59,11 +59,15 @@ class GbaMmoProtoTests(unittest.TestCase):
         status = decode_player_status(player_status(-8, 256, 3, field(31, 1234)))
         self.assertEqual((status.x, status.y, status.direction), (-8, 256, 3))
 
+    def test_unspecified_direction_uses_upstream_default_sprite_direction(self):
+        status = decode_player_status(field(1, 8) + field(2, 16))
+        self.assertEqual(status.direction, 0)
+
     def test_player_status_rejects_malformed_or_missing_coordinates(self):
         with self.assertRaises(ProtobufError):
             decode_player_status(field(1, 20))
         with self.assertRaises(ProtobufError):
-            decode_player_status(player_status(20, 20, 0))
+            decode_player_status(player_status(20, 20, 5))
         with self.assertRaises(ProtobufError):
             decode_player_status(bytes_field(1, b"wrong-wire"))
 

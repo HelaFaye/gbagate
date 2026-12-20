@@ -33,7 +33,7 @@ REMOTE_OBJECT_BASE = 0x80000000
 
 # GB-Link Direction enum -> our mmo_state facing:
 # UP=1, DOWN=2, LEFT=3, RIGHT=4; ours: SOUTH=1, NORTH=2, WEST=3, EAST=4.
-_GBLINK_TO_FACING = {1: 2, 2: 1, 3: 3, 4: 4}
+_GBLINK_TO_FACING = {0: 4, 1: 2, 2: 1, 3: 3, 4: 4}
 _FACING_TO_GBLINK = {v: k for k, v in _GBLINK_TO_FACING.items()}
 _SPRITE_BY_FACING = {2: 0, 1: 16, 3: 32, 4: 48}
 
@@ -150,8 +150,12 @@ def decode_player_status(payload):
 def decode_server_update_map(payload):
     """Return upstream ServerUpdate.currentMap, or None when absent/unknown."""
     fields = _single_varints(payload, {6})
-    if 6 not in fields or fields[6] not in DEFAULT_MAP_BINDINGS:
+    if 6 not in fields:
         return None
+    if fields[6] == 0:
+        return 0
+    if fields[6] not in DEFAULT_MAP_BINDINGS:
+        raise ProtobufError("ServerUpdate has an unsupported MapLocation")
     return fields[6]
 
 
@@ -350,7 +354,7 @@ class GbaMmoAdapter:
         """
         map_id = decode_server_update_map(payload)
         if map_id is not None:
-            self.map_id = map_id
+            self.map_id = map_id or None
         state_frame = self._state_frame_if_changed()
         additions = []
         presence = self._presence_update()
