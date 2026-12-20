@@ -1,5 +1,35 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
+### Pokémon Gen III multiplayer feature-parity track (19 December 2026)
+
+Feature parity with Pokémon Emerald's existing multiplayer facilities is now
+the first gameplay milestone. Persistent MMO progression, custom maps, large
+crowds and new server-owned gameplay are deferred until the original Emerald
+multiplayer feature set is exercised end-to-end.
+
+The baseline and ordered acceptance gates are in `doc/MMO.md`, “Feature-parity
+gate”. It covers the Cable Club and Wireless Club separately: Union Room
+social features, trade, single/double/four-player battles, record mixing,
+Berry Crush, Pokéblock blending, Link Contests and Wireless minigames, with
+their original player-count and transport restrictions.
+
+Current evidence is narrower than parity: two-player Wireless Union Room
+discovery/avatar rendering, four-player Multi-Play link-player exchange,
+shared-overworld movement/map transitions/dialog, and serial-port ownership
+handoff have tests. The two-player battle experiment in
+`test/mgba/overworld_sync.py --battle` has not passed its link startup
+sequence and is not a completed feature. Trade, double battle, four-player
+Multi Battle, record mixing, cooperative activities and complete Union Room
+social actions have no end-to-end acceptance tests yet.
+
+The first implementation gate is to make the native agent yield the serial
+port correctly and complete Emerald's own link trade/battle flows. Only after
+those are reliable should the remaining Cable Club and Wireless Club
+activities be added. The current native-agent PR test covers overworld and
+port ownership; it does not establish multiplayer feature parity. The exact
+ROM build, mGBA runtime, board-through-QEMU integration and physical GBA
+qualification remain separate evidence levels.
+
 ### GB-Link GBA MMO protocol adapter (19 December 2026)
 
 PR #11, which adds the GB-Link GBA MMO presence translator and loopback
