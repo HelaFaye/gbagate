@@ -464,6 +464,22 @@ class GbaMmoAdapter:
                     map_id != self.pending_map_id):
                 self._clear_pending_correction()
             self.map_id = map_id
+
+        # GB-Link sets ServerUpdate.player_status on initial login and
+        # authoritative teleports. It is absent on ordinary movement ticks.
+        for number, wire, value in _iter_fields(payload):
+            if number == 4 and wire == 2:
+                authoritative = decode_player_status(value)
+                if self.position is not None:
+                    fields = _single_varints(value, {1, 2, 3})
+                    if 3 not in fields:
+                        authoritative = PlayerStatus(
+                            authoritative.x, authoritative.y,
+                            self.position.direction
+                        )
+                self.position = authoritative
+                break
+
         state_frame = (None if self.pending_correction is not None
                        else self._state_frame_if_changed())
         additions = []

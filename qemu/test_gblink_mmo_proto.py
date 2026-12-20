@@ -111,6 +111,21 @@ class GbaMmoProtoTests(unittest.TestCase):
         self.assertEqual((decoded.group, decoded.num), (1, 0))
         self.assertEqual((decoded.x, decoded.y, decoded.facing), (19, 6, 2))
 
+    def test_authoritative_server_position_seeds_login_and_map_teleport(self):
+        adapter = GbaMmoAdapter()
+        initial = server_update(3) + bytes_field(4, player_status(240, 256, 1))
+        state_frame, _additions = adapter.handle_server_update(initial)
+        state = N.Reader().feed(state_frame)[0][1]["state"]
+        self.assertEqual((state.group, state.num, state.x, state.y, state.facing),
+                         (0xFE, 3, 15, 16, 2))
+
+        # Server position updates omit direction; preserve the last known one.
+        teleport = server_update(2) + bytes_field(4, field(1, 320) + field(2, 400))
+        state_frame, _additions = adapter.handle_server_update(teleport)
+        state = N.Reader().feed(state_frame)[0][1]["state"]
+        self.assertEqual((state.group, state.num, state.x, state.y, state.facing),
+                         (0xFE, 2, 20, 25, 2))
+
     def test_player_state_and_remote_world_object_translation(self):
         adapter = GbaMmoAdapter()
         state_frame = adapter.handle_server_update(server_update(3))[0]

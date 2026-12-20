@@ -497,13 +497,19 @@ class GblinkMmoGateway:
             if session["authenticated"]:
                 try:
                     outgoing = strip_remote_interaction(payload)
-                    state_frame = session["adapter"].handle_player_status(outgoing)
-                    if state_frame is not None:
-                        await self._send_presence(session, state_frame)
                 except ProtobufError:
-                    # The original GB-Link server remains authoritative for
-                    # gameplay. A translation failure must not corrupt traffic.
+                    # Malformed payloads are left to the original GB-Link
+                    # server; do not let presence parsing change gameplay.
                     outgoing = payload
+                else:
+                    try:
+                        state_frame = session["adapter"].handle_player_status(outgoing)
+                        if state_frame is not None:
+                            await self._send_presence(session, state_frame)
+                    except ProtobufError:
+                        # Keep the filtered bytes: synthetic ids must not
+                        # reach GB-Link even if position parsing fails.
+                        pass
             await session["upstream"].send_binary(outgoing)
 
     async def _game_to_browser(self, session):

@@ -1425,8 +1425,17 @@ ServerUpdate first, then independent additive ServerUpdate messages for
 remote figures and server-issued corrections. Both stay within the 508-byte
 GBA receive payload limit.
 
+The default GB-Link map namespace (group 0xFE) is not present in the
+Emerald collision database. The shared MMO server therefore applies player
+occupancy checks to these clients but cannot validate GB-Link walls, one-way
+edges, or map-specific warp rules. The original GB-Link game continues to
+handle its own map movement; shared static collision validation requires
+verified GB-Link map data in the MMO server.
+
 The presence connection is opened only after a successful upstream login and
-is closed when that login is retried or the browser disconnects. The MMO v1
+is closed when that login is retried or the browser disconnects. If the MMO
+presence endpoint drops mid-session, GB-Link gameplay continues, but presence
+is not automatically reconnected until the player logs in again. The MMO v1
 presence service itself has no account authentication; do not expose its
 WebSocket endpoint publicly. Keep it private to the gateway (or behind
 network controls) and put the browser-facing gateway behind a managed TLS
