@@ -11,6 +11,11 @@
  *                  password = hunter22
  *                  celio    = wss://celio-server.up.railway.app
  *                  session  = V1StGXR8_Z5jdHi6B-myT
+ *                  mmo      = wss://your-server.example/mmo
+ *
+ *   The optional MMO URL is a raw WebSocket byte stream for the MMO v1 SLIP
+ *   protocol; it is separate from Celio's Socket.IO endpoint. No MMO server
+ *   is bundled or assumed to exist at this example address.
  *
  *   setup page a hotspot the board raises when it has no network (or on
  *              request), with a form at http://192.168.4.1/. For a phone.
@@ -42,9 +47,10 @@ extern "C" {
 typedef struct {
     char ssid[WIFI_SSID_MAX + 1];      /* empty: no network, hotspot only   */
     char pass[WIFI_PASS_MAX + 1];      /* empty: an open network            */
-    char celio[WIFI_URL_MAX + 1];      /* ws:// or wss://, never empty      */
+    char celio[WIFI_URL_MAX + 1];      /* Socket.IO URL for GB-Link Celio    */
     char session[WIFI_SESSION_MAX + 1];/* Celio session to join; empty: create one */
     char ap_pass[WIFI_PASS_MAX + 1];   /* the setup hotspot's; empty: open  */
+    char mmo_url[WIFI_URL_MAX + 1];    /* optional raw WebSocket URL for MMO */
 } wifi_cfg_t;
 
 void wifi_cfg_defaults(wifi_cfg_t *c);
@@ -60,7 +66,7 @@ typedef struct {
 /*
  * wifi.txt: "key = value" lines, '#' or ';' comments, blank lines, CRLF or
  * LF, an optional UTF-8 BOM, optional double quotes around a value. Keys are
- * ssid, password, celio, session and hotspot_password, in any case. A key
+ * ssid, password, celio, session, hotspot_password and mmo, in any case. A key
  * absent from the file keeps its value in *c, so a file with only a session
  * line changes only the session. An invalid value leaves the field as it was.
  */
@@ -74,8 +80,7 @@ void wifi_cfg_parse_text(wifi_cfg_t *c, const char *text, size_t len, wifi_parse
  */
 void wifi_cfg_parse_form(wifi_cfg_t *c, const char *body, size_t len, wifi_parse_t *res);
 
-/* Is this a URL the Celio client can open: ws:// or wss://, a host, and no
- * spaces? */
+/* Is this a ws:// or wss:// URL with a host and no spaces? */
 bool wifi_cfg_url_ok(const char *url);
 
 /*
@@ -87,12 +92,15 @@ bool wifi_cfg_url_ok(const char *url);
  */
 bool wifi_url_split(const char *url, bool *tls, char *host, size_t host_cap,
                     uint16_t *port, char *path, size_t path_cap);
+/* Split a raw ws(s) URL, preserving its endpoint path/query (no Socket.IO suffix). */
+bool wifi_ws_url_split(const char *url, bool *tls, char *host, size_t host_cap,
+                       uint16_t *port, char *path, size_t path_cap);
 
 /* A WPA2 passphrase: empty (open), 8-63 printable characters, or 64 hex. */
 bool wifi_cfg_pass_ok(const char *pass);
 
-/* Blob: magic, version, the five strings, CRC. Returns bytes, 0 if cap is short. */
-#define WIFI_CFG_BLOB_MAX 320
+/* Blob: magic, version, strings, CRC. Version 1 (five strings) remains readable. */
+#define WIFI_CFG_BLOB_MAX 448
 size_t wifi_cfg_pack(const wifi_cfg_t *c, uint8_t *buf, size_t cap);
 /* False, and *c at defaults, on a short, corrupt or foreign blob. */
 bool   wifi_cfg_unpack(wifi_cfg_t *c, const uint8_t *buf, size_t len);
@@ -118,7 +126,7 @@ typedef struct {
  * are never written into it (the boxes say "unchanged if empty"). Every
  * string is HTML-escaped. Returns the length, or 0 if cap is too small.
  */
-#define WIFI_PAGE_MAX 4096
+#define WIFI_PAGE_MAX 6144
 size_t wifi_setup_html(char *out, size_t cap, const wifi_cfg_t *c, const wifi_page_t *pg);
 
 #ifdef __cplusplus

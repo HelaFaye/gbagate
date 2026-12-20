@@ -94,6 +94,8 @@ jobs:
           make -C rom/novaboot
           make -C rom/novaboot clean && make -C rom/novaboot TOOLCHAIN=clang
       - run: make strict
+      - name: prove the WebSocket coalescing regression catches the old read size
+        run: python3 tools/mutants.py test/mutants/mmo_ws_server.json
       - run: make gblink-asan
 
   compat:
@@ -326,6 +328,7 @@ jobs:
             export IDF_CCACHE_ENABLE=1 CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=400M
           fi
           GBAGATE_BUILD_DIR="$PWD/build/hw-gate-carrier-touch-mgba" \
+          GBAGATE_MODEL_GBA_TEST=1 \
           GBAGATE_UART_BRIDGE=1 \
           GBAGATE_UART_TX_GPIO=37 \
           GBAGATE_UART_RX_GPIO=38 \

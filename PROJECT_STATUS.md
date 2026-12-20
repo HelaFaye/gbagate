@@ -1,8 +1,93 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
-## Status, 19 December 2026
+### GB-Link GBA MMO protocol adapter (19 December 2026)
+
+PR #11, which adds the GB-Link GBA MMO presence translator and loopback
+WebSocket gateway, merged on 19 December 2026 (Pacific time) as
+`c185a75625cbe7c1d194ad357a8ebca7920fdf6e` into
+`fix/qemu-model-gba-novaboot-20261219`; it did not merge to `main`.
+The external contract was checked against
+GB-Link/gba-mmo@7b7e69eff8f65a5517af75a61daacc78734836a9
+(11 November 2026): the browser WebSocket client uses text control messages
+(login~~ / create~~) and binary nanopb-compatible PlayerStatus /
+ServerUpdate protobuf messages; the GBA bridge carries those payloads to
+the ROM in 32-bit SIO words. This is distinct from GBAGate's board-to-server
+SLIP/MMO v1 protocol.
+
+qemu/gblink_mmo_proto.py translates only the shared player-presence subset:
+player position/direction to MN_STATE, MN_PLAYER / MN_GONE back to remote
+WorldObject entries, and MN_PLACE to an authoritative position correction.
+qemu/gblink_mmo_gateway.py proxies account-control text and original game
+protobuf messages to the existing GB-Link service; the presence translator
+adds remote avatars without replacing inventory, skills, NPC, resource,
+banking, or interaction semantics. The default
+GB-Link map bindings are isolated under group 0xFE; the gateway accepts
+repeatable explicit map/coordinate bindings for verified shared maps.
+
+The WebSocket gateway in `qemu/gblink_mmo_gateway.py` now proxies the original
+GB-Link account/game WebSocket protocol and opens a separate MMO v1 presence
+connection only after the upstream login reply is exactly `success`. The
+gateway does not forward account tokens to the presence server and filters
+only reserved synthetic-avatar interaction IDs that the original GB-Link
+server cannot resolve. Its end-to-end test uses a simulated GB-Link server and
+the existing MMO raw-WebSocket test server. It remains a loopback/development
+gateway; use a managed TLS reverse proxy for browser traffic and keep the
+unauthenticated MMO v1 endpoint private.
+
+The deterministic wire-translation and simulated gateway integration checks
+are part of make as gblink-mmo-test. PR #11's pull-request CI run
+`50586911756` passed on head `177138d6230096aa082c573758bba89adb5d9618`:
+host `make`, `make strict`, the WebSocket coalescing mutation regression,
+and `make gblink-asan`; compatibility; the QEMU/mGBA emulator integration
+(including two adapters in the shared overworld); RMT-link; and every hardware
+image build variant. The `mmo-crowd` job also passed its synthetic 60–8,000
+player matrix across no-latency, Wi-Fi, mobile, and bad-link profiles. Its
+artifact is `mmo-crowd-50586911756`; it tests the shared server and synthetic
+grid, not the GB-Link gateway's production capacity.
+
+At 8,000 simulated players, the crowd log reports 3.234–3.429 server seconds
+per simulated second across the four profiles. The nearest-player table was
+late in 0.0% (none), 4.2% (Wi-Fi), 12.5% (mobile), and 17.2% (bad-link)
+of samples; refused steps were 1.7%, 23.1%, 16.8%, and 7.7%, respectively.
+These are synthetic-load observations, not a real-world capacity guarantee.
+The gateway remains a development service: live GB-Link service compatibility
+and physical 32-bit SIO hardware have not been tested. The presence adapter
+does not accept or validate account tokens. See doc/MMO.md, “GB-Link GBA MMO
+protocol adapter”.
+
+## Status, 20 December 2026
 
 What is under way, what is proven, and what waits on what. Newest first.
+
+### MMO board transport and WebSocket test gateway (20 December 2026)
+
+PR #9, "Add configurable hardware MMO WebSocket transport", is merged at
+`e6d7f968bb5d173ba6d890d7a7314ffc330171c9` into
+`fix/qemu-model-gba-novaboot-20261219`; this did not merge the feature to
+`main`. Its pull-request CI run `50574441709` passed host, emulator,
+compatibility, hardware-image builds and the 60–8,000-player crowd test.
+Post-merge push and pull-request runs `50577210366` and `50577213801`
+were still running at this status update.
+
+PR #10, the stdlib raw-WebSocket test gateway, merged into this
+integration branch on 20 December 2026 at
+`9f99417d9c46831b3a1d6ecb53a5e02084ceb6d3`. Its final head
+`31487e2576abf024cb091d57183919bf68eac2fc` includes the coalesced-frame
+test fix for legal short socket reads. The gateway remains a loopback
+development/test harness, not a production MMO service.
+
+The Python gateway remains a stdlib-only loopback development/test service,
+not a production MMO server. Neither a live board-to-gateway connection nor
+physical ESP32-S3/GBA transport qualification has been performed. The MMO v1
+application protocol still lacks player authentication/identity binding.
+
+The first post-merge compatibility run after PR #10 exposed two additional
+Celio test cases (test_celio_4p.mjs and test_celio_mp4.mjs) that still
+terminated their shared-port server with kill() without awaiting the child
+exit. Both now use the common stopServer() exit barrier. The same run also
+reported a transient RFU netplay bind collision on its randomized port; the
+engine teardown is already awaited, so that failure needs a clean rerun before
+attributing it to a code defect.
 
 ### GB-Link firmware 3.0 (in progress, not on this branch yet)
 
@@ -91,17 +176,31 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   steps in a frame, over the relay's 32-command queue. Recommendation: keep
   steps, fold a figure's backlog into its newest position in the relay.
   `doc/MMO.md`, "Latency, and the crowd in CI".
-- NovaBoot native MMO agent and board sender (19 December 2026,
-  implementation on `feat/novaboot-board-sender-20261219`): the existing C
-  agent from `test/mgba/mmo_agent.py` is integrated into the resident
-  payload's overworld `callback1`, and hardware `mode_enter_novaboot()`
-  now stages `novaboot/novaboot.mb`, borrows its logo from a user-owned
-  root-level program, and sends it over the existing multiboot SPI path.
-  QEMU deliberately bypasses that hardware send. Runtime mGBA validation
-  is still ROM-dependent and not run in this session; the two-/four-player
-  adapter/crowd tests still inject the Python Task. Hardware sender,
-  physical cable, and production network transport remain unverified.
-  See `doc/MMO.md`, "Step 2, native MMO agent".
+- NovaBoot native MMO agent and board sender (19 December 2026, merged via
+  PRs #4-#6 into `feat/novaboot-native-agent-20261219`; not yet in `main`):
+  the existing C agent from `test/mgba/mmo_agent.py` is integrated into the
+  resident payload's overworld `callback1`. The ordinary hardware build
+  stages `novaboot/novaboot.mb`, borrows its logo from a user-owned root-level
+  program, and sends it over the multiboot SPI path. The two-adapter QEMU
+  regression uses `GBAGATE_MODEL_GBA_TEST=1`: its GBA model is attached over
+  UART1, so the test explicitly bypasses SPI multiboot and checks the relay /
+  server path only. Native payload runtime validation remains ROM-dependent;
+  the two-/four-player mGBA adapter/crowd tests still use the Python Task.
+  An optional hardware raw-WebSocket MMO v1 client is now present and is
+  separate from Celio Socket.IO; it requires a user-configured endpoint and
+  an independently deployed server. Neither it nor the SPI sender has been
+  tested on hardware, and no production server/endpoint is verified. See
+  `doc/MMO.md`, "Step 2, native MMO agent".
+- Follow-up review of the MMO stack (19 December 2026): the optional endpoint
+  made the setup-page worst case exceed its former 4 KiB buffer; PR #9 raises
+  `WIFI_PAGE_MAX` to 6 KiB (commit `0ebe06c2`). PR #10 inherits that fix,
+  waits for Celio child-process exit instead of sleeping 500 ms
+  (`24b0c801`, `0e66ecb3`), and fixes coalesced WebSocket frames becoming
+  invisible to the TCP server's `select()` loop (`70be7846`, regression
+  `bdc045ce`). The latest PR #9 run and PR #10 run are still pending; neither
+  fix is yet CI-verified. These changes do not qualify the hardware client or
+  gateway for production.
+
 - NovaBoot's entry into Emerald (16 December 2026): `rom/novaboot`'s stub
   enters AgbMain past its RAM clear (gen3-poke-multiplayer's method, the
   addresses read from the cartridge against pret's symbols), hooks the IRQ

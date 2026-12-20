@@ -226,11 +226,26 @@ void app_main(void) {
 #if defined(GBAGATE_UART_BRIDGE)
     /* The hybrid emulator image's way to the shared overworld's server: a
      * UART tunnel, standing in for the board's own network (Diagnostics
-     * marks it). No other image has one, so no other offers Link: NovaBoot. */
+     * marks it). */
     {
         extern esp_err_t mmo_net_start(void);
         if (mmo_net_start() == ESP_OK) {
             caps |= HW_CAP_SERVER;
+        }
+    }
+#elif !defined(GBAGATE_QEMU)
+    /* A hardware MMO endpoint is opt-in: both a saved station and a raw
+     * WebSocket URL must exist, and its worker must be available. */
+    {
+        extern bool net_mmo_configured(void);
+        extern esp_err_t mmo_ws_init(void);
+        if ((v.resolved & FEAT_ESPNOW) && net_mmo_configured()) {
+            if (mmo_ws_init() == ESP_OK) {
+                caps |= HW_CAP_SERVER;
+                ESP_LOGI(TAG, "MMO raw WebSocket endpoint configured");
+            } else {
+                ESP_LOGE(TAG, "MMO WebSocket worker unavailable; Link: NovaBoot hidden");
+            }
         }
     }
 #endif

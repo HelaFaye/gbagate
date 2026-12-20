@@ -70,6 +70,9 @@ else()
     if(GBAGATE_UART_BRIDGE)
         list(APPEND SRCS ../../port/esp32s3/transport_uart.c
                          ../../port/esp32s3/mmo_uart_esp32s3.c)   # the server tunnel
+    else()
+        # Production hardware MMO client: raw binary WebSocket over TLS/TCP.
+        list(APPEND SRCS ../../port/esp32s3/mmo_ws_esp32s3.c)
     endif()
     # Direct GPIO or an I2C expander, decided by the board rather than the
     # variant: a Supermini has too few pins for ten switches, a 44-pin devkit
@@ -240,6 +243,13 @@ idf_component_register(
     LDFRAGMENTS linker.lf
     WHOLE_ARCHIVE
 )
+
+if(GBAGATE_MODEL_GBA_TEST)
+    if(GBAGATE_QEMU OR NOT GBAGATE_UART_BRIDGE)
+        message(FATAL_ERROR "GBAGATE_MODEL_GBA_TEST requires hardware drivers and GBAGATE_UART_BRIDGE=1")
+    endif()
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE GBAGATE_MODEL_GBA_TEST=1)
+endif()
 
 if(NOT GBAGATE_QEMU)
     # GB-Link's firmware is C++20 (std::span, ranges) and builds with

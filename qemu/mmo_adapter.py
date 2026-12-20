@@ -123,6 +123,10 @@ class Adapter:
             self.shot(os.path.join(self.out, 'novaboot-%02d-%s.ppm' % (i, labels[i - 1])))
 
         ok = self.wait_log("novaboot: the agent's words to the server", 10)
+        model_gba = "novaboot: model GBA supplied over UART; SPI multiboot bypassed"
+        if ok and model_gba not in self.log():
+            ok = False
+            print('board %d: model-GBA test bypass was not selected' % self.i)
         if not ok:
             print('board %d: NovaBoot entry was not observed; console tail:' % self.i)
             print('\n'.join('    ' + line for line in self.log().splitlines()[-100:]))

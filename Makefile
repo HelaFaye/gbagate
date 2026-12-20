@@ -84,9 +84,19 @@ EXTRA_screens  = -Iapplets $(wildcard applets/*.c)
 SUITES := chipgate link bridge hw ui chipdb encoder panel slot chipview \
           render multiboot catalog variant menu mbe2e mcp romview settings uiset ir input controls board modes frame usbdesc peer screens applets events wificfg json celio mbagent mprelay mpbus mponline gbprinter printer_mode touchpad mmo radio_mode rfu_rf save_tool ws_owner peer_lock
 
-.PHONY: all strict lint clean chipdb gblink gblink-asan compat screens agent-emu agent-image mgba-shim mgba-emerald mmo-adapter mgba-novaboot mgba-novaboot-crowd
-all: $(addprefix run-,$(SUITES)) gblink agent-emu rfu-capture-test rmt-link-host
+.PHONY: all strict lint clean chipdb gblink gblink-asan compat screens agent-emu agent-image mgba-shim mgba-emerald mmo-adapter mgba-novaboot mgba-novaboot-crowd mmo-ws-test gblink-mmo-test
+all: $(addprefix run-,$(SUITES)) gblink agent-emu rfu-capture-test rmt-link-host mmo-ws-test gblink-mmo-test
 	@./qemu/lint.sh
+
+# The same MMO v1 test server as qemu/mmo_server.py, exposed over raw
+# WebSocket binary messages (the hardware transport's wire contract).
+mmo-ws-test:
+	@python3 -I qemu/test_mmo_ws_server.py
+
+# GB-Link's GBA MMO protobuf <-> MMO v1 player-presence protocol adapter.
+gblink-mmo-test:
+	@python3 -I qemu/test_gblink_mmo_proto.py
+	@python3 -I qemu/test_gblink_mmo_gateway.py
 
 # The memory agent's compiled image (rom/agent.mb, what the board sends) on
 # an emulated ARM7, driven by the board's own client through ctypes. Needs
