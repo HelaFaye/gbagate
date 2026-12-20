@@ -145,7 +145,7 @@ def decode_player_status(payload):
             fields = _single_varints(candidate, {1, 2, 3})
             break
         except ProtobufError:
-            if padding == 3 or not candidate.endswith(b"\\x00"):
+            if padding == 3 or not candidate or candidate[-1] != 0:
                 raise
             candidate = candidate[:-1]
     if 1 not in fields or 2 not in fields:
