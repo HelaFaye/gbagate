@@ -168,31 +168,41 @@ def strip_remote_interaction(payload):
     data = bytes(payload)
     if len(data) > MAX_PROTOBUF_BYTES:
         raise ProtobufError("protobuf message exceeds adapter limit")
-    output = bytearray()
-    offset = 0
-    while offset < len(data):
-        start = offset
-        key, offset = _read_varint(data, offset)
-        number, wire = key >> 3, key & 7
-        if number == 0:
-            raise ProtobufError("protobuf field number zero is invalid")
-        value = None
-        if wire == 0:
-            value, offset = _read_varint(data, offset)
-        elif wire == 1:
-            offset += 8
-        elif wire == 2:
-            length, offset = _read_varint(data, offset)
-            offset += length
-        elif wire == 5:
-            offset += 4
-        else:
-            raise ProtobufError("protobuf groups and reserved wire types are unsupported")
-        if offset > len(data):
-            raise ProtobufError("truncated protobuf field")
-        if not (number == 4 and wire == 0 and
-                REMOTE_OBJECT_BASE <= value < REMOTE_OBJECT_BASE + MMO_MAX_PLAYERS):
-            output.extend(data[start:offset])
+    parse_data = data
+    for padding in range(4):
+        try:
+            output = bytearray()
+            offset = 0
+            while offset < len(parse_data):
+                start = offset
+                key, offset = _read_varint(parse_data, offset)
+                number, wire = key >> 3, key & 7
+                if number == 0:
+                    raise ProtobufError("protobuf field number zero is invalid")
+                value = None
+                if wire == 0:
+                    value, offset = _read_varint(parse_data, offset)
+                elif wire == 1:
+                    offset += 8
+                elif wire == 2:
+                    length, offset = _read_varint(parse_data, offset)
+                    offset += length
+                elif wire == 5:
+                    offset += 4
+                else:
+                    raise ProtobufError("protobuf groups and reserved wire types are unsupported")
+                if offset > len(parse_data):
+                    raise ProtobufError("truncated protobuf field")
+                if not (number == 4 and wire == 0 and
+                        REMOTE_OBJECT_BASE <= value < REMOTE_OBJECT_BASE + MMO_MAX_PLAYERS):
+                    output.extend(parse_data[start:offset])
+            break
+        except ProtobufError:
+            if padding == 3 or not parse_data or parse_data[-1] != 0:
+                raise
+            parse_data = parse_data[:-1]
+    # Preserve the original serial-word padding after filtering.
+    output.extend(data[len(parse_data):])
     return bytes(output)
 
 

@@ -256,8 +256,9 @@ class GblinkMmoGatewaySafetyTests(unittest.TestCase):
 
     def test_interaction_filter_preserves_untouched_raw_fields(self):
         # Field 1 uses a valid but non-minimal varint representation.
-        payload = b"\\x08\\x90\\x00" + field(2, 32) + field(4, REMOTE_OBJECT_BASE | 3)
-        self.assertEqual(strip_remote_interaction(payload), b"\\x08\\x90\\x00" + field(2, 32))
+        prefix = bytes((0x08, 0x90, 0x00)) + field(2, 32)
+        payload = prefix + field(4, REMOTE_OBJECT_BASE | 3) + bytes((0, 0, 0))
+        self.assertEqual(strip_remote_interaction(payload), prefix + bytes((0, 0, 0)))
 
 
     def test_protobuf_unknown_direction_defaults_right(self):
