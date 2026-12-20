@@ -186,9 +186,15 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   UART1, so the test explicitly bypasses SPI multiboot and checks the relay /
   server path only. A native multi-adapter mGBA regression harness now exists
   (`make mgba-novaboot-native`) and boots the resident payload on each core,
-  but it has not yet run in this session because an authorized Emerald ROM is
-  required. The older two-/four-player adapter and crowd tests still use the
-  Python Task pending that run.
+  but it has not yet run in this session because the CI job previously
+  lacked a reproducible ROM input. PR #8 now builds the ROM from the pinned
+  public HelaFaye/pokeemerald decompilation (commit
+  a8e6eef7079751421bdb5bf191590657a84ef4f7), using pret/agbcc
+  da598c1d918402c42c0c0d7128ba14567f3175e9, verifies rom.sha1, and passes
+  the generated symbols to the native multi-core harness. The ROM and generated
+  save remain ephemeral runner files and are not uploaded. The first CI result
+  is pending; no native runtime pass is claimed yet. The older two-/four-player
+  adapter and crowd tests still use the Python Task pending that run.
   An optional hardware raw-WebSocket MMO v1 client is now present and is
   separate from Celio Socket.IO; it requires a user-configured endpoint and
   an independently deployed server. Neither it nor the SPI sender has been
