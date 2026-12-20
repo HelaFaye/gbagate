@@ -192,9 +192,13 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   a8e6eef7079751421bdb5bf191590657a84ef4f7), using pret/agbcc
   da598c1d918402c42c0c0d7128ba14567f3175e9, verifies rom.sha1, and passes
   the generated symbols to the native multi-core harness. The ROM and generated
-  save remain ephemeral runner files and are not uploaded. The first CI result
-  is pending; no native runtime pass is claimed yet. The older two-/four-player
-  adapter and crowd tests still use the Python Task pending that run.
+  save remain ephemeral runner files and are not uploaded. The first native
+  regression attempt built the ROM and payload but stopped before gameplay
+  because the emulator container lacked Clang, which the Thumb injection
+  helper invokes. The CI follow-up installs Clang explicitly and corrects the
+  native diagnostic artifact path; the rerun must still demonstrate the
+  gameplay checks before any native runtime pass is claimed. The older
+  two-/four-player adapter and crowd tests still use the Python Task.
   An optional hardware raw-WebSocket MMO v1 client is now present and is
   separate from Celio Socket.IO; it requires a user-configured endpoint and
   an independently deployed server. Neither it nor the SPI sender has been
