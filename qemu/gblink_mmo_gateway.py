@@ -309,6 +309,8 @@ class GblinkMmoGateway:
                  *, allowed_origins=(), max_clients=32, map_bindings=None):
         if not path.startswith("/"):
             raise ValueError("path must start with /")
+        if not 1 <= int(max_clients) <= 254:
+            raise ValueError("max_clients must be in the range 1..254")
         if not _is_loopback_host(listen_host) and not allowed_origins:
             raise ValueError("non-loopback listeners require at least one allowed Origin")
         for url in (gblink_url, mmo_url):
@@ -604,8 +606,8 @@ async def _main_async(args):
     address = await gateway.start()
     print("GB-Link MMO gateway listening on %s:%d%s" %
           (address[0], address[1], args.path))
-    print("GB-Link upstream: %s" % args.gblink_upstream)
-    print("MMO presence upstream: %s" % args.mmo_upstream)
+    print("GB-Link upstream: configured")
+    print("MMO presence upstream: configured")
     print("loopback/dev service; use a managed TLS proxy for browser wss://")
     try:
         await gateway.serve_forever()
@@ -631,8 +633,8 @@ def main():
         help="verified coordinate binding; repeat for GB-Link map ids 1, 2 and 3"
     )
     args = parser.parse_args()
-    if not 1 <= args.listen_port <= 65535 or args.max_clients < 1:
-        parser.error("listen port must be 1..65535 and max clients must be positive")
+    if not 1 <= args.listen_port <= 65535 or not 1 <= args.max_clients <= 254:
+        parser.error("listen port must be 1..65535 and max clients must be 1..254")
     try:
         asyncio.run(_main_async(args))
     except KeyboardInterrupt:
