@@ -27,6 +27,7 @@ These shared rules apply throughout this repository. More-specific nested AGENTS
 - Use the most accurate emulator for the actual target/peripherals; prioritize fidelity over raw speed, then optimize runtime. Prefer running the real target firmware/software image over host-only approximations when supported.
 - For ESP32 firmware, use qemu_esp32 for ESP32-S3/C5 checks when its SoC/board/peripheral models cover the path. Preserve chip differences; one variant's model does not prove another.
 - For GBA behavior, use mGBA or another validated GBA emulator. For other non-x86 targets, select an emulator that models that actual architecture/peripherals.
+- The ctypes shims built by `make mgba-shim` link to the host `libmgba-dev` via `-lmgba`; the separately source-built, pinned headless executable in CI is a different dependency. Verify the actual linked library path/soname before attributing native shim results to a particular mGBA source revision, and keep internal headers aligned with the linked library ABI.
 - A host build, x86 CI, mock, simulator, emulator, static analysis, or ERC/DRC pass proves only what that method covers. Use physical hardware for electrical, analog, RF, thermal, acoustic, mechanical, sensor, or timing claims not faithfully modeled.
 - Report exactly what passed, failed, was skipped, and remains unverified. Compilation alone does not prove runtime, compatibility, safety, or performance.
 

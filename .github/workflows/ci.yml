@@ -464,6 +464,12 @@ jobs:
           GBAGATE_HYBRID_FLASH: ${{ github.workspace }}/build/hw-gate-carrier-touch-mgba/flash-qemu.bin
         run: |
           make mgba-shim
+          echo "Native ctypes shim dependency (distinct from the source-built headless executable):"
+          dpkg-query -W -f='${Package} ${Version}\n' libmgba-dev
+          for shim in build/libmgba_shim.so build/libmgba_multi.so; do
+            echo "$shim"
+            ldd "$shim" | grep 'libmgba'
+          done
           make mgba-novaboot-native
 
       - name: the shared overworld through two emulated adapters

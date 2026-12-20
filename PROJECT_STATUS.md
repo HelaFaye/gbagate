@@ -1,10 +1,47 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
-### NovaBoot injected Thumb toolchain (20 December 2026)
+### NovaBoot native Emerald save-install blocker (20 December 2026)
 
-The first missing-tool failure was `clang` in the emulator container. Adding Clang allowed the next run, [50593967497](https://github.com/HelaFaye/gbagate/actions/runs/50593967497) on PR #8 head `d70968887d6bd42d359b7e99bbeeaa054f9a56af`, to reach `make mgba-novaboot-native`; the helper then failed because `ld.lld` was absent. The helper in `test/mgba/emerald.py::build_thumb` invokes `clang`, `ld.lld`, `llvm-nm` and `llvm-objcopy`.
+The LLVM toolchain issue is resolved: the emulator job now finds
+`clang`, `ld.lld`, `llvm-nm` and `llvm-objcopy`. Runs
+[50642128721](https://github.com/HelaFaye/gbagate/actions/runs/50642128721)
+(push) and
+[50642133576](https://github.com/HelaFaye/gbagate/actions/runs/50642133576)
+(PR #8), followed by PR #12 run
+[50642647263](https://github.com/HelaFaye/gbagate/actions/runs/50642647263),
+all passed that preflight but failed in
+`test/mgba/novaboot_native_adapter.py` while installing the generated
+Emerald save. The prior combined condition could not tell whether
+`savedataRestore` rejected the save or accepted it but returned different
+bytes. The adapter now reports those outcomes separately, including source
+and read-back lengths, valid-sector counts, and the first differing byte.
+No save bytes or ROMs are printed or uploaded.
 
-The workflow on PR #8 now installs Ubuntu's `clang`, `lld` and `llvm` packages and checks all four commands before emulator work. The diagnostic artifact upload tolerates absent logs after an earlier test failure; the successful upload step in run 50593967497 had no adapter logs and was not a test pass. Runs 50642128721 and 50642133576 are exercising the complete toolchain change; the preflight and native two-player regression remain unverified until their jobs pass. No battle/trade parity or physical hardware qualification is established by the earlier runs.
+There is an important dependency distinction. The native Python shims built
+by `make mgba-shim` use `-lmgba`, resolving the installed
+`libmgba-dev` package. CI separately builds pinned mGBA revision
+`d58ea8a86f30598fbf3958585de3d33028535072` as
+`mgba-headless` (with `libmgba.so.0.11`), which the accurate carrier-touch
+regression uses. That source revision is not automatically the library used
+by the native ctypes shims. The workflow now records the package version and
+the actual `ldd` resolution for both native shim libraries. Do not attribute
+the native save failure to the pinned source implementation until the
+resolved library is verified.
+
+The native adapter currently stops before starting the NovaBoot stub; these
+runs therefore provide no evidence yet about native payload startup,
+agent/board integration, or overworld behavior. The save-install diagnostic
+rerun is the next gate. Keep the wired battle experiment separate: PR #12's
+non-blocking diagnostic in run 50642647263 stalled during key exchange.
+Player 0's serial interrupt count stayed at 9 while player 1's count advanced
+to 124 by timeout; both snapshots had `receivedNothing=1`,
+`hwError=0` and `lag=0`. This is evidence of asymmetric interrupt
+progress and a stalled startup, not a proven root cause. No Emerald battle
+or trade parity and no physical hardware qualification are established.
+
+PR #8 remains open; PR #12 remains draft. No merge to the platform branch
+has been made.
+
 
 ### Execution reprioritization (20 December 2026)
 
@@ -24,8 +61,22 @@ trade/save effects or matching battle results and return-to-play. The
 existing crowd, GB-Link and broad compatibility suites remain regression
 coverage, not the current feature-development priority.
 
-CI evidence at this update: runs [50642128721](https://github.com/HelaFaye/gbagate/actions/runs/50642128721) (push) and [50642133576](https://github.com/HelaFaye/gbagate/actions/runs/50642133576) (pull request) are running against PR #8 head `1e30fd2b09d2fef8f00b5d8d65d0715264c38acd`. At the latest poll, the push run had completed all seven hardware image variants plus setup/skip accounting (9 of 13 jobs) with no failures; host, compatibility, crowd, RMT-link and emulator were still active. The PR run had seven jobs complete and no failures, with its emulator still initializing. The emulator has not yet reported the four-tool preflight or completed native test, so the full toolchain fix remains unverified at runtime. The preceding run [50593967497](https://github.com/HelaFaye/gbagate/actions/runs/50593967497) cleared the missing-Clang error but failed when `ld.lld` was absent during generated save-helper linking. The new `clang`, `lld`, and `llvm` package installation and explicit checks address all four executable requirements. PR #12 remains draft; its branch now includes the updated PR #8 base via a merge commit, not a rebase. No merge to the platform branch is implied.
-
+CI evidence at this update: PR #8 head
+`dc1eb546ccd8afd5c5a55a581cb259c2275ffc65` is being checked by
+[PR run 50646839888](https://github.com/HelaFaye/gbagate/actions/runs/50646839888)
+and
+[push run 50646835919](https://github.com/HelaFaye/gbagate/actions/runs/50646835919).
+At the latest poll, both runs are still in progress. The PR run has emulator,
+crowd, host, compatibility, RMT-link and one hardware variant active; the
+remaining hardware variants are queued and the compatibility-heads job is
+skipped by the workflow. The push run has the emulator, crowd, host,
+compatibility, RMT-link and hardware variants active. No result from these
+runs is counted as a pass yet. The latest PR #8 changes additionally split
+the save-install assertion into restore rejection and read-back mismatch
+diagnostics, and record the linked native `libmgba-dev` package/version and
+resolved shared-library paths. PR #12 is being synchronized with the new
+PR #8 base by an ordinary merge commit; it remains draft. No merge to the
+platform branch is implied.
 ### Pokémon Gen III multiplayer feature-parity track (19 December 2026)
 
 Feature parity with Pokémon Emerald's existing multiplayer facilities is now
