@@ -100,6 +100,11 @@ class GbaMmoProtoTests(unittest.TestCase):
         with self.assertRaises(ProtobufError):
             decode_player_status(bytes_field(1, b"wrong-wire"))
 
+    def test_empty_presence_snapshot_is_suppressed(self):
+        adapter = GbaMmoAdapter()
+        _state, additions = adapter.handle_server_update(server_update(3))
+        self.assertEqual(additions, ())
+
     def test_default_maps_are_isolated_and_configurable(self):
         self.assertEqual(DEFAULT_MAP_BINDINGS[1], (0xFE, 1, 0, 0))
         adapter = GbaMmoAdapter({3: (1, 0, 4, -2)})

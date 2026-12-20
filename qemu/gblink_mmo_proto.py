@@ -427,6 +427,8 @@ class GbaMmoAdapter:
             )
 
         removed = sorted(self.visible_object_ids - set(active))
+        if not active and not removed:
+            return None
         fields = bytearray(_field_varint(6, self.map_id))
         for encoded in active.values():
             fields.extend(encoded)
