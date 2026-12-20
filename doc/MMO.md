@@ -1377,6 +1377,7 @@ not a live WebSocket session, physical 32-bit SIO, or an end-to-end game.
 
 Run the focused checks with:
 
-sh
+```sh
 python3 -I qemu/test_gblink_mmo_proto.py
 make gblink-mmo-test
+```

@@ -24,9 +24,10 @@ DEFAULT_MAP_BINDINGS = {
     3: (0xFE, 3, 0, 0),
 }
 PIXELS_PER_TILE = 16
+MMO_MAX_PLAYERS = 16
 MAX_PROTOBUF_BYTES = 1024
 MAX_SERVER_UPDATE_BYTES = 508
-MAX_REMOTE_PLAYERS = N.MMO_MAX_PLAYERS - 1
+MAX_REMOTE_PLAYERS = MMO_MAX_PLAYERS - 1
 WORLD_OBJECT_TALL_16X32 = 10  # SpriteSize.TALL_16x32 in upstream proto.
 REMOTE_OBJECT_BASE = 0x80000000
 
@@ -172,7 +173,7 @@ def _encode_world_object(object_id, x, y, facing):
 
 
 def _remote_object_id(pid):
-    if not 0 <= int(pid) < N.MMO_MAX_PLAYERS:
+    if not 0 <= int(pid) < MMO_MAX_PLAYERS:
         raise ValueError("MMO player id is outside the v1 board limit")
     return REMOTE_OBJECT_BASE | int(pid)
 
@@ -180,13 +181,6 @@ def _remote_object_id(pid):
 def _state_key(state):
     return (state.group, state.num, state.x, state.y, state.facing,
             state.elevation, state.gender)
-
-
-@dataclass(frozen=True)
-class PlayerStatus:
-    x: int
-    y: int
-    direction: int
 
 
 class GbaMmoAdapter:
