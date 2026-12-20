@@ -30,6 +30,7 @@ MAX_SERVER_UPDATE_BYTES = 508
 MAX_REMOTE_PLAYERS = MMO_MAX_PLAYERS - 1
 WORLD_OBJECT_TALL_16X32 = 10  # SpriteSize.TALL_16x32 in upstream proto.
 REMOTE_OBJECT_BASE = 0x80000000
+OFF_MAP_GROUP = 0xFF
 
 # GB-Link Direction enum -> our mmo_state facing:
 # UP=1, DOWN=2, LEFT=3, RIGHT=4; ours: SOUTH=1, NORTH=2, WEST=3, EAST=4.
@@ -196,7 +197,8 @@ class GbaMmoAdapter:
     before allowing different games to share a map.
     """
 
-    def __init__(self, map_bindings=None, pixels_per_tile=PIXELS_PER_TILE):
+    def __init__(self, map_bindings=None, pixels_per_tile=PIXELS_PER_TILE,
+                 off_map_num=None):
         bindings = DEFAULT_MAP_BINDINGS if map_bindings is None else map_bindings
         if not isinstance(bindings, dict) or not bindings:
             raise ValueError("map_bindings must be a non-empty dictionary")
@@ -216,8 +218,11 @@ class GbaMmoAdapter:
             normalized[int(game_map)] = (group, number, offset_x, offset_y)
         if not isinstance(pixels_per_tile, int) or pixels_per_tile <= 0:
             raise ValueError("pixels_per_tile must be a positive integer")
+        if off_map_num is not None and not 0 <= int(off_map_num) <= 255:
+            raise ValueError("off_map_num must be a byte")
         self.map_bindings = normalized
         self.pixels_per_tile = pixels_per_tile
+        self.off_map_num = None if off_map_num is None else int(off_map_num)
         self.pid = None
         self.map_id = None
         self.position = None
@@ -239,9 +244,15 @@ class GbaMmoAdapter:
         status = self.position
         facing = _GBLINK_TO_FACING[status.direction]
         if binding is None:
-            # Move the client out of its previous world/map. Leaving its old
-            # state in the shared server would leave a stale remote figure.
-            return N.State(0, 0, 0, 0, facing, 0, 0)
+            # Move the client out of its previous world/map. Give each
+            # ordinary-mode player a distinct synthetic map to avoid
+            # same-tile collision with other unmapped clients.
+            off_map_num = self.off_map_num
+            if off_map_num is None:
+                off_map_num = self.pid
+            if off_map_num is None:
+                return None
+            return N.State(OFF_MAP_GROUP, off_map_num, 0, 0, facing, 0, 0)
         group, number, offset_x, offset_y = binding
         scale = self.pixels_per_tile
         return N.State(
@@ -271,7 +282,10 @@ class GbaMmoAdapter:
         """Consume SLIP-framed MMO v1 messages from the shared overworld."""
         for message_type, fields in self.net_reader.feed(payload):
             if message_type == N.WELCOME:
-                self.pid = fields["pid"]
+                new_pid = fields["pid"]
+                if new_pid != self.pid:
+                    self.pid = new_pid
+                    self.last_state_sent = None
             elif message_type == N.PLAYER:
                 pid = fields["pid"]
                 if pid != self.pid:

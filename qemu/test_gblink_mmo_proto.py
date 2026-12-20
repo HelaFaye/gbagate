@@ -79,6 +79,7 @@ class GbaMmoProtoTests(unittest.TestCase):
 
     def test_unknown_map_removes_previously_visible_remote_players(self):
         adapter = GbaMmoAdapter()
+        adapter.handle_mmo_bytes(N.encode(N.WELCOME, pid=4, maxp=16))
         adapter.handle_server_update(server_update(3))
         remote = N.State(0xFE, 3, 5, 6, 1, 0, 0)
         adapter.handle_mmo_bytes(N.encode(N.PLAYER, pid=4, state=remote))
@@ -88,7 +89,7 @@ class GbaMmoProtoTests(unittest.TestCase):
         self.assertEqual(removed, [REMOTE_OBJECT_BASE | 4])
         self.assertIsNotNone(state_frame)
         off_map = N.Reader().feed(state_frame)[0][1]["state"]
-        self.assertEqual((off_map.group, off_map.num), (0, 0))
+        self.assertEqual((off_map.group, off_map.num), (0xFF, 4))
 
     def test_player_status_rejects_malformed_or_missing_coordinates(self):
         with self.assertRaises(ProtobufError):

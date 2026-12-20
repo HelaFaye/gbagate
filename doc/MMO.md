@@ -1375,8 +1375,13 @@ resources, bank actions, dialogue, teleports, or GB-Link-specific object
 interaction. Those remain part of the original GB-Link game protocol. The
 current default map namespace is isolated; players from Emerald and GB-Link
 will not appear together until a verified map and coordinate binding is
-configured. The QEMU translator tests prove only protobuf/message conversion,
-not a live WebSocket session, physical 32-bit SIO, or an end-to-end game.
+configured. If the upstream map is unknown or has no binding, the adapter
+moves that player to a per-player synthetic map (group 0xFF) so it cannot
+remain visible at its previous location. View-mode deployments should set
+an explicit unique off-map number because that mode assigns every local
+client the same self id. The QEMU translator tests prove only protobuf/message
+conversion, not a live WebSocket session, physical 32-bit SIO, or an end-to-end
+game.
 
 Run the focused checks with:
 
