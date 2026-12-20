@@ -33,6 +33,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Match the installed libmgba build: USE_DEBUGGERS changes struct mCore layout. */
+#include <mgba/flags.h>
 #include <mgba/core/core.h>
 #include <mgba/core/config.h>
 #include <mgba/core/log.h>
