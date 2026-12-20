@@ -7,6 +7,91 @@ the native in-game MMO agent is now being integrated into that resident
 payload. Later gameplay features remain planned. Each step is held to its
 own mGBA, QEMU, CI and hardware evidence before the next is built on it.
 
+## Feature-parity gate: Pokémon Emerald multiplayer first
+
+The first product milestone is feature parity with the multiplayer facilities
+that Pokémon Emerald already provides. A persistent MMO world, custom maps,
+large crowds, account systems and other new online features are explicitly
+secondary until this gate is met. We should extend the original game flows,
+not replace their battle, trade, contest or minigame rules with server-side
+reimplementations.
+
+Emerald is the initial reference title because the current agent, symbols and
+mGBA integration target its exact retail-compatible decompilation. The
+baseline includes both transport modes; they are not interchangeable:
+
+| Emerald feature | Game Link Cable | Wireless Adapter | Parity acceptance |
+|---|---:|---:|---|
+| Union Room presence, greetings/chat and Trainer Card viewing | No | Yes | Join, discover, list, greet/chat and inspect another trainer using the game's UI |
+| Pokémon trade | 2 players | 2 players | Complete a real trade, including held items and trade evolutions; both saves agree |
+| Single battle | 2 players | 2 players | Complete battle with matching state, result and return to play |
+| Double battle | 2 players | 2 players | Complete doubles battle end-to-end |
+| Multi Battle | 4 players | 4 players | Four games enter, exchange teams/roles, finish the battle and return consistently |
+| Record mixing | 2–4 players | 2–4 players | Complete the game's record exchange and verify resulting save/record effects |
+| Berry Crush | No | 2–5 players | Complete the minigame and verify synchronized result/reward |
+| Pokéblock blending | 2–4 players | 2–4 players | Complete the cooperative timing/gameplay and verify resulting Pokéblocks |
+| Link Contest | 2–4 players | 2–4 players | Complete the contest and verify judging/results; preserve Emerald's player-count rules |
+| Wireless minigames | No | 2–5 players | Enumerate and complete each minigame exposed by Emerald's Wireless Club |
+
+The player counts and transport matrix come from the Emerald manual's
+"Transmission Compatibility Chart" (pp. 76–77). The Union Room is a separate
+Wireless Adapter facility; the Cable Club's Direct Corner provides the
+cable-based trade, battle and record-mixing paths. The implementation must
+respect those distinctions rather than pretending every feature works over
+every transport.
+
+**Order of work and exit criteria**
+
+1. **Stabilize the native agent and transport handoff.** The resident NovaBoot
+   agent must coexist with the game's own RFU and Multi-Play sessions. Verify
+   mode entry/exit and ownership restoration; no game feature may lose its
+   original serial path.
+2. **Finish native link battles and trades.** Bring the current mGBA
+   experiments into the native-agent/board path. Cover 2-player single and
+   double battles, 4-player Multi Battles, and trades. Tests must complete the
+   game flow, not merely observe a link handshake or enter a battle callback.
+3. **Implement record mixing.** Exercise the original transfer and save
+   update code with 2–4 peers; compare the resulting records and side effects.
+4. **Implement cooperative activities.** Berry Crush, Pokéblock blending,
+   Link Contests and every Emerald Wireless Club minigame, retaining their
+   native game logic and required player counts.
+5. **Complete Union Room social features.** Presence is already demonstrated
+   in RFU emulation; finish greetings/Trainer Cards, chat, requests, and
+   their associated UI and session lifecycle.
+6. **Expand compatibility.** After Emerald parity, validate Ruby/Sapphire and
+   FireRed/LeafGreen separately against their actual feature matrices. Do not
+   infer support from Emerald or share symbol maps across revisions.
+
+Each row needs a repeatable multi-core mGBA regression against the exact
+game build, then board-through-QEMU integration where the transport is
+involved, then physical GBA/adapter testing for timing and RF behavior. A
+feature is not "parity" merely because a menu opens, peers are discovered,
+or a protocol handshake succeeds: the complete activity and its persistent
+effects must be checked.
+
+**Current gap assessment (19 December 2026)**
+
+- Demonstrated: two-player Emerald Wireless Union Room discovery and avatar
+  rendering; four-player Multi-Play link-player exchange; four-player shared
+  overworld movement, map transitions and player-to-player dialog.
+- Partial: a native-agent shared-overworld path exists, but the documented
+  native runtime regression is still being brought into CI. A two-player
+  battle experiment exists in `test/mgba/overworld_sync.py`; it is not yet
+  an accepted native-agent parity test. The current experiment has reported
+  a stall during link-key exchange/battle startup and must be made reliable
+  before it counts.
+- Not yet demonstrated end-to-end: completed trade, double battle,
+  four-player Multi Battle, record mixing, Berry Crush, Pokéblock blending,
+  Link Contest, Wireless minigames, and complete Union Room social actions.
+- Explicitly deferred: persistent MMO progression, custom maps, large-scale
+  crowd features, cross-title shared instances and new server-owned gameplay.
+
+The source references for the baseline are the
+[Emerald instruction manual, transmission compatibility chart](https://www.videogamemanual.com/gba/Pokemon%20-%20Emerald%20Version%20%28USA%29.pdf#page=76)
+and the [Generation III Cable Club feature summary](https://bulbapedia.bulbagarden.net/wiki/Pok%C3%A9mon_Cable_Club).
+The manual is authoritative for the Emerald player-count/transport matrix;
+the latter is a secondary feature description.
+
 ## 1. The agent inside a running game
 
 The standalone memory agent still runs by itself when sent with no
