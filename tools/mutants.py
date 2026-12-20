@@ -20,6 +20,7 @@ whatever happens (Ctrl-C included). A mutant is "caught" when the command
 fails. First the command runs unmutated and must pass. A command given after
 `--` replaces the spec's. Exit status: 0 if every mutant was caught.
 """
+import importlib.util
 import json
 import os
 import subprocess
@@ -37,6 +38,24 @@ def tail(out, n=4):
     lines = [l for l in out.splitlines() if 'FAIL' in l] or out.splitlines()[-n:]
     return '\n'.join('      ' + l for l in lines[:n])
 
+
+
+def invalidate_bytecode(path):
+    """Drop CPython's cached code for a source file after an in-place edit.
+
+    Timestamp-based .pyc validation stores whole-second mtimes and source
+    size. A same-length mutant and its restoration can therefore share the
+    same cache key when both edits occur within one second, leaving the
+    restored run executing mutant bytecode.
+    """
+    try:
+        cache = importlib.util.cache_from_source(path)
+    except (NotImplementedError, ValueError):
+        return
+    try:
+        os.unlink(cache)
+    except FileNotFoundError:
+        pass
 
 def main(argv):
     spec = json.load(open(argv[0]))
@@ -60,9 +79,11 @@ def main(argv):
             continue
         try:
             open(path, 'w').write(text.replace(m['old'], m['new'], 1))
+            invalidate_bytecode(path)
             rc, out = run(cmd)
         finally:
             open(path, 'wb').write(orig)
+            invalidate_bytecode(path)
         if rc != 0:
             print('%-40s  caught' % m['name'])
             print(tail(out, 2))
