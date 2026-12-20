@@ -4,6 +4,7 @@ import base64
 import select
 import socket
 import sys
+import time
 import unittest
 
 HERE = __import__("os").path.dirname(__import__("os").path.abspath(__file__))
@@ -39,6 +40,26 @@ def read_exact(sock, count):
         if not part:
             raise AssertionError("peer closed before a complete frame")
         data.extend(part)
+    return bytes(data)
+
+
+def read_stream_exact(stream, count, timeout=2.0):
+    """Read a decoded WebSocket payload despite short nonblocking socket reads."""
+    data = bytearray()
+    deadline = time.monotonic() + timeout
+    while len(data) < count:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise AssertionError("timed out waiting for a complete WebSocket payload")
+        readable, _, _ = select.select([stream], [], [], remaining)
+        if not readable:
+            raise AssertionError("timed out waiting for readable WebSocket bytes")
+        try:
+            part = stream.recv(count - len(data))
+        except BlockingIOError:
+            continue
+        if part:
+            data.extend(part)
     return bytes(data)
 
 
@@ -104,10 +125,10 @@ class WebSocketGatewayTests(unittest.TestCase):
         payload = b"x" * 3000
         try:
             client_sock.sendall(client_frame(0x2, payload) + client_frame(0x2, payload))
-            self.assertEqual(stream.recv(4096), payload)
+            self.assertEqual(read_stream_exact(stream, len(payload)), payload)
             readable, _, _ = select.select([stream], [], [], 0)
             self.assertTrue(readable, "remaining frame bytes must stay visible to select")
-            self.assertEqual(stream.recv(4096), payload)
+            self.assertEqual(read_stream_exact(stream, len(payload)), payload)
         finally:
             client_sock.close()
             stream.close()
