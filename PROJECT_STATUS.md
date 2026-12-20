@@ -112,6 +112,24 @@ port ownership; it does not establish multiplayer feature parity. The exact
 ROM build, mGBA runtime, board-through-QEMU integration and physical GBA
 qualification remain separate evidence levels.
 
+### Wired battle startup: serial IRQ diagnostic (20 December 2026)
+
+The first wired-battle diagnostic showed asymmetric progress: player 0's
+`gLink.serialIntrCounter` stayed at 9 while player 1's advanced, despite
+continued modeled cable transfers. The source ROM's `src/link.c` shows that
+`SerialCB` increments this counter, while master `LinkVSync` restarts
+transfers when the counter is at least 9 and `lag == LAG_NONE`. This explains
+why transfers can continue while the master counter remains frozen, but does
+not identify why that core is not servicing the serial callback.
+
+The diagnostic now captures each core's registered `gMain.serialCallback`
+and its resolved symbol, the expected `SerialCB` symbol, `gMain.intrCheck`,
+GBA `IE`/`IF`/`IME`, link master/local-player identity, wireless/VBlank
+flags, and the existing SIOCNT/link counters. These fields distinguish a
+missing IRQ, a pending but unserviced IRQ, and a handler-registration problem.
+The next CI diagnostic is still observational; no cable-model or game-code
+change is justified until these values identify the failing layer.
+
 ### GB-Link GBA MMO protocol adapter (19 December 2026)
 
 PR #11, which adds the GB-Link GBA MMO presence translator and loopback

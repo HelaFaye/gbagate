@@ -541,18 +541,33 @@ def battle_mon(g, battler):
 
 
 def link_snapshot(label, m, g):
-    """Capture the game's link state and the cable's actual transfer progress."""
+    """Capture game link state, serial IRQ delivery and cable transfer progress."""
     c = g.c
     base = c.sym['gLink']
+    main = c.sym['gMain']
     status = c.r32(c.sym['gLinkStatus'])
     last = m.transfers()
-    print('    link %s player=%d frame=%d status=%08x state=%d players=%d '
-          'receivedNothing=%d serialIntr=%d hwError=%d lag=%d '
-          'SIOCNT=%04x callback=%08x transfers=%d last=%s' % (
+    # gMain.serialCallback / intrCheck offsets are from include/main.h.
+    serial_cb = c.r32(main + 0x18)
+    serial_cb_expected = c.sym.get('SerialCB', 0)
+    serial_cb_name = c.name_of(serial_cb & ~1) if serial_cb else 'none'
+    intr_check = c.r16(main + 0x1C)
+    ie = c.r16(0x04000200)
+    iflag = c.r16(0x04000202)
+    ime = c.r16(0x04000208)
+    vsync_disabled = c.r8(c.sym['gLinkVSyncDisabled'])
+    wireless = c.r8(c.sym['gWirelessCommType'])
+    print('    link %s player=%d frame=%d status=%08x master=%d localId=%d '
+          'state=%d players=%d receivedNothing=%d serialIntr=%d hwError=%d lag=%d '
+          'SIOCNT=%04x serialCB=%08x(%s) expectedSerialCB=%08x '
+          'intrCheck=%04x IE=%04x IF=%04x IME=%04x vsyncDisabled=%d wireless=%d '
+          'callback=%08x transfers=%d last=%s' % (
               label, g.i, m.lib.m_frame(g.i), status,
-              c.r8(base + 1), c.r8(base + 3), c.r8(base + 0x0C),
-              c.r8(base + 0x0D), c.r8(base + 0x10), c.r8(base + 0x13),
-              c.r16(0x04000128), c.r32(c.sym['gLinkCallback']),
+              c.r8(base), c.r8(base + 2), c.r8(base + 1), c.r8(base + 3),
+              c.r8(base + 0x0C), c.r8(base + 0x0D), c.r8(base + 0x10),
+              c.r8(base + 0x13), c.r16(0x04000128), serial_cb,
+              serial_cb_name, serial_cb_expected, intr_check, ie, iflag, ime,
+              vsync_disabled, wireless, c.r32(c.sym['gLinkCallback']),
               last[0], ['%04x' % x for x in last[1]]))
 
 
