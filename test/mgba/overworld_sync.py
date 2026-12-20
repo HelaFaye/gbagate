@@ -549,7 +549,7 @@ def link_snapshot(label, m, g):
     last = m.transfers()
     # gMain.serialCallback / intrCheck offsets are from include/main.h.
     serial_cb = c.r32(main + 0x18)
-    serial_cb_expected = c.sym.get('SerialCB', 0)
+    serial_cb_expected = c.sym.addr.get('SerialCB', 0)
     serial_cb_name = c.name_of(serial_cb & ~1) if serial_cb else 'none'
     intr_check = c.r16(main + 0x1C)
     ie = c.r16(0x04000200)
