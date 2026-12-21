@@ -99,6 +99,17 @@ The push compatibility job also exposed a port collision (`EADDRINUSE`) on Celio
 
 The native shims and Celio compatibility runner have been adapted to these findings in the current PR work; until the new head's CI completes, the pinned-library ABI link check, native multi-core regression, accurate mGBA regression, corrected SkAIEmu smoke and dynamic-port compatibility suite remain unverified.
 
+
+### First pinned-mGBA integration regression result (20 December 2026)
+
+On push run `50737429258` at commit `1ca2b74e75041a7685d21749c9f353fc2a221484`, the exact pinned `mgbAI` `d58ea8a86f30598fbf3958585de3d33028535072` headless build and install passed; the generated Emerald ROM build passed; the pinned SkAIEmu build and corrected HTTP smoke both passed; and the Celio compatibility suite passed. The emulator job then failed at `run native NovaBoot multi-core Emerald regression` (step 23). The shared two-adapter overworld and accurate carrier-touch mGBA steps were skipped as downstream checks. The emulator job is not a pass.
+
+The native step's failure is confirmed, but its precise failing command is not yet established. The available combined job-log response was truncated within the verbose Emerald decompilation output before the native step. The step's follow-on artifact upload found no `build/novaboot-native/board*` diagnostic files. Do not classify this as a compile failure or a runtime/protocol failure until the native-step log is recovered.
+
+CI now stores the Emerald decompilation output in `build/pokeemerald-build.log` and uploads it separately instead of streaming every generated asset command into the job log. The native regression is wrapped with its complete combined output saved to `build/novaboot-native-ci.log`; on failure, the last 120 lines are included in the GitHub step summary, and the log plus the two `ldd` reports are uploaded even when the run fails. The optional Emerald wired-battle diagnostic's actual `outcome` is also written to the summary so `continue-on-error` cannot silently mask its failure.
+
+At the time of this record, PR run `50737436285` had passed the Celio compatibility suite and the major board build/test matrix; it had not yet reached the native NovaBoot regression. The PR remains draft until the native failure is explained and corrected, then both native multi-core and accurate carrier-touch regressions pass.
+
 ### NovaBoot native Emerald multi-core regression (20 December 2026)
 
 The native regression reaches the original game's overworld through the

@@ -449,10 +449,25 @@ jobs:
           git clone --filter=blob:none https://github.com/pret/agbcc.git build/pokeemerald/agbcc
           git -C build/pokeemerald/agbcc checkout --detach da598c1d918402c42c0c0d7128ba14567f3175e9
           (cd build/pokeemerald/agbcc && ./build.sh && ./install.sh ../)
-          make -C build/pokeemerald -j2 COMPARE=1 all syms
+          if make -C build/pokeemerald -j2 COMPARE=1 all syms > build/pokeemerald-build.log 2>&1; then
+            tail -n 20 build/pokeemerald-build.log
+          else
+            status=$?
+            tail -n 120 build/pokeemerald-build.log
+            test "$status" -eq 0
+          fi
           (cd build/pokeemerald && sha1sum -c rom.sha1)
           mkdir -p build/ref
           cp build/pokeemerald/pokeemerald.sym build/ref/pokeemerald.sym
+
+      - name: upload Emerald decompilation build log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: emerald-decomp-build-${{ github.run_id }}
+          path: build/pokeemerald-build.log
+          if-no-files-found: ignore
+          retention-days: 14
 
       # Independent single-console GBA reference only. Its current SIO
       # implementation is a stub, so this must never be treated as a cable gate.
@@ -527,10 +542,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: record Emerald battle diagnostic outcome
+        if: always()
+        shell: bash
+        run: |
+          printf 'Emerald battle diagnostic outcome: %s\n' '${{ steps.emerald-battle-diagnostic.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+          echo "This remains a non-blocking wired-battle diagnostic, not a gameplay-parity gate." >> "$GITHUB_STEP_SUMMARY"
+
       # This is the first CI run of the resident NovaBoot agent on actual
       # Emerald code: mGBA cores, the native payload, and the QEMU hybrid board.
       # No ROM or generated save is uploaded as an Actions artifact.
       - name: run native NovaBoot multi-core Emerald regression
+        id: native-novaboot
         timeout-minutes: 35
         shell: bash
         env:
@@ -538,15 +561,38 @@ jobs:
           POKEEMERALD_SYM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.sym
           GBAGATE_HYBRID_FLASH: ${{ github.workspace }}/build/hw-gate-carrier-touch-mgba/flash-qemu.bin
         run: |
-          make mgba-shim
-          echo "Native ctypes shim dependency (same pinned mgbAI build as the headless executable):"
-          test -n "$MGBA_LIBRARY_DIR"
-          for shim in build/libmgba_shim.so build/libmgba_multi.so; do
-            echo "$shim"
-            ldd "$shim" | tee "build/$(basename "$shim").ldd"
-            ldd "$shim" | grep -F "$MGBA_LIBRARY_DIR/"
-          done
-          make mgba-novaboot-native
+          native_regression() {
+            make mgba-shim &&
+            echo "Native ctypes shim dependency (same pinned mgbAI build as the headless executable):" &&
+            test -n "$MGBA_LIBRARY_DIR" &&
+            {
+              for shim in build/libmgba_shim.so build/libmgba_multi.so; do
+                echo "$shim"
+                ldd "$shim" | tee "build/$(basename "$shim").ldd" || return $?
+                ldd "$shim" | grep -F "$MGBA_LIBRARY_DIR/" || return $?
+              done
+            } &&
+            make mgba-novaboot-native
+          }
+          if native_regression 2>&1 | tee build/novaboot-native-ci.log; then
+            native_status=0
+          else
+            native_status=$?
+            echo "Native NovaBoot regression failed (status $native_status). Last 120 lines:"
+            tail -n 120 build/novaboot-native-ci.log
+            {
+              echo "### Native NovaBoot regression failure"
+              echo "Exit status: $native_status"
+              tail -n 120 build/novaboot-native-ci.log
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          test "$native_status" -eq 0
+
+      - name: record native NovaBoot regression outcome
+        if: always()
+        shell: bash
+        run: |
+          printf 'Native NovaBoot regression outcome: %s\n' '${{ steps.native-novaboot.outcome }}' >> "$GITHUB_STEP_SUMMARY"
 
       - name: the shared overworld through two emulated adapters
         timeout-minutes: 10
@@ -562,6 +608,9 @@ jobs:
         with:
           name: mmo-adapter-diagnostics-${{ github.run_id }}
           path: |
+            build/novaboot-native-ci.log
+            build/libmgba_shim.so.ldd
+            build/libmgba_multi.so.ldd
             build/novaboot-native/board*/console.log
             build/novaboot-native/board*/qemu.log
             build/novaboot-native/board*/novaboot-*.ppm
