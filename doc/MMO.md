@@ -86,23 +86,26 @@ succeeds: the complete activity and its persistent effects must be checked.
 - Demonstrated: two-player Emerald Wireless Union Room discovery and avatar
   rendering; four-player Multi-Play link-player exchange; four-player shared
   overworld movement, map transitions and player-to-player dialog.
-- Partial: the native-agent shared-overworld path now passes the
+- Partial: the native-agent shared-overworld path passes the
   multi-core mGBA and QEMU-board regression on PR #8 head
   `3b03a3a0bfc310f236c88107de4b23fd56377666`, including player discovery,
   movement/collision, map transitions, delivery and serial-port ownership
   handoff. This validates the tested overworld/transport path, not full
   multiplayer feature parity. A two-player battle experiment exists in
   `test/mgba/overworld_sync.py`; it is not yet an accepted native-agent
-  parity test. The experiment still stalls during link-key exchange/battle
-  startup. Its diagnostic records link state, received-nothing flag, serial
-  interrupt counter, hardware-error/lag flags, SIOCNT, callback and cable
-  transfer count. Follow-up samples confirm the serial handler, installed IRQ vector and
-  unmasked CPU IRQ state, but do not explain why the master stops servicing
-  serial callbacks. The non-blocking diagnostic now additionally samples
-  the Timer 3 handler/vector and control registers, VBlank counters, and
-  Cable Club close-link task/callback state to distinguish a missing timer
-  event from a stalled game-side close handshake. This is observational
-  instrumentation only.
+  parity test. The latest push and PR diagnostics
+  ([50751599728](https://github.com/HelaFaye/gbagate/actions/runs/50751599728),
+  [50751608793](https://github.com/HelaFaye/gbagate/actions/runs/50751608793))
+  now get past the held-key callback: both games clear
+  `gLinkCallback` and schedule `Task_StartWiredCableClubBattle` (task 4,
+  state 1). The close-link sequence nevertheless ends in
+  `CB2_PrintErrorMessage` on both games before `BattleMainCB2`; neither
+  enters the battle. Both have `gBattleTypeFlags=0x0A`, but the link state
+  has been cleared by the timeout. The new read-only samples of
+  `gLinkErrorOccurred`, `sLinkErrorBuffer.status`, error-queue counts and
+  last send/receive queue counts all remain zero, while the cable-transfer
+  count stops at 1161. These observations do not identify the cause. The
+  wired-battle diagnostic remains non-blocking and is not a parity pass.
 - Not yet demonstrated end-to-end: completed trade, double battle,
   four-player Multi Battle, record mixing, Berry Crush, Pokéblock blending,
   Link Contest, Wireless minigames, and complete Union Room social actions.

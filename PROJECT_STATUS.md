@@ -277,29 +277,46 @@ qualification remain separate evidence levels.
 
 ### Wired battle close-handshake error-buffer probe (21 December 2026)
 
-The next test run
-[50749242808](https://github.com/HelaFaye/gbagate/actions/runs/50749242808)
-confirmed the callback scheduling correction: both games reported
-`LinkCB_SendHeldKeys` before the transition, cleared `gLinkCallback`,
-created `Task_StartWiredCableClubBattle` (task ID 4, state 1), and returned
-`gMain.callback2` to `CB2_Overworld`. The earlier absent-task condition is
-resolved.
+The callback scheduling correction is now verified on both the push and PR
+runs for this head:
+[50751599728](https://github.com/HelaFaye/gbagate/actions/runs/50751599728)
+and
+[50751608793](https://github.com/HelaFaye/gbagate/actions/runs/50751608793).
+Both games report `LinkCB_SendHeldKeys` before the transition, clear
+`gLinkCallback`, schedule `Task_StartWiredCableClubBattle` (task ID 4,
+state 1), and return `gMain.callback2` to `CB2_Overworld`. The earlier
+harness scheduling defect is resolved.
 
-The close-link transition then ended in `CB2_PrintErrorMessage` on both
-games, before `BattleMainCB2`. Both games had set link trainer battle flags
-(`gBattleTypeFlags=0x0A`), but their active link state had been cleared by
-the time the timeout snapshot ran. The current artifact does not preserve
-the original error status because `TrySetLinkErrorBuffer()` records it in
-the static `sLinkErrorBuffer` before `CloseLink()` clears live
-`gLinkStatus`.
+The battle lifecycle is still failing. Both games progress through the
+Cable Club close-link sequence, set `gBattleTypeFlags=0x0A`, then enter
+`CB2_PrintErrorMessage` before `BattleMainCB2`. At the timeout snapshot,
+`gLinkStatus` has been cleared. The new read-only probes for
+`gLinkErrorOccurred`, `sLinkErrorBuffer.status`, error queues, and last
+send/receive queue counts all report zero at the recorded samples; cable
+transfers stop at 1161. The diagnostic therefore narrows the transition but
+does not identify the error cause. Its console step uses
+`continue-on-error`, so the successful workflow-step conclusion is not a
+battle pass: the retained
+[push diagnostic artifact](https://github.com/HelaFaye/gbagate/actions/runs/50751599728)
+and
+[PR diagnostic artifact](https://github.com/HelaFaye/gbagate/actions/runs/50751608793)
+show the failed battle assertions.
 
-The next diagnostic adds read-only samples of `gLinkErrorOccurred`,
-`sLinkErrorBuffer.status`, the error queue counts, the last send/receive
-queue counts, task state, and callback state at several points during the
-close handshake. It is intended to distinguish hardware, checksum, queue,
-lag, and task-timing failures from the final reset link state. No game,
-serial IRQ, or cable implementation is changed by this probe. Per-run
-thread trace spam remains removed. CI verification is pending.
+On both emulator jobs at this head, the native NovaBoot multi-core
+regression, shared overworld through two emulated adapters, and accurate
+carrier-touch mGBA regression completed successfully. The separate
+60–8,000-player MMO crowd jobs were still running when this status update was
+prepared; their result is not claimed here.
+
+The multi-core runner now adds an aggregate progress heartbeat after each
+60 simulated frames when `GBAGATE_MGBA_TRACE=1`. It reports core count,
+cable-connected and Multi-Play-mode counts, each core's frame counter,
+cumulative and interval cable transfers, timing quantum and interval delta,
+and elapsed wall time. The initialization and battle failure snapshots are
+preserved. The separate MMO crowd runner already reports active
+players/target, crowd and board counts, phase, simulated frames and wall
+time once per simulated second. The heartbeat change awaits CI validation
+on its own commit.
 
 ### Wired battle harness scheduling correction (21 December 2026)
 
