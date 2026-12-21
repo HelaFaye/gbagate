@@ -18,7 +18,9 @@ INTERWORK := -mthumb-interwork
 LIBGCC  := -lgcc
 ifeq ($(TOOLCHAIN),clang)
 CC      := clang --target=armv4t-none-eabi
-OBJCOPY := llvm-objcopy
+# llvm-objcopy where it is installed under that name; GitHub's runner has
+# clang and lld without it, and the GNU ARM objcopy makes the same binary.
+OBJCOPY := $(if $(shell command -v llvm-objcopy),llvm-objcopy,$(CROSS)objcopy)
 LDX     := -fuse-ld=lld
 INTERWORK :=                       # clang interworks on ARMv4T by itself
 LIBGCC  :=
