@@ -1,5 +1,41 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
+### SkyEmu independent GBA reference evaluation (20 December 2026)
+
+The SkyEmu repository is being added as an independent, single-console GBA
+accuracy cross-check, not as a replacement for mGBA's multi-core link/cable
+tests. The inspected upstream and `HelaFaye/SkyEmu` fork `dev` refs were
+identical at `c40cef7797143a37ae57dc771cd32899e02191f9`. The fork's root
+`AGENTS.md` and README retain SkyEmu's human-authored-code-only policy; no
+SkyEmu source files are changed by this GBAGate integration.
+
+The critical limitation is confirmed in
+`src/gba.h:2671-2696` at that revision: `gba_tick_sio()` is explicitly a
+stub. It provides a simplified transfer countdown and serial interrupt
+completion, not multiplayer data exchange or a shared cable bus. SkyEmu is
+therefore not currently eligible for Cable Club, four-player, serial IRQ
+parity, or hardware-link qualification. The upstream
+[link-cable feature request](https://github.com/skylersaleh/SkyEmu/issues/44)
+also remains open.
+
+A non-blocking prototype is being added to the existing emulator CI job. It
+builds the exact pinned fork revision and drives the generated, SHA-verified
+Emerald ROM through SkyEmu's headless HTTP control interface: ROM header
+readback, a controlled 600-frame step, and a 240x160 screenshot. It uploads
+only the smoke log, status JSON and screenshot; the generated ROM, save and
+emulator executable remain on the ephemeral runner. The HTTP control server
+currently binds to all interfaces and has no authentication, so this mode is
+for the disposable CI runner only and must never be exposed as a service.
+
+This first smoke test is infrastructure validation, not a differential
+accuracy result or a gameplay acceptance gate. The first CI result must be
+reviewed before deciding whether the build/API are stable enough for
+additional same-ROM scenarios. Keep the existing pinned mGBA multi-core
+cable tests authoritative. Any future promotion of SkyEmu requires real
+serial-data exchange, clock/master-slave behavior, interrupt delivery,
+disconnect handling and deterministic multi-instance synchronization; GBA
+hardware remains the final cable-timing/interoperability reference.
+
 ### NovaBoot native Emerald multi-core regression (20 December 2026)
 
 The native regression reaches the original game's overworld through the

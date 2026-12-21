@@ -270,7 +270,10 @@ jobs:
           apt-get install -y -qq cmake ninja-build pkg-config libglib2.0-dev libpixman-1-dev \
             libgcrypt20-dev libslirp-dev flex bison python3-venv mtools gcc-arm-none-eabi \
             iproute2 procps xvfb xauth python3-tk lua5.4 liblua5.4-dev lua-socket \
-            binutils-arm-none-eabi libpng-dev libmgba-dev clang lld llvm >/dev/null
+            binutils-arm-none-eabi libpng-dev libmgba-dev clang lld llvm \
+            libx11-dev libxi-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libsdl2-dev \
+            libcurl4-openssl-dev libssl-dev >/dev/null
           for tool in clang ld.lld llvm-nm llvm-objcopy; do
             command -v "$tool"
           done
@@ -430,6 +433,56 @@ jobs:
           (cd build/pokeemerald && sha1sum -c rom.sha1)
           mkdir -p build/ref
           cp build/pokeemerald/pokeemerald.sym build/ref/pokeemerald.sym
+
+      # Independent single-console GBA reference only. SkyEmu's current
+      # GBA SIO routine is a stub, so this must never be treated as a cable gate.
+      # This uses the user's fork at a fixed revision; no SkyEmu source is patched.
+      - name: build pinned SkyEmu reference emulator
+        id: skyemu-build
+        continue-on-error: true
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          mkdir -p build/skyemu-smoke
+          SKYEMU_REV=c40cef7797143a37ae57dc771cd32899e02191f9
+          git clone --filter=blob:none https://github.com/HelaFaye/SkyEmu.git build/skyemu-src
+          git -C build/skyemu-src checkout --detach "$SKYEMU_REV"
+          test "$(git -C build/skyemu-src rev-parse HEAD)" = "$SKYEMU_REV"
+          printf 'SkyEmu fork: %s\\n' "$(git -C build/skyemu-src remote get-url origin)"
+          printf 'SkyEmu revision: %s\\n' "$SKYEMU_REV"
+          cmake -S build/skyemu-src -B build/skyemu-build -G Ninja \\
+            -DCMAKE_BUILD_TYPE=Release \\
+            -DUSE_SYSTEM_CURL=ON \\
+            -DUSE_SYSTEM_OPENSSL=ON \\
+            -DUSE_SYSTEM_SDL2=ON \\
+            -DENABLE_RETRO_ACHIEVEMENTS=OFF \\
+            2>&1 | tee build/skyemu-smoke/configure.log
+          cmake --build build/skyemu-build --parallel 2 \\
+            2>&1 | tee build/skyemu-smoke/build.log
+          test -x build/skyemu-build/bin/SkyEmu
+
+      - name: smoke-test SkyEmu against generated Emerald
+        if: steps.skyemu-build.outcome == 'success'
+        id: skyemu-smoke
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          python3 -I test/skyemu_smoke.py \\
+            --emulator "$GITHUB_WORKSPACE/build/skyemu-build/bin/SkyEmu" \\
+            --rom "$GITHUB_WORKSPACE/build/pokeemerald/pokeemerald.gba" \\
+            --revision c40cef7797143a37ae57dc771cd32899e02191f9 \\
+            --frames 600 \\
+            --output-dir "$GITHUB_WORKSPACE/build/skyemu-smoke"
+
+      - name: upload SkyEmu smoke diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: skyemu-emerald-smoke-${{ github.run_id }}
+          path: build/skyemu-smoke/**
+          if-no-files-found: ignore
+          retention-days: 14
 
       # Non-blocking diagnostic for the existing wired battle experiment.
       # It must become a required parity gate only after link startup and the
