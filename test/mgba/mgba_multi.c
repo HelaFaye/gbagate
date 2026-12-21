@@ -95,7 +95,7 @@ static struct mLogger g_log = { .log = quiet };
 
 static void multi_trace(const char *stage, int core) {
     if (!getenv("GBAGATE_MGBA_TRACE")) return;
-    fprintf(stderr, "[mgba-multi] %s (core %d)\n", stage, core);
+    fprintf(stderr, "[mgba-multi] %s (core %d)\\n", stage, core);
     fflush(stderr);
 }
 

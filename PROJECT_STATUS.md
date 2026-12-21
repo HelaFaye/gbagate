@@ -111,36 +111,56 @@ CI now stores the Emerald decompilation output in `build/pokeemerald-build.log` 
 
 At the time of this record, PR run `50737436285` had passed the Celio compatibility suite and the major board build/test matrix; it had not yet reached the native NovaBoot regression. The PR remains draft until the native failure is explained and corrected, then both native multi-core and accurate carrier-touch regressions pass.
 
-### Pinned mGBA bridge crash diagnosis (20 December 2026)
+### Pinned mGBA bridge ABI diagnosis (20 December 2026)
 
-The next PR-head runs, push
-[50739176924](https://github.com/HelaFaye/gbagate/actions/runs/50739176924)
-and pull request
-[50739185142](https://github.com/HelaFaye/gbagate/actions/runs/50739185142),
-built and installed the exact pinned `mgbAI` revision
-`d58ea8a86f30598fbf3958585de3d33028535072`, built the Emerald
-decompilation, passed the compatibility and host gates, and passed the
-SkAIEmu single-console smoke. Both native ctypes shims compiled, and
-`ldd` verified both against the shared library installed from that same
-pinned build (`libmgba.so.0.11`). The NovaBoot multiboot image and its
-structural check also completed.
+The PR #12 runs on the original trace-instrumented head
+[50741907735](https://github.com/HelaFaye/gbagate/actions/runs/50741907735)
+and [50741917701](https://github.com/HelaFaye/gbagate/actions/runs/50741917701)
+reproduced a native mGBA bridge crash. The pinned `mgbAI` revision
+`d58ea8a86f30598fbf3958585de3d33028535072`, the generated Emerald ROM,
+and the SkAIEmu single-console build/smoke all succeeded. Compatibility,
+host, and the hardware/QEMU matrix also passed on those runs. Both ctypes
+shims linked to the installed `libmgba.so.0.11` from that exact pinned build.
 
-Both emulator jobs then segfaulted (exit 139) in the native NovaBoot
-regression before any board console/QEMU logs were produced. The optional
-four-core wired-battle diagnostic also segfaulted in both runs. Neither
-failure is evidence of a cable-protocol or NovaBoot payload defect: both test
-flows enter the shared ctypes/mGBA bridge, and the precise C call that faults
-has not yet been identified. The actual failure is recorded despite the
-battle diagnostic being `continue-on-error`.
+The trace and retained artifacts localize the fault to mGBA core initialization,
+before the ROM is loaded or a frame runs:
 
-The next diagnostic commit enables unbuffered Python output and
-`faulthandler`, and adds opt-in C-stage trace markers around the
-single-core open/run sequence and multi-core open/run sequence. CI enables
-those markers with `GBAGATE_MGBA_TRACE=1`. This is instrumentation only;
-no emulator, game, cable or NovaBoot behavior is changed. Use the next run's
-last trace marker and Python/C stack to isolate the crash before proposing a
-fix. The PR remains draft. The native regression, shared two-adapter path
-and accurate carrier-touch mGBA regression remain unverified.
+- The native NovaBoot path reaches `GBACoreCreate()`, reads a non-null
+  `core->init`, then segfaults when invoking that callback. Python's
+  `faulthandler` points to `Emu.__init__` called by
+  `emerald_save.continue_save()`; no board or cable code has started.
+- The optional four-core wired-battle diagnostic sees `core->init == NULL`
+  immediately after `GBACoreCreate()`. This is recorded as an actual
+  `continue-on-error` failure even though the workflow step conclusion is
+  non-blocking.
+- Native artifact:
+  [mmo-adapter-diagnostics-50741907735](https://github.com/HelaFaye/gbagate/actions/runs/50741907735/artifacts/17412934660).
+  Battle trace artifact:
+  [emerald-battle-diagnostic-50741907735](https://github.com/HelaFaye/gbagate/actions/runs/50741907735/artifacts/17413097563).
+
+The confirmed mismatch is the generated feature header. In the pinned
+mgbAI CMake source, `ENABLE_DIRECTORIES` is appended to `ENABLES` when
+`ENABLE_VFS` is on; that list becomes the library target's
+`FEATURE_DEFINES`, including `-DENABLE_DIRECTORIES`. But the CMake
+variable `ENABLE_DIRECTORIES` is never set before `configure_file()`
+processes `src/core/flags.h.in`, whose `#cmakedefine ENABLE_DIRECTORIES`
+therefore leaves the macro undefined in the installed `mgba/flags.h`.
+The public `include/mgba/core/core.h` conditionally inserts
+`struct mDirectorySet dirs` into `struct mCore` when both
+`ENABLE_VFS` and `ENABLE_DIRECTORIES` are defined. The shim therefore
+compiled a shorter `struct mCore` than the linked library and read the
+wrong function-pointer offset. The null-versus-non-null difference between
+the two tests is consistent with that memory-layout mismatch.
+
+GBAGate CI now mirrors the library's actual `-DENABLE_DIRECTORIES`
+compile definition in `MGBA_CPPFLAGS` for both ctypes shims and asserts
+that the pinned library's Ninja build includes the same definition.
+This keeps the exact source pin unchanged and makes the consuming ABI
+explicit. No emulator, SIO, cable or NovaBoot behavior was changed.
+The diagnostic trace remains enabled for the next run to verify that
+`core->init` now resolves to the correct callback and initialization
+continues. The native regression, shared two-adapter path and accurate
+carrier-touch mGBA regression remain unverified; PR #12 stays draft.
 
 ### NovaBoot native Emerald multi-core regression (20 December 2026)
 

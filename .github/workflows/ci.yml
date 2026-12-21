@@ -417,7 +417,17 @@ jobs:
           MGBA_LIBRARY_DIR="$(dirname "$MGBA_LIBRARY")"
           echo "mgbAI shim headers: $MGBA_PREFIX/include"
           echo "mgbAI shim library: $MGBA_LIBRARY"
-          echo "MGBA_CPPFLAGS=-I$MGBA_PREFIX/include" >> "$GITHUB_ENV"
+
+          # mgbAI's Linux libmgba target defines ENABLE_DIRECTORIES via
+          # FEATURE_DEFINES, but flags.h.in does not see that list when
+          # configure_file() runs. core.h uses ENABLE_DIRECTORIES to include
+          # mDirectorySet in struct mCore, so mirror the library's real ABI
+          # define when compiling both ctypes shims.
+          if ! grep -q -- '-DENABLE_DIRECTORIES' build/mgba-headless-build/build.ninja; then
+            echo "libmgba was not compiled with the expected ENABLE_DIRECTORIES ABI define."
+            exit 1
+          fi
+          echo "MGBA_CPPFLAGS=-I$MGBA_PREFIX/include -DENABLE_DIRECTORIES" >> "$GITHUB_ENV"
           echo "MGBA_LDFLAGS=-L$MGBA_LIBRARY_DIR -Wl,-rpath,$MGBA_LIBRARY_DIR" >> "$GITHUB_ENV"
           echo "MGBA_LIBS=-lmgba" >> "$GITHUB_ENV"
           echo "MGBA_LIBRARY_DIR=$MGBA_LIBRARY_DIR" >> "$GITHUB_ENV"

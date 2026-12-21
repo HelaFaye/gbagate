@@ -45,7 +45,7 @@ static struct mLogger g_log = { .log = quiet_log };
 
 static void shim_trace(const char *stage) {
     if (!getenv("GBAGATE_MGBA_TRACE")) return;
-    fprintf(stderr, "[mgba-shim] %s\n", stage);
+    fprintf(stderr, "[mgba-shim] %s\\n", stage);
     fflush(stderr);
 }
 
