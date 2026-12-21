@@ -1,5 +1,25 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
+### Live mGBA multi-core progress reporting (21 December 2026)
+
+With `GBAGATE_MGBA_TRACE=1`, `test/mgba/mgba_multi.c` now emits an
+aggregate heartbeat from the shared timing barrier, after the active cores
+reach the same emulated quantum and the cable, relay, board, or external-parent
+step completes. Each record includes the per-core frame counters, cable
+transfer total and delta, shared simulation quantum and delta, and wall time
+since `m_open()`.
+
+The interval is 16,384 quanta of 1,024 GBA cycles (16,777,216 cycles), rather
+than a 60-frame batch boundary. A long `m_run()` is therefore observable
+while it is executing; the report no longer waits for worker threads to join.
+Initialization traces remain intact. The heartbeat is opt-in and does not
+alter normal runs when tracing is disabled.
+
+The change is committed on the existing PR #12 branch. Its CI run must be
+checked for periodic records in the native multi-core and optional wired-battle
+logs before the new reporting path is considered runtime-verified.
+
+
 ### mGBA source and patch ownership (20 December 2026)
 
 All mGBA emulator/library source patches for this workstream belong in
