@@ -118,8 +118,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
         with:
           node-version: 22
-      # Celio-Server listens on 443, fixed in its source; let it, unmodified.
-      - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=0
       # the GB-Link and Celio clones at run.sh's pins, and npm's downloads;
       # run.sh checks every pin out again, so a stale cache costs a fetch
       - name: cache the GB-Link clones and npm
@@ -151,7 +149,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
         with:
           node-version: 22
-      - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=0
       # the GB-Link and Celio clones at run.sh's pins, and npm's downloads;
       # run.sh checks every pin out again, so a stale cache costs a fetch
       - name: cache the GB-Link clones and npm
@@ -487,6 +484,14 @@ jobs:
         shell: bash
         run: |
           python3 -I test/skaiemu_smoke.py --emulator "$GITHUB_WORKSPACE/build/skaiemu-build/bin/SkyEmu" --rom "$GITHUB_WORKSPACE/build/pokeemerald/pokeemerald.gba" --revision c993e1f3fd0bcea09fd53106eb174ac51be24f26 --frames 600 --output-dir "$GITHUB_WORKSPACE/build/skaiemu-smoke"
+
+      - name: record SkAIEmu smoke outcome
+        if: always()
+        shell: bash
+        run: |
+          printf 'SkAIEmu build step outcome: %s\n' '${{ steps.skaiemu-build.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+          printf 'SkAIEmu smoke step outcome: %s\n' '${{ steps.skaiemu-smoke.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+          echo "The smoke remains a non-blocking single-console diagnostic; inspect its artifact for details." >> "$GITHUB_STEP_SUMMARY"
 
       - name: upload SkAIEmu smoke diagnostics
         if: always()

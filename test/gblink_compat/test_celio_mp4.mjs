@@ -22,7 +22,7 @@ import { SimDevice } from './sim_transport.mjs';
 import { network, sleep, startServer, stopServer, until, view } from './celio_harness.mjs';
 
 const out = path.resolve(process.argv[2]);
-const URL_ = 'ws://127.0.0.1:443/socket.io/?EIO=4&transport=websocket';
+const URL_ = `ws://127.0.0.1:${process.env.CELIO_PORT ?? 443}/socket.io/?EIO=4&transport=websocket`;
 const PHASE = ['handshake', 'checksum slot', 'frames'];
 
 /** The simulator's Multi-Play bus: layout and each GBA's state ('m' record). */

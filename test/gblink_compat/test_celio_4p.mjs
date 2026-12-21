@@ -25,7 +25,7 @@ import { sleep, startServer, stopServer } from './celio_harness.mjs';
 const out = path.resolve(process.argv[2]);
 const require = createRequire(path.join(out, 'node_modules', 'x.js'));
 const { io } = require('socket.io-client');
-const URL_ = 'http://127.0.0.1:443';
+const URL_ = `http://127.0.0.1:${process.env.CELIO_PORT ?? 443}`;
 const S = { AwaitMode: 0xFF02, HandshakeReceived: 0xFF03, LinkConnected: 0xFF05 };
 const C = { SetModeMaster: 0x10, SetModeSlave: 0x11, StartHandshake: 0x12, ConnectLink: 0x13 };
 const PACKETS = 30;

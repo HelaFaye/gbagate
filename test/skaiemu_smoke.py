@@ -123,7 +123,7 @@ def main():
         address_query = urlencode(
             [("addr", "%08x" % (0x080000A0 + offset)) for offset in range(16)]
         )
-        actual_header = http_get(port, "/read_byte?" + address_query).decode("ascii").strip()
+        actual_header = http_get(port, "/read_byte?" + address_query).decode("ascii").strip().rstrip("\x00")
         if actual_header.lower() != expected_header.hex():
             raise RuntimeError(
                 "Emulated ROM header mismatch: got %s expected %s"

@@ -1683,3 +1683,9 @@ Focused end-to-end checks:
 python3 -I qemu/test_gblink_mmo_gateway.py
 make gblink-mmo-test
 ```
+
+### CI API and harness follow-up (20 December 2026)
+
+The first CI run that installed the exact pinned `mgbAI` library and headers then failed to compile the GBAGate-native shims: they still targeted the older SIO callback/register names and `mCore` register API. This did not fail the mGBA source build; the `ldd` linkage check and native NovaBoot test were never reached. The correct boundary remains GBAGate shims/adapters here, emulator source changes in `HelaFaye/mgbAI`. The shims now target the pinned `GBA_REG_*` / `GBA_SIO_*` names, `GBASIODriver` callback contract, `mColor` framebuffer type and current register callbacks. CI must still verify compile and runtime behavior before any pass is claimed.
+
+The same CI attempt exposed two independent harness issues. SkAIEmu's `/read_byte` header response carries a trailing NUL, which the HTTP smoke check now removes before comparing the 16-byte header; the smoke remains an optional non-blocking single-console diagnostic and its actual outcome is recorded in the summary. The Celio compatibility suite now patches only the generated server bundles to accept `CELIO_PORT`, allocates a loopback ephemeral port once per run, and passes that port to all HTTP/WebSocket clients. No upstream Celio source is modified and the workflow no longer lowers the runner's privileged-port threshold. Both fixes still require a green run on the updated branch head.

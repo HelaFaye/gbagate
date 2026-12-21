@@ -7,6 +7,7 @@
 //
 // Only packages that need a browser, Angular or libusb are swapped for stubs
 // (stubs/); every GB-Link source file is compiled as checked out.
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,6 +30,16 @@ const redirect = (map) => ({
   },
 });
 const common = { bundle: true, platform: 'node', format: 'esm', logLevel: 'warning', nodePaths: [path.join(out, 'node_modules')] };
+
+async function makeServerPortConfigurable(filename) {
+  const source = await readFile(filename, 'utf8');
+  const assignment = /\b(?:const|let|var) port = 443;/g;
+  const matches = source.match(assignment) || [];
+  if (matches.length !== 1) {
+    throw new Error(`Expected exactly one bundled Celio port assignment in ${filename}; found ${matches.length}`);
+  }
+  await writeFile(filename, source.replace(assignment, 'const port = Number(process.env.CELIO_PORT ?? 443);'));
+}
 
 if (bridge) {
   await build({
@@ -68,6 +79,7 @@ if (server) {
     outfile: path.join(out, 'celio_server.mjs'),
     packages: 'external',
   });
+  await makeServerPortConfigurable(path.join(out, 'celio_server.mjs'));
 }
 
 if (patched) {
@@ -77,4 +89,5 @@ if (patched) {
     outfile: path.join(out, 'celio_server_patched.mjs'),
     packages: 'external',
   });
+  await makeServerPortConfigurable(path.join(out, 'celio_server_patched.mjs'));
 }

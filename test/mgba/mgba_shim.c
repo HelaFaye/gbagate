@@ -29,7 +29,7 @@
 #define H 160
 
 static struct mCore *g_core;
-static color_t g_fb[W * H];
+static mColor g_fb[W * H];
 
 /* mGBA logs every DMA and SWI at debug level; keep warnings and worse,
  * where a test can read them, only when GBA_LOG is set. */
@@ -71,7 +71,7 @@ void t_w32(uint32_t a, uint32_t v) { g_core->busWrite32(g_core, a, v); }
 /* The screen as 240x160 RGB bytes. */
 void t_screen(uint8_t *rgb) {
     for (int i = 0; i < W * H; i++) {
-        color_t c = g_fb[i];
+        mColor c = g_fb[i];
         rgb[i * 3 + 0] = (uint8_t)(c & 0xFF);
         rgb[i * 3 + 1] = (uint8_t)((c >> 8) & 0xFF);
         rgb[i * 3 + 2] = (uint8_t)((c >> 16) & 0xFF);
@@ -100,10 +100,13 @@ int t_save_state(void *buf) { return g_core->saveState(g_core, buf) ? 0 : -1; }
  * "cpsr"): 0 if mGBA knows the name. For a test that starts the CPU where
  * the BIOS would after a multiboot download (test/mgba/novaboot_entry.py). */
 int t_get_reg(const char *name, uint32_t *out) {
-    return g_core->readRegister && g_core->readRegister(g_core, name, out) ? 0 : -1;
+    int32_t value = 0;
+    if (!g_core->readRegister || !g_core->readRegister(g_core, name, &value)) return -1;
+    *out = (uint32_t)value;
+    return 0;
 }
 int t_set_reg(const char *name, uint32_t v) {
-    return g_core->writeRegister && g_core->writeRegister(g_core, name, &v) ? 0 : -1;
+    return g_core->writeRegister && g_core->writeRegister(g_core, name, (int32_t)v) ? 0 : -1;
 }
 int t_load_state(const void *buf) { return g_core->loadState(g_core, buf) ? 0 : -1; }
 
@@ -182,11 +185,8 @@ static uint16_t with_si(uint16_t cnt) {
 }
 
 static void finish(struct GBA *g, uint32_t rx, uint32_t late) {
-    g->memory.io[REG_SIODATA32_LO >> 1] = (uint16_t)rx;
-    g->memory.io[(REG_SIODATA32_LO >> 1) + 1] = (uint16_t)(rx >> 16);
-    g->sio.siocnt &= (uint16_t)~0x0080;
     const bool irq = (g->sio.siocnt & 0x4000) != 0;
-    if (irq) GBARaiseIRQ(g, GBA_IRQ_SIO, late);
+    GBASIONormal32FinishTransfer(&g->sio, rx, late);
     RW->busy = false;
     RW->armed = false;
     RW->serial_owed = irq;
@@ -234,17 +234,16 @@ static void sync_cb(struct mTiming *t, void *ctx, uint32_t late) {
     mTimingSchedule(t, &g_sync_ev, SYNC_CYCLES);
 }
 
-static uint16_t rfu_write(struct GBASIODriver *d, uint32_t address, uint16_t value) {
+static bool rfu_handles_mode(struct GBASIODriver *d, enum GBASIOMode mode) {
     (void)d;
-    struct GBA *g = gba();
-    if (address == REG_SIODATA32_LO || address == REG_SIODATA32_LO + 2) {
-        rfu_wire_lock(RW);
-        if (address == REG_SIODATA32_LO) RW->gba_tx = (RW->gba_tx & 0xFFFF0000u) | value;
-        else RW->gba_tx = (RW->gba_tx & 0xFFFFu) | ((uint32_t)value << 16);
-        rfu_wire_unlock(RW);
-        return value;
-    }
-    if (address != REG_SIOCNT) return value;
+    return mode == GBA_SIO_NORMAL_32;
+}
+static int rfu_connected_devices(struct GBASIODriver *d) { (void)d; return 1; }
+static int rfu_device_id(struct GBASIODriver *d) { (void)d; return 0; }
+static bool rfu_start(struct GBASIODriver *d) { (void)d; return false; }
+
+static uint16_t rfu_write_siocnt(struct GBASIODriver *d, uint16_t value) {
+    struct GBA *g = d->p->p;
     rfu_wire_lock(RW);
     RW->serial_owed = false;
     if (RW->busy) value |= 0x0080;              /* busy reads back set */
@@ -256,7 +255,9 @@ static uint16_t rfu_write(struct GBASIODriver *d, uint32_t address, uint16_t val
         if (!internal) {
             RW->armed = true;                   /* waits for the adapter's clock */
         } else {
-            const uint32_t tx = RW->gba_tx;
+            const uint32_t tx = (uint32_t)g->memory.io[GBA_REG_SIODATA32_LO >> 1] |
+                                ((uint32_t)g->memory.io[GBA_REG_SIODATA32_HI >> 1] << 16);
+            RW->gba_tx = tx;
             if ((tx >> 16) == 0x9966u) g_cmds[tx & 0xFF]++;   /* GBATEK: 9966ppcch */
             if (RW->enabled && !RW->adapter_master && RW->staged_valid) {
                 g_xfer_rx = RW->staged;
@@ -299,8 +300,12 @@ int t_rfu_attach(const char *path) {
     }
     struct GBA *g = gba();
     memset(&g_rfu_drv, 0, sizeof g_rfu_drv);
-    g_rfu_drv.writeRegister = rfu_write;
-    GBASIOSetDriver(&g->sio, &g_rfu_drv, SIO_NORMAL_32);
+    g_rfu_drv.handlesMode = rfu_handles_mode;
+    g_rfu_drv.connectedDevices = rfu_connected_devices;
+    g_rfu_drv.deviceId = rfu_device_id;
+    g_rfu_drv.start = rfu_start;
+    g_rfu_drv.writeSIOCNT = rfu_write_siocnt;
+    GBASIOSetDriver(&g->sio, &g_rfu_drv);
     g_sync_ev = (struct mTimingEvent){ .context = NULL, .callback = sync_cb, .name = "rfu wire sync", .priority = 0x90 };
     g_done_ev = (struct mTimingEvent){ .context = NULL, .callback = done_cb, .name = "rfu wire done", .priority = 0x91 };
     mTimingSchedule(&g->timing, &g_sync_ev, SYNC_CYCLES);
@@ -339,13 +344,14 @@ static const int k_mp_cycles[4] = { 73003, 18251, 12167, 6075 };   /* two units,
 static struct mp_wire *MPW;
 static struct GBASIODriver g_mp_drv;
 static struct mTimingEvent g_mp_sync_ev, g_mp_done_ev;
-static bool     g_mp_busy, g_mp_board_clocked;
+static bool     g_mp_busy, g_mp_board_clocked, g_mp_start_pending;
+static int      g_mp_transfer_id;
 static uint16_t g_mp_words[2];
 static int64_t  g_mp_anchor = -1;
 static double   g_mp_emu_us;
 static uint32_t g_mp_late_max;
 
-static bool mp_gba_multi(struct GBA *g) { return g->sio.mode == SIO_MULTI; }
+static bool mp_gba_multi(struct GBA *g) { return g->sio.mode == GBA_SIO_MULTI; }
 
 /* SI terminal and SD terminal, from what the board is doing (under lock). */
 static void mp_terminals(struct GBA *g) {
@@ -355,29 +361,26 @@ static void mp_terminals(struct GBA *g) {
     g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~0x000C) | (child ? 0x0004 : 0) | (ready ? 0x0008 : 0));
 }
 
-static void mp_begin(struct GBA *g, uint16_t parent, uint16_t child, bool board_clocked) {
+static void mp_begin(struct GBA *g, uint16_t parent, uint16_t child, bool board_clocked, unsigned baud) {
     g_mp_words[0] = parent;
     g_mp_words[1] = child;
     g_mp_busy = true;
     g_mp_board_clocked = board_clocked;
+    g_mp_transfer_id = board_clocked ? 1 : 0;
     g->sio.siocnt |= 0x0080;
-    for (int k = 0; k < 4; k++) g->memory.io[(REG_SIOMULTI0 >> 1) + k] = 0xFFFF;
+    for (int k = 0; k < 4; k++) g->memory.io[(GBA_REG_SIOMULTI0 >> 1) + k] = 0xFFFF;
     mTimingDeschedule(&g->timing, &g_mp_done_ev);
-    mTimingSchedule(&g->timing, &g_mp_done_ev, k_mp_cycles[g->sio.siocnt & 3]);
+    mTimingSchedule(&g->timing, &g_mp_done_ev, k_mp_cycles[baud & 3]);
 }
 
 static void mp_done_cb(struct mTiming *t, void *ctx, uint32_t late) {
     (void)t; (void)ctx;
     struct GBA *g = gba();
+    uint16_t data[4] = { g_mp_words[0], g_mp_words[1], 0xFFFF, 0xFFFF };
+    const bool board_clocked = g_mp_board_clocked;
+    GBASIOMultiplayerFinishTransfer(&g->sio, data, late);
     mp_wire_lock(MPW);
-    g->memory.io[(REG_SIOMULTI0 >> 1) + 0] = g_mp_words[0];
-    g->memory.io[(REG_SIOMULTI0 >> 1) + 1] = g_mp_words[1];
-    g->memory.io[(REG_SIOMULTI0 >> 1) + 2] = 0xFFFF;
-    g->memory.io[(REG_SIOMULTI0 >> 1) + 3] = 0xFFFF;
-    const int id = g_mp_board_clocked ? 1 : 0;
-    g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (id << 4));
-    if (g->sio.siocnt & 0x4000) GBARaiseIRQ(g, GBA_IRQ_SIO, late);
-    if (g_mp_board_clocked) {                      /* the board's master word: the GBA's answer back */
+    if (board_clocked) {                          /* the board's master word: the GBA's answer back */
         MPW->rx_word = g_mp_words[1];
         MPW->rx_ready = true;
     } else {                                       /* the GBA's parent word, for the board */
@@ -401,7 +404,7 @@ static void mp_sync_cb(struct mTiming *t, void *ctx, uint32_t late) {
     if (MPW->mode == MP_WIRE_MASTER && MPW->req_pending && !g_mp_busy) {
         MPW->req_pending = false;
         if (mp_gba_multi(g)) {
-            mp_begin(g, MPW->req_word, g->memory.io[REG_SIOMLT_SEND >> 1], true);
+            mp_begin(g, MPW->req_word, g->memory.io[GBA_REG_SIOMLT_SEND >> 1], true, g->sio.siocnt & 3);
         } else {                                   /* nobody on the cable in Multi-Player mode */
             MPW->rx_word = 0xFFFF;
             MPW->rx_ready = true;
@@ -423,37 +426,54 @@ static void mp_sync_cb(struct mTiming *t, void *ctx, uint32_t late) {
 }
 
 /* The GBA as parent: its Start runs a transfer with the board's staged word. */
-static uint16_t mp_write(struct GBASIODriver *d, uint32_t address, uint16_t value) {
+static bool mp_handles_mode(struct GBASIODriver *d, enum GBASIOMode mode) {
     (void)d;
-    struct GBA *g = gba();
-    if (address != REG_SIOCNT) return value;
+    return mode == GBA_SIO_MULTI;
+}
+static int mp_connected_devices(struct GBASIODriver *d) { (void)d; return 1; }
+static int mp_device_id(struct GBASIODriver *d) {
+    (void)d;
+    if (g_mp_busy) return g_mp_transfer_id;
+    int id;
     mp_wire_lock(MPW);
-    const uint16_t keep = g->sio.siocnt & (0x0004 | 0x0008 | 0x0030);
-    const bool parent = MPW->mode != MP_WIRE_MASTER;
-    if (parent && (value & 0x0080) && !g_mp_busy && MPW->mode == MP_WIRE_SLAVE && !MPW->staged_valid) {
-        /* A real board stages its answer before the parent's next word (the
-         * PHY asks for it right after the last one). Here the emulator can
-         * run ahead of real time in a burst while catching up, faster than
-         * the simulator's thread stages: give it the moment a real board
-         * would have had, up to 5 ms, rather than answer FFFF. */
-        const int64_t give_up = mono_us() + 5000;
-        do {
-            mp_wire_unlock(MPW);
-            mp_wire_lock(MPW);
-        } while (!MPW->staged_valid && MPW->mode == MP_WIRE_SLAVE && mono_us() < give_up);
-    }
-    if (parent && (value & 0x0080) && !g_mp_busy) {
-        uint16_t answer = 0xFFFF;                  /* nobody answered */
-        if (MPW->mode == MP_WIRE_SLAVE && MPW->staged_valid) {
-            answer = MPW->staged;
-            MPW->staged_valid = false;
-        } else {
-            MPW->unanswered++;
-        }
-        mp_begin(g, g->memory.io[REG_SIOMLT_SEND >> 1], answer, false);
-    }
-    value = (uint16_t)((value & ~(0x0080 | 0x000C | 0x0030)) | keep | (g_mp_busy ? 0x0080 : 0));
+    id = MPW->mode == MP_WIRE_MASTER ? 1 : 0;
     mp_wire_unlock(MPW);
+    return id;
+}
+static bool mp_start(struct GBASIODriver *d) {
+    (void)d;
+    g_mp_start_pending = true;
+    return false;                                  /* this wire schedules its own completion */
+}
+static uint16_t mp_write_siocnt(struct GBASIODriver *d, uint16_t value) {
+    struct GBA *g = d->p->p;
+    if (g_mp_start_pending && !g_mp_busy) {
+        g_mp_start_pending = false;
+        mp_wire_lock(MPW);
+        const bool parent = MPW->mode != MP_WIRE_MASTER;
+        if (parent && MPW->mode == MP_WIRE_SLAVE && !MPW->staged_valid) {
+            /* A real board stages its answer before the parent's next word
+             * (the PHY asks for it right after the last one). Give its
+             * simulator thread up to 5 ms to stage rather than inventing FFFF. */
+            const int64_t give_up = mono_us() + 5000;
+            do {
+                mp_wire_unlock(MPW);
+                mp_wire_lock(MPW);
+            } while (!MPW->staged_valid && MPW->mode == MP_WIRE_SLAVE && mono_us() < give_up);
+        }
+        if (parent && !g_mp_busy) {
+            uint16_t answer = 0xFFFF;               /* nobody answered */
+            if (MPW->mode == MP_WIRE_SLAVE && MPW->staged_valid) {
+                answer = MPW->staged;
+                MPW->staged_valid = false;
+            } else {
+                MPW->unanswered++;
+            }
+            mp_begin(g, g->memory.io[GBA_REG_SIOMLT_SEND >> 1], answer, false, value & 3);
+        }
+        mp_wire_unlock(MPW);
+    }
+    value = (uint16_t)((value & ~0x0080) | (g_mp_busy ? 0x0080 : 0));
     return value;
 }
 
@@ -471,8 +491,14 @@ int t_mp_attach(const char *path) {
     }
     struct GBA *g = gba();
     memset(&g_mp_drv, 0, sizeof g_mp_drv);
-    g_mp_drv.writeRegister = mp_write;
-    GBASIOSetDriver(&g->sio, &g_mp_drv, SIO_MULTI);
+    g_mp_start_pending = false;
+    g_mp_busy = false;
+    g_mp_drv.handlesMode = mp_handles_mode;
+    g_mp_drv.connectedDevices = mp_connected_devices;
+    g_mp_drv.deviceId = mp_device_id;
+    g_mp_drv.start = mp_start;
+    g_mp_drv.writeSIOCNT = mp_write_siocnt;
+    GBASIOSetDriver(&g->sio, &g_mp_drv);
     g_mp_sync_ev = (struct mTimingEvent){ .context = NULL, .callback = mp_sync_cb, .name = "mp wire sync", .priority = 0x90 };
     g_mp_done_ev = (struct mTimingEvent){ .context = NULL, .callback = mp_done_cb, .name = "mp wire done", .priority = 0x91 };
     mTimingSchedule(&g->timing, &g_mp_sync_ev, SYNC_CYCLES);

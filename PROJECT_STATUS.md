@@ -88,6 +88,17 @@ serial-data exchange, clock/master-slave behavior, interrupt delivery,
 disconnect handling and deterministic multi-instance synchronization; GBA
 hardware remains the final cable-timing/interoperability reference.
 
+
+### Follow-up CI findings on the first pinned-library integration run (20 December 2026)
+
+The follow-up push run `50733998056` and pull-request run `50734002764` both built and installed the exact pinned mgbAI `d58ea8a86f30598fbf3958585de3d33028535072` shared library and headers, and both built the generated Emerald ROM. The next native-shim build failed before the `ldd` path checks or NovaBoot regression could run: the GBAGate shims still used the older `REG_*` / `SIO_*` names, three-argument `GBASIOSetDriver`, `writeRegister` SIO callback and old `mCore` register API. This is a GBAGate harness/API mismatch, not an mgbAI source-build failure. The pin is intentionally unchanged.
+
+The SkAIEmu build itself reached the executable, but its HTTP smoke assertion failed: the `/read_byte` response for the 16-byte GBA header contains a trailing NUL, and the test compared that string without stripping it. Because the smoke is non-blocking, its step conclusion appeared successful even though its actual outcome was failure. The smoke script now strips only trailing NUL bytes, and CI writes the explicit build/smoke step outcomes to the job summary. No SkAIEmu smoke pass is claimed until that corrected test reruns.
+
+The push compatibility job also exposed a port collision (`EADDRINUSE`) on Celio-Server's fixed host port 443, while the PR compatibility job passed. The compatibility bundle now makes the generated server's port configurable and all Celio test clients use one loopback ephemeral port selected by `run.sh`. The upstream checkout remains unchanged, and CI no longer modifies the runner's privileged-port sysctl. Existing child-exit waits remain in place.
+
+The native shims and Celio compatibility runner have been adapted to these findings in the current PR work; until the new head's CI completes, the pinned-library ABI link check, native multi-core regression, accurate mGBA regression, corrected SkAIEmu smoke and dynamic-port compatibility suite remain unverified.
+
 ### NovaBoot native Emerald multi-core regression (20 December 2026)
 
 The native regression reaches the original game's overworld through the
