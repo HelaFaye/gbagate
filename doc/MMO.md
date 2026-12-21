@@ -117,6 +117,25 @@ Neither a Cable Club handshake nor a successful in-memory trade animation
 alone establishes parity; the complete game flow and persistent effects must
 pass.
 
+**First exact-pin diagnostic result (21 December 2026).** CI run
+[50768996021](https://github.com/HelaFaye/gbagate/actions/runs/50768996021)
+built the pinned mGBA and Emerald targets, but `cable_trade.py` stopped
+before link-up: its injected party reader named `GetMonData`, which is not
+present in the pinned linker-symbol file. The file exports `GetMonData3`
+(the three-argument alias matching the helper signature) and `GetMonData2`;
+`cable_trade.py` now calls `GetMonData3` (commit
+`ca27e14edff585a2b6f05d334e1d7dac294aa952`). The same run's battle trace
+confirmed both `Task_StartWiredCableClubBattle` tasks were scheduled, then
+both games entered `CB2_LinkError` and `CB2_PrintErrorMessage` without
+reaching `BattleMainCB2`. The final transition snapshots show 1161 cable
+transfers, zero sampled `gLinkErrorOccurred`/error status/queue counts, and
+link status cleared; the root cause is still unknown. The diagnostic then
+raised a `NameError` because its periodic heartbeat referenced an undefined
+`callback_name`; commit `6360fbe3cd1befde4ae1edbfe9be54d2c7d0d6fa` changes
+that formatter to the resolver already used for transition snapshots. The
+updated diagnostics must be rerun; these failures are explicitly not feature
+parity evidence.
+
 **Current gap assessment (21 December 2026)**
 
 - Demonstrated: two-player Emerald Wireless Union Room discovery and avatar
