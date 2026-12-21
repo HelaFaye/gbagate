@@ -21,6 +21,11 @@ MON_DATA_SPECIES = 11
 MON_DATA_HELD_ITEM = 12
 ITEM_ORAN_BERRY = 139
 ITEM_SITRUS_BERRY = 142
+ITEM_DEEP_SEA_TOOTH = 192
+ITEM_DEEP_SEA_SCALE = 193
+SPECIES_CLAMPERL = 373
+SPECIES_HUNTAIL = 374
+SPECIES_GOREBYSS = 375
 LINKUP_SUCCESS = 1
 
 GIVE_MON = """
@@ -46,6 +51,8 @@ void entry(void) {
 START_TRADE_MENU = """
 typedef void (*fn)(void);
 void entry(void) {
+    /* The normal Cable Club script sets this before entering the menu. */
+    *(volatile unsigned *)(SYM_gMain + 8) = SYM_CB2_StartCreateTradeMenu | 1;
     ((fn)(SYM_CB2_StartCreateTradeMenu | 1))();
 }
 """
@@ -203,6 +210,44 @@ def trade_menu_ready(m, games):
     return False
 
 
+def complete_trade(m, games, slot, link_trade, menu, label):
+    print("  -- %s: select party slot %d and confirm Trade" % (label, slot))
+    if slot == 1:
+        # In the trade grid, RIGHT moves from party slot 0 to slot 1.
+        tap(m, [E.RIGHT, E.RIGHT])
+    tap(m, [E.A, E.A])       # select the Pokémon
+    tap(m, [E.DOWN, E.DOWN]) # Summary -> Trade
+    tap(m, [E.A, E.A])       # accept Trade
+    m.run(190)               # selection animation and the 120-frame prompt delay
+    tap(m, [E.A, E.A])       # accept "Is this trade OK?" on both games
+
+    seen_trade = [False, False]
+    returned = False
+    last_names = [None, None]
+    for sample in range(3600):  # 18,000 simulated frames, including save completion
+        m.run(5)
+        names = [callback_name(g) for g in games]
+        if names != last_names:
+            print("    %s callback frame=%d %s" %
+                  (label, (sample + 1) * 5, names))
+            last_names = names
+        for i, g in enumerate(games):
+            if g.c.callback2() == (link_trade | 1):
+                seen_trade[i] = True
+        if all(seen_trade) and all(g.c.callback2() == (menu | 1) for g in games):
+            returned = True
+            break
+        if sample and sample % 300 == 0:
+            print("    %s progress frame=%d callbacks=%s transfers=%d" %
+                  (label, (sample + 1) * 5, names, m.transfers()[0]))
+
+    check("%s completed on both games and returned to the trade menu" % label,
+          all(seen_trade) and returned,
+          "seen_trade=%s returned=%s callbacks=%s" %
+          (seen_trade, returned, [callback_name(g) for g in games]))
+    return all(seen_trade) and returned
+
+
 def main(rom, out):
     global fails
     os.makedirs(out, exist_ok=True)
@@ -219,19 +264,38 @@ def main(rom, out):
 
     # Two healthy party members each: the first is deliberately trade-evolving
     # and carries a distinct held berry; the second prevents a last-mon trade.
-    for g, first, second, held in (
-        (games[0], 64, 277, ITEM_ORAN_BERRY),   # Kadabra -> Alakazam
-        (games[1], 67, 280, ITEM_SITRUS_BERRY), # Machoke -> Machamp
+    # Clamperl is in Emerald's Hoenn Dex, so it is legal before the National
+    # Dex. Its Deep Sea Tooth/Scale is consumed by the game's native trade
+    # evolution. The second trade checks that ordinary held berries transfer.
+    for g, first_item, second_species, second_item in (
+        (games[0], ITEM_DEEP_SEA_SCALE, 277, ITEM_ORAN_BERRY),
+        (games[1], ITEM_DEEP_SEA_TOOTH, 280, ITEM_SITRUS_BERRY),
     ):
-        add_mon(g, first, held)
-        add_mon(g, second, 0)
+        add_mon(g, SPECIES_CLAMPERL, first_item)
+        add_mon(g, second_species, second_item)
+
+    # Cable Club's link-up advertises the first two selected party slots on
+    # each Trainer Card. A fresh save has the zero-initialized array, so seed
+    # the same 1-based ordering the normal party UI provides.
+    order_ok = True
+    for g in games:
+        order_addr = g.c.sym.addr.get("gSelectedOrderFromParty", 0)
+        if not order_addr:
+            order_ok = False
+        else:
+            g.c.write(order_addr, bytes((1, 2, 0, 0, 0, 0)))
+    check("fresh-save selected party order initialized", order_ok)
+    if not order_ok:
+        return 1
 
     before_parties = [read_parties(g, g.c.callback2()) for g in games]
     check("each trainer has two live trade candidates",
           all(v[0] == 2 for v in before_parties), str(before_parties))
-    check("test fixture species and held items are correct",
-          before_parties[0][1] == [(64, ITEM_ORAN_BERRY), (277, 0)] and
-          before_parties[1][1] == [(67, ITEM_SITRUS_BERRY), (280, 0)],
+    check("Hoenn-Dex trade-evolution fixtures and held items are correct",
+          before_parties[0][1] == [(SPECIES_CLAMPERL, ITEM_DEEP_SEA_SCALE),
+                                   (277, ITEM_ORAN_BERRY)] and
+          before_parties[1][1] == [(SPECIES_CLAMPERL, ITEM_DEEP_SEA_TOOTH),
+                                   (280, ITEM_SITRUS_BERRY)],
           str([v[1] for v in before_parties]))
     if fails:
         print("  setup checks failed; refusing to start the trade")
@@ -262,53 +326,32 @@ def main(rom, out):
     for g in games:
         g.c.shot(os.path.join(out, "cable-trade-menu-player%d.png" % g.i))
 
-    print("  -- choose party slot 1 and the game's Trade action on both screens")
-    tap(m, [E.A, E.A])       # select the first Pokémon
-    tap(m, [E.DOWN, E.DOWN]) # Summary -> Trade
-    tap(m, [E.A, E.A])       # accept Trade
-    m.run(190)               # selected-mon animation and the game's 120-frame prompt delay
-    tap(m, [E.A, E.A])       # accept "Is this trade OK?" on both games
-
     link_trade = m.sym.addr.get("CB2_LinkTrade", 0)
     menu = m.sym.addr.get("CB2_TradeMenu", 0)
     if not link_trade or not menu:
         check("trade lifecycle symbols available", False)
         return 1
 
-    seen_trade = [False, False]
-    returned = False
-    last_names = [None, None]
-    for sample in range(3600):  # 18,000 simulated frames, including save completion
-        m.run(5)
-        names = [callback_name(g) for g in games]
-        if names != last_names:
-            print("    trade callback frame=%d %s" %
-                  ((sample + 1) * 5, names))
-            last_names = names
-        for i, g in enumerate(games):
-            if g.c.callback2() == (link_trade | 1):
-                seen_trade[i] = True
-        if all(seen_trade) and all(g.c.callback2() == (menu | 1) for g in games):
-            returned = True
-            break
-        if sample and sample % 300 == 0:
-            print("    trade progress frame=%d callbacks=%s transfers=%d" %
-                  ((sample + 1) * 5, names, m.transfers()[0]))
+    complete_trade(m, games, 0, link_trade, menu, "Clamperl trade evolution")
+    evolved = [read_parties(g, g.c.callback2()) for g in games]
+    # The Deep Sea item moves with the traded Clamperl, then Emerald's own
+    # EVO_TRADE_ITEM code consumes it while evolving the received Pokémon.
+    check("player 0 receives Huntail after the partner's Deep Sea Tooth",
+          evolved[0][1][0] == (SPECIES_HUNTAIL, 0), str(evolved[0][1]))
+    check("player 1 receives Gorebyss after the partner's Deep Sea Scale",
+          evolved[1][1][0] == (SPECIES_GOREBYSS, 0), str(evolved[1][1]))
 
-    check("both games executed Emerald's link-trade animation and returned to the trade menu",
-          all(seen_trade) and returned,
-          "seen_trade=%s returned=%s callbacks=%s" %
-          (seen_trade, returned, [callback_name(g) for g in games]))
-
+    # A second ordinary trade proves that held items are transferred and
+    # retained when they are not consumed by a trade evolution.
+    complete_trade(m, games, 1, link_trade, menu, "held-berry trade")
     results = [read_parties(g, g.c.callback2()) for g in games]
-    # Emerald runs the standard trade-evolution path after the cable exchange:
-    # Kadabra becomes Alakazam on the recipient, and Machoke becomes Machamp.
-    check("player 0 received evolved Machamp with the partner's Sitrus Berry",
-          results[0][1][0] == (68, ITEM_SITRUS_BERRY), str(results[0][1]))
-    check("player 1 received evolved Alakazam with the partner's Oran Berry",
-          results[1][1][0] == (65, ITEM_ORAN_BERRY), str(results[1][1]))
-    check("the untraded second party slots remain intact",
-          results[0][1][1] == (280, 0) and results[1][1][1] == (277, 0),
+    check("player 0 receives Torchic holding the partner's Sitrus Berry",
+          results[0][1][1] == (280, ITEM_SITRUS_BERRY), str(results[0][1]))
+    check("player 1 receives Treecko holding the partner's Oran Berry",
+          results[1][1][1] == (277, ITEM_ORAN_BERRY), str(results[1][1]))
+    check("the two evolved Clamperl remain in their original party slots",
+          results[0][1][0] == (SPECIES_HUNTAIL, 0) and
+          results[1][1][0] == (SPECIES_GOREBYSS, 0),
           str([v[1] for v in results]))
 
     flash_after = [g.c.savedata() for g in games]
