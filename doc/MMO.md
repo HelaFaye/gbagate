@@ -165,6 +165,16 @@ remains open. Do not use this revision to qualify Emerald cable trades,
 battles, link-player exchange, four-player sessions, serial IRQ behavior or
 physical cable timing.
 
+The first CI attempt did not reach the smoke test: its SkAIEmu compile failed
+because the CI configure explicitly disabled RetroAchievements, which also
+removed `SE_RC_BUFFER_SIZE` and atlas declarations still consumed by
+`main.c` through `retro_achievements.h`. The SkAIEmu build step is
+non-blocking, so GitHub displayed a successful step conclusion while the
+actual step outcome was failure; the dependent smoke test was correctly
+skipped. CI now keeps the project's default RetroAchievements-enabled
+configuration. No SkAIEmu smoke pass is claimed until a subsequent run
+actually executes the HTTP checks.
+
 SkAIEmu's documented headless HTTP control API can load a ROM, step a
 controlled number of frames, read memory, accept inputs and return a
 screenshot. The optional GBAGate CI prototype builds the pinned fork revision

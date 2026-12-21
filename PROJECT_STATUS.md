@@ -58,6 +58,17 @@ hardware-link qualification. The upstream
 [link-cable feature request](https://github.com/skylersaleh/SkyEmu/issues/44)
 also remains open.
 
+The first SkAIEmu CI build exposed a configuration error: the prototype
+passed `-DENABLE_RETRO_ACHIEVEMENTS=OFF`, but `main.c` still obtains shared
+state-layout and atlas declarations (including `SE_RC_BUFFER_SIZE`) from
+`retro_achievements.h`. The source build therefore failed at compile time;
+because the step is intentionally non-blocking, the shell-step conclusion
+was `success` while its actual outcome was `failure`, and the dependent
+smoke step was skipped. CI now leaves RetroAchievements enabled as the
+project's default build configuration. The SkAIEmu smoke has not yet passed;
+the next run must demonstrate executable build, HTTP readiness, ROM-header
+readback, controlled stepping and screenshot capture.
+
 A non-blocking prototype is being added to the existing emulator CI job. It
 builds the exact pinned SkAIEmu fork revision and drives the generated,
 SHA-verified Emerald ROM through its headless HTTP control interface: ROM

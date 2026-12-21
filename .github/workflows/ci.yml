@@ -473,7 +473,9 @@ jobs:
           test "$(git -C build/skaiemu-src rev-parse HEAD)" = "$SKAIEMU_REV"
           echo "SkAIEmu fork: $(git -C build/skaiemu-src remote get-url origin)"
           echo "SkAIEmu revision: $SKAIEMU_REV"
-          cmake -S build/skaiemu-src -B build/skaiemu-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_CURL=ON -DUSE_SYSTEM_OPENSSL=ON -DUSE_SYSTEM_SDL2=ON -DENABLE_RETRO_ACHIEVEMENTS=OFF 2>&1 | tee build/skaiemu-smoke/configure.log
+          # Keep RetroAchievements enabled: main.c obtains shared state and atlas
+          # declarations from retro_achievements.h even in the HTTP smoke build.
+          cmake -S build/skaiemu-src -B build/skaiemu-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_CURL=ON -DUSE_SYSTEM_OPENSSL=ON -DUSE_SYSTEM_SDL2=ON 2>&1 | tee build/skaiemu-smoke/configure.log
           cmake --build build/skaiemu-build --parallel 2 2>&1 | tee build/skaiemu-smoke/build.log
           test -x build/skaiemu-build/bin/SkyEmu
 
