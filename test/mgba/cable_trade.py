@@ -275,15 +275,15 @@ def main(rom, out):
         add_mon(g, second_species, second_item)
 
     # Cable Club's link-up advertises the first two selected party slots on
-    # each Trainer Card. A fresh save has the zero-initialized array, so seed
-    # the same 1-based ordering the normal party UI provides.
+    # each Trainer Card. A fresh save has the zero-initialized four-slot array,
+    # so seed the same 1-based ordering the normal party UI provides.
     order_ok = True
     for g in games:
         order_addr = g.c.sym.addr.get("gSelectedOrderFromParty", 0)
         if not order_addr:
             order_ok = False
         else:
-            g.c.write(order_addr, bytes((1, 2, 0, 0, 0, 0)))
+            g.c.write(order_addr, bytes((1, 2, 0, 0)))
     check("fresh-save selected party order initialized", order_ok)
     if not order_ok:
         return 1
