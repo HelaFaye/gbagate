@@ -543,15 +543,8 @@ static uint16_t multi_write_siocnt(struct GBASIODriver *d, uint16_t value) {
 
 static void *run_thread(void *arg) {
     struct unit *u = arg;
-    const int trace = getenv("GBAGATE_MGBA_TRACE") != NULL;
-    if (trace) multi_trace("run_thread entered", u->idx);
-    for (int f = 0; f < u->frames; f++) {
-        if (trace && f == 0) multi_trace("before first runFrame", u->idx);
-        u->core->runFrame(u->core);
-        if (trace && f == 0) multi_trace("first runFrame returned", u->idx);
-    }
+    for (int f = 0; f < u->frames; f++) u->core->runFrame(u->core);
     arrive(true);
-    if (trace) multi_trace("run_thread completed", u->idx);
     return NULL;
 }
 

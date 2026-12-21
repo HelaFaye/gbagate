@@ -275,6 +275,40 @@ port ownership; it does not establish multiplayer feature parity. The exact
 ROM build, mGBA runtime, board-through-QEMU integration and physical GBA
 qualification remain separate evidence levels.
 
+### Wired battle harness scheduling correction (21 December 2026)
+
+A review of the retained diagnostic artifact from PR #12 push run
+[50744153670](https://github.com/HelaFaye/gbagate/actions/runs/50744153670)
+found that the earlier battle-start timeout did not actually reach the
+game's Cable Club battle task. The injected one-shot remained installed as
+`gMain.callback2` at `0x0203f001` for the entire 27,516-transfer timeout,
+while `Task_StartWiredCableClubBattle` was absent. Therefore the earlier
+serial-counter and IRQ snapshots were collected before the game had begun
+its close-link/battle transition; they do not establish a serial IRQ defect.
+
+The control-flow cause is in the pinned pret/pokeemerald source used by CI
+(`HelaFaye/pokeemerald@a8e6eef7079751421bdb5bf191590657a84ef4f7`):
+`AgbMain` calls `UpdateLinkAndCallCallbacks`, which skips
+`CallCallbacks` whenever `HandleLinkConnection()` returns true.
+For a wired link, this happens while the game is sending held keys and
+`LINK_STAT_RECEIVED_NOTHING` is set. The diagnostic had installed its
+one-shot in `gMain.callback2` while `gLinkCallback` was still
+`LinkCB_SendHeldKeys`, so the main loop could continually suppress it.
+
+The Cable Club task's own state 0 calls `ClearLinkCallback_2()`; for wired
+mode this clears `gLinkCallback`. The diagnostic now mirrors that exact
+state transition on both players before scheduling the one-shot battle
+helper, then advances one frame and explicitly checks that each game has
+created `Task_StartWiredCableClubBattle` and returned `callback2` to
+`CB2_Overworld`. This is a test-harness correction only: no game source,
+serial IRQ configuration, mGBA SIO implementation, or cable timing was
+changed.
+
+The high-volume per-run `run_thread` messages have also been removed from
+`test/mgba/mgba_multi.c`; the lower-volume core initialization trace remains
+available through `GBAGATE_MGBA_TRACE=1`. CI verification of the battle
+transition and subsequent trainer battle is pending on the next PR-head run.
+
 ### Wired battle startup: serial IRQ diagnostic (20 December 2026)
 
 The four-player diagnostic in PR #12 run
