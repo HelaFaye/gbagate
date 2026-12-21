@@ -16,11 +16,11 @@ Initialization traces remain intact. The heartbeat is opt-in and does not
 alter normal runs when tracing is disabled.
 
 Implementation: [`9595d88c8ae9b7931216981168aad1f307a92360`](https://github.com/HelaFaye/gbagate/commit/9595d88c8ae9b7931216981168aad1f307a92360)
-in `test/mgba/mgba_multi.c`. PR #12 CI run
-[`50763547184`](https://github.com/HelaFaye/gbagate/actions/runs/50763547184)
-is queued for this exact head. Check the native multi-core and optional
-wired-battle logs for periodic records before considering the new reporting
-path runtime-verified.
+in `test/mgba/mgba_multi.c`. The first run on the code-only head was
+superseded when documentation-only commits advanced the PR branch. Check the
+current CI run attached to [PR #12](https://github.com/HelaFaye/gbagate/pull/12)
+and inspect the native multi-core and optional wired-battle logs for periodic
+records before considering the new reporting path runtime-verified.
 
 
 ### mGBA source and patch ownership (20 December 2026)
