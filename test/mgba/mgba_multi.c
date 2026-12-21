@@ -139,7 +139,7 @@ static void bus_step(void) {
             struct GBA *g = gba(i);
             for (int k = 0; k < MAXC; k++) g->memory.io[(REG_SIOMULTI0 >> 1) + k] = g_words[k];
             g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (i << 4));
-            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << b->core[p];
+            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << i;
         }
     }
 }
@@ -348,7 +348,7 @@ static void board_cable(struct board *b) {
             struct GBA *g = gba(b->core[p]);
             for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = k->words[s];
             g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (slot_of(b, p + 1) << 4));
-            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << i;
+            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << b->core[p];
         }
         mp_link_done(b->link, k->words);
         k->transfers++;
