@@ -161,7 +161,7 @@ mgba-novaboot: mgba-shim
 mgba-novaboot-native: mgba-shim
 	@test/mgba/fetch_symbols.sh
 	@$(MAKE) -s -C rom/novaboot
-	@python3 -I test/mgba/novaboot_native_adapter.py "$(EMERALD_ROM)" $(BUILD)/novaboot-native $(PLAYERS)
+	@python3 -u -X faulthandler -I test/mgba/novaboot_native_adapter.py "$(EMERALD_ROM)" $(BUILD)/novaboot-native $(PLAYERS)
 
 # A crowd of 60 on Emerald's maps, seen by one Emerald through its emulated
 # adapter, the server telling it by view (doc/MMO.md, "A crowd on the maps").

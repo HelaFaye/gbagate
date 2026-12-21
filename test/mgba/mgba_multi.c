@@ -93,6 +93,12 @@ static void quiet(struct mLogger *l, int c, enum mLogLevel lv, const char *f, va
 }
 static struct mLogger g_log = { .log = quiet };
 
+static void multi_trace(const char *stage, int core) {
+    if (!getenv("GBAGATE_MGBA_TRACE")) return;
+    fprintf(stderr, "[mgba-multi] %s (core %d)\\n", stage, core);
+    fflush(stderr);
+}
+
 static struct GBA *gba(int i) { return (struct GBA *)U[i].core->board; }
 static uint8_t g_plugged = 0xF;           /* the cores on the shared cable (m_bus_plug) */
 static bool on_cable(int i) { return (g_plugged >> i) & 1; }
@@ -537,25 +543,56 @@ static uint16_t multi_write_siocnt(struct GBASIODriver *d, uint16_t value) {
 
 static void *run_thread(void *arg) {
     struct unit *u = arg;
-    for (int f = 0; f < u->frames; f++) u->core->runFrame(u->core);
+    const int trace = getenv("GBAGATE_MGBA_TRACE") != NULL;
+    if (trace) multi_trace("run_thread entered", u->idx);
+    for (int f = 0; f < u->frames; f++) {
+        if (trace && f == 0) multi_trace("before first runFrame", u->idx);
+        u->core->runFrame(u->core);
+        if (trace && f == 0) multi_trace("first runFrame returned", u->idx);
+    }
     arrive(true);
+    if (trace) multi_trace("run_thread completed", u->idx);
     return NULL;
 }
 
 int m_open(int n, const char *rom) {
+    multi_trace("m_open entered", -1);
     mLogSetDefaultLogger(&g_log);
     if (n < 1 || n > MAXC) return -1;
     N = n;
     for (int i = 0; i < n; i++) {
         struct unit *u = &U[i];
         u->idx = i;
+        multi_trace("before GBACoreCreate", i);
         u->core = GBACoreCreate();
-        if (!u->core || !u->core->init(u->core)) return -2;
+        if (!u->core) {
+            multi_trace("GBACoreCreate returned NULL", i);
+            return -2;
+        }
+        multi_trace("GBACoreCreate returned", i);
+        if (!u->core->init) {
+            multi_trace("core init callback is NULL", i);
+            return -2;
+        }
+        multi_trace("before core init callback", i);
+        if (!u->core->init(u->core)) {
+            multi_trace("core init callback returned false", i);
+            return -2;
+        }
+        multi_trace("core init callback returned", i);
         mCoreInitConfig(u->core, NULL);
+        multi_trace("mCoreInitConfig returned", i);
         u->core->setVideoBuffer(u->core, u->fb, W);
-        if (!mCoreLoadFile(u->core, rom)) return -3;
+        multi_trace("setVideoBuffer returned", i);
+        if (!mCoreLoadFile(u->core, rom)) {
+            multi_trace("mCoreLoadFile returned false", i);
+            return -3;
+        }
+        multi_trace("mCoreLoadFile returned", i);
         u->core->reset(u->core);
+        multi_trace("reset returned", i);
     }
+    multi_trace("m_open completed", -1);
     return 0;
 }
 

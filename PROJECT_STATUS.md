@@ -65,11 +65,12 @@ state-layout and atlas declarations (including `SE_RC_BUFFER_SIZE`) from
 because the step is intentionally non-blocking, the shell-step conclusion
 was `success` while its actual outcome was `failure`, and the dependent
 smoke step was skipped. CI now leaves RetroAchievements enabled as the
-project's default build configuration. The SkAIEmu smoke has not yet passed;
-the next run must demonstrate executable build, HTTP readiness, ROM-header
-readback, controlled stepping and screenshot capture.
+project's default build configuration. The corrected SkAIEmu build and single-console HTTP smoke subsequently passed
+on the pinned fork revision. The smoke demonstrates HTTP readiness, ROM-header
+readback, controlled stepping and screenshot capture; it does not measure
+differential accuracy or multiplayer serial behavior.
 
-A non-blocking prototype is being added to the existing emulator CI job. It
+A non-blocking prototype now runs in the existing emulator CI job. It
 builds the exact pinned SkAIEmu fork revision and drives the generated,
 SHA-verified Emerald ROM through its headless HTTP control interface: ROM
 header readback, a controlled 600-frame step, and a 240x160 screenshot. It
@@ -79,10 +80,10 @@ control server binds to all interfaces and has no authentication, so this
 mode is for the disposable CI runner only and must never be exposed as a
 service.
 
-This first smoke test is infrastructure validation, not a differential
-accuracy result or a gameplay acceptance gate. The first CI result must be
-reviewed before deciding whether the build/API are stable enough for
-additional same-ROM scenarios. Keep the existing pinned mGBA multi-core
+This smoke test is infrastructure validation, not a differential accuracy
+result or a gameplay acceptance gate. The successful build/API smoke makes
+additional same-ROM single-console scenarios reasonable, but it does not
+qualify serial or multiplayer behavior. Keep the existing pinned mGBA multi-core
 cable tests authoritative. Any future promotion of SkAIEmu requires real
 serial-data exchange, clock/master-slave behavior, interrupt delivery,
 disconnect handling and deterministic multi-instance synchronization; GBA
@@ -109,6 +110,37 @@ The native step's failure is confirmed, but its precise failing command is not y
 CI now stores the Emerald decompilation output in `build/pokeemerald-build.log` and uploads it separately instead of streaming every generated asset command into the job log. The native regression is wrapped with its complete combined output saved to `build/novaboot-native-ci.log`; on failure, the last 120 lines are included in the GitHub step summary, and the log plus the two `ldd` reports are uploaded even when the run fails. The optional Emerald wired-battle diagnostic's actual `outcome` is also written to the summary so `continue-on-error` cannot silently mask its failure.
 
 At the time of this record, PR run `50737436285` had passed the Celio compatibility suite and the major board build/test matrix; it had not yet reached the native NovaBoot regression. The PR remains draft until the native failure is explained and corrected, then both native multi-core and accurate carrier-touch regressions pass.
+
+### Pinned mGBA bridge crash diagnosis (20 December 2026)
+
+The next PR-head runs, push
+[50739176924](https://github.com/HelaFaye/gbagate/actions/runs/50739176924)
+and pull request
+[50739185142](https://github.com/HelaFaye/gbagate/actions/runs/50739185142),
+built and installed the exact pinned `mgbAI` revision
+`d58ea8a86f30598fbf3958585de3d33028535072`, built the Emerald
+decompilation, passed the compatibility and host gates, and passed the
+SkAIEmu single-console smoke. Both native ctypes shims compiled, and
+`ldd` verified both against the shared library installed from that same
+pinned build (`libmgba.so.0.11`). The NovaBoot multiboot image and its
+structural check also completed.
+
+Both emulator jobs then segfaulted (exit 139) in the native NovaBoot
+regression before any board console/QEMU logs were produced. The optional
+four-core wired-battle diagnostic also segfaulted in both runs. Neither
+failure is evidence of a cable-protocol or NovaBoot payload defect: both test
+flows enter the shared ctypes/mGBA bridge, and the precise C call that faults
+has not yet been identified. The actual failure is recorded despite the
+battle diagnostic being `continue-on-error`.
+
+The next diagnostic commit enables unbuffered Python output and
+`faulthandler`, and adds opt-in C-stage trace markers around the
+single-core open/run sequence and multi-core open/run sequence. CI enables
+those markers with `GBAGATE_MGBA_TRACE=1`. This is instrumentation only;
+no emulator, game, cable or NovaBoot behavior is changed. Use the next run's
+last trace marker and Python/C stack to isolate the crash before proposing a
+fix. The PR remains draft. The native regression, shared two-adapter path
+and accurate carrier-touch mGBA regression remain unverified.
 
 ### NovaBoot native Emerald multi-core regression (20 December 2026)
 

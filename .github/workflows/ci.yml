@@ -528,10 +528,11 @@ jobs:
         env:
           EMERALD_ROM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.gba
           POKEEMERALD_SYM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.sym
+          GBAGATE_MGBA_TRACE: "1"
         run: |
           make mgba-shim
           test/mgba/fetch_symbols.sh
-          python3 -I test/mgba/overworld_sync.py "$EMERALD_ROM" build/emerald-parity --battle 2>&1 | tee build/emerald-link-battle-diagnostic.log
+          python3 -u -X faulthandler -I test/mgba/overworld_sync.py "$EMERALD_ROM" build/emerald-parity --battle 2>&1 | tee build/emerald-link-battle-diagnostic.log
 
       - name: upload Emerald battle diagnostic
         if: always()
@@ -560,6 +561,7 @@ jobs:
           EMERALD_ROM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.gba
           POKEEMERALD_SYM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.sym
           GBAGATE_HYBRID_FLASH: ${{ github.workspace }}/build/hw-gate-carrier-touch-mgba/flash-qemu.bin
+          GBAGATE_MGBA_TRACE: "1"
         run: |
           native_regression() {
             make mgba-shim &&

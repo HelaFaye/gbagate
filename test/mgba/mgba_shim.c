@@ -16,8 +16,9 @@
 
 #include <stdarg.h>
 
-/* The library's build flags first: struct mCore has fields only under some
- * (USE_DEBUGGERS), and without them every member after those is misplaced. */
+/* The installed generated feature flags must precede every mGBA header:
+ * ENABLE_DEBUGGERS, ENABLE_VFS, ENABLE_DIRECTORIES and MINIMAL_CORE all
+ * affect the public struct mCore layout. */
 #include <mgba/flags.h>
 #include <mgba/core/core.h>
 #include <mgba/core/log.h>
@@ -42,21 +43,62 @@ static void quiet_log(struct mLogger *l, int cat, enum mLogLevel level, const ch
 }
 static struct mLogger g_log = { .log = quiet_log };
 
+static void shim_trace(const char *stage) {
+    if (!getenv("GBAGATE_MGBA_TRACE")) return;
+    fprintf(stderr, "[mgba-shim] %s\\n", stage);
+    fflush(stderr);
+}
+
 int t_open(const char *rom) {
+    shim_trace("t_open: entered");
     mLogSetDefaultLogger(&g_log);
+    shim_trace("t_open: logger installed");
     g_core = GBACoreCreate();
-    if (!g_core || !g_core->init(g_core)) return -1;
+    if (!g_core) {
+        shim_trace("t_open: GBACoreCreate returned NULL");
+        return -1;
+    }
+    shim_trace("t_open: GBACoreCreate returned");
+    if (!g_core->init) {
+        shim_trace("t_open: core init callback is NULL");
+        return -1;
+    }
+    shim_trace("t_open: before core init callback");
+    if (!g_core->init(g_core)) {
+        shim_trace("t_open: core init callback returned false");
+        return -1;
+    }
+    shim_trace("t_open: core init callback returned");
     mCoreInitConfig(g_core, NULL);
+    shim_trace("t_open: mCoreInitConfig returned");
     g_core->setVideoBuffer(g_core, g_fb, W);
-    if (!mCoreLoadFile(g_core, rom)) return -2;
+    shim_trace("t_open: setVideoBuffer returned");
+    if (!mCoreLoadFile(g_core, rom)) {
+        shim_trace("t_open: mCoreLoadFile returned false");
+        return -2;
+    }
+    shim_trace("t_open: mCoreLoadFile returned");
     /* No save file: a fresh cartridge. The HLE BIOS (no BIOS file). */
     g_core->reset(g_core);
+    shim_trace("t_open: reset returned");
     return 0;
 }
 
 void t_run(int frames, uint32_t keys) {
+    static int traced_first_run;
+    const int trace = getenv("GBAGATE_MGBA_TRACE") && !traced_first_run;
+    if (trace) shim_trace("t_run: entered first frame batch");
     g_core->setKeys(g_core, keys);
-    for (int i = 0; i < frames; i++) g_core->runFrame(g_core);
+    if (trace) shim_trace("t_run: setKeys returned");
+    for (int i = 0; i < frames; i++) {
+        if (trace && i == 0) shim_trace("t_run: before first runFrame");
+        g_core->runFrame(g_core);
+        if (trace && i == 0) shim_trace("t_run: first runFrame returned");
+    }
+    if (trace) {
+        shim_trace("t_run: first frame batch returned");
+        traced_first_run = 1;
+    }
 }
 
 uint32_t t_frame(void) { return g_core->frameCounter(g_core); }
