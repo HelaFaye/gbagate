@@ -68,6 +68,8 @@ struct unit {
 static struct unit U[MAXC];
 static int N;
 static bool g_bus;
+/* IRQs are scheduled by their owning cores after the shared timing barrier. */
+static uint32_t g_irq_pending;
 
 /* the barrier */
 static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
@@ -137,7 +139,7 @@ static void bus_step(void) {
             struct GBA *g = gba(i);
             for (int k = 0; k < MAXC; k++) g->memory.io[(REG_SIOMULTI0 >> 1) + k] = g_words[k];
             g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (i << 4));
-            if (g->sio.siocnt & 0x4000) GBARaiseIRQ(g, GBA_IRQ_SIO, 0);
+            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << i;
         }
     }
 }
@@ -185,7 +187,7 @@ static void relay_cable(int i) {
         k->busy = false;
         for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = k->words[s];
         g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (i << 4));
-        if (g->sio.siocnt & 0x4000) GBARaiseIRQ(g, GBA_IRQ_SIO, 0);
+        if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << i;
         mp_done(&R[i], k->words);
         k->transfers++;
         if (i == 0) {
@@ -346,7 +348,7 @@ static void board_cable(struct board *b) {
             struct GBA *g = gba(b->core[p]);
             for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = k->words[s];
             g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (slot_of(b, p + 1) << 4));
-            if (g->sio.siocnt & 0x4000) GBARaiseIRQ(g, GBA_IRQ_SIO, 0);
+            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << i;
         }
         mp_link_done(b->link, k->words);
         k->transfers++;
@@ -417,7 +419,7 @@ static void ext_cable(int i) {
         if (in_multi(i)) {
             for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = k->words[s];
             g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (1 << 4));
-            if (g->sio.siocnt & 0x4000) GBARaiseIRQ(g, GBA_IRQ_SIO, 0);
+            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << i;
         }
         k->transfers++;
     }
@@ -453,6 +455,11 @@ static void quantum_cb(struct mTiming *t, void *ctx, uint32_t late) {
     struct unit *u = ctx;
     mTimingSchedule(t, &u->ev, QUANTUM - (int32_t)late);
     arrive(false);
+    pthread_mutex_lock(&g_mx);
+    const bool raise_irq = (g_irq_pending & (1u << u->idx)) != 0;
+    g_irq_pending &= ~(1u << u->idx);
+    pthread_mutex_unlock(&g_mx);
+    if (raise_irq) GBARaiseIRQ(gba(u->idx), GBA_IRQ_SIO, 0);
 }
 
 /* SIOCNT writes in Multi-Player mode. The parent's Start asks for a
@@ -512,6 +519,7 @@ int m_open(int n, const char *rom) {
 /* Plug the cable in (after any state loads: a load rebuilds the timing
  * queue). */
 void m_bus_attach(void) {
+    g_irq_pending = 0;
     for (int i = 0; i < N; i++) {
         struct unit *u = &U[i];
         memset(&u->drv, 0, sizeof u->drv);
