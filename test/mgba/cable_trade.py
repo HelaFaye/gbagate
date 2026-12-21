@@ -63,7 +63,7 @@ void entry(void) {
     volatile unsigned *out = (volatile unsigned *)OUT;
     unsigned char *player = (unsigned char *)SYM_gPlayerParty;
     unsigned char *enemy = (unsigned char *)SYM_gEnemyParty;
-    get_fn get = (get_fn)(SYM_GetMonData | 1);
+    get_fn get = (get_fn)(SYM_GetMonData3 | 1);
     int i;
     out[0] = *(volatile unsigned char *)SYM_gPlayerPartyCount;
     out[5] = *(volatile unsigned char *)SYM_gEnemyPartyCount;
