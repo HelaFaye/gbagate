@@ -89,11 +89,12 @@ static uint16_t g_trace[TRACE_MAX][MAXC];   /* every transfer's four words, in o
 static uint32_t g_trace_q[TRACE_MAX];       /* ... and the quantum each one started in */
 static uint32_t g_quantum, g_start_q;
 
-/* Aggregate progress, sampled after all emulated cores reach the frame barrier. */
-static uint64_t g_progress_frames, g_progress_next_frame = 60;
+/* 16,384 x 1,024 cycles = 16,777,216 cycles, one nominal GBA second. */
+#define PROGRESS_INTERVAL_QUANTA 16384u
+/* Aggregate progress is sampled while every active core is parked at the barrier. */
 static uint32_t g_progress_last_transfers, g_progress_last_quantum;
 static struct timespec g_progress_started;
-static bool g_progress_started_valid;
+static bool g_progress_started_valid, g_progress_enabled;
 
 static void quiet(struct mLogger *l, int c, enum mLogLevel lv, const char *f, va_list a) {
     (void)l; (void)c; (void)lv; (void)f; (void)a;
@@ -111,25 +112,22 @@ static uint8_t g_plugged = 0xF;           /* the cores on the shared cable (m_bu
 static bool on_cable(int i) { return (g_plugged >> i) & 1; }
 static bool in_multi(int i) { return gba(i)->sio.mode == GBA_SIO_MULTI; }
 
-/* One aggregate heartbeat per simulated second. This runs only after m_run()
- * has joined every core thread, so frame, cable and timing counters are stable. */
-static void multi_progress(int frames) {
-    if (frames <= 0 || !getenv("GBAGATE_MGBA_TRACE")) return;
+/* Called with g_mx held, after every active core reaches the same quantum. */
+static void multi_progress(void) {
+    if (!g_progress_enabled) return;
 
-    g_progress_frames += (uint64_t)frames;
-    if (g_progress_frames < g_progress_next_frame) return;
-    g_progress_next_frame = (g_progress_frames / 60u + 1u) * 60u;
+    const uint32_t quantum_delta = g_quantum - g_progress_last_quantum;
+    if (quantum_delta < PROGRESS_INTERVAL_QUANTA) return;
+
+    const uint32_t transfer_delta = g_transfers - g_progress_last_transfers;
+    g_progress_last_transfers = g_transfers;
+    g_progress_last_quantum = g_quantum;
 
     unsigned plugged = 0, multi = 0;
     for (int i = 0; i < N; i++) {
         if (on_cable(i)) plugged++;
         if (in_multi(i)) multi++;
     }
-
-    const uint32_t transfer_delta = g_transfers - g_progress_last_transfers;
-    const uint32_t quantum_delta = g_quantum - g_progress_last_quantum;
-    g_progress_last_transfers = g_transfers;
-    g_progress_last_quantum = g_quantum;
 
     struct timespec now;
     double wall = 0.0;
@@ -141,16 +139,15 @@ static void multi_progress(int frames) {
     }
 
     fprintf(stderr,
-        "[mgba-multi] progress cores=%d cable=%u/%d multi=%u/%d "
-        "sim_frames/core=%llu frame=[",
-        N, plugged, N, multi, N, (unsigned long long)g_progress_frames);
+        "[mgba-multi] progress cores=%d cable=%u/%d multi=%u/%d frame=[",
+        N, plugged, N, multi, N);
     for (int i = 0; i < N; i++)
         fprintf(stderr, "%s%u", i ? "," : "", U[i].core->frameCounter(U[i].core));
     fprintf(stderr,
         "] transfers=%u (+%u) quantum=%u (+%u)",
         g_transfers, transfer_delta, g_quantum, quantum_delta);
-    if (have_wall) fprintf(stderr, " wall=%.2fs\n", wall);
-    else fprintf(stderr, " wall=unavailable\n");
+    if (have_wall) fprintf(stderr, " wall=%.2fs\\n", wall);
+    else fprintf(stderr, " wall=unavailable\\n");
     fflush(stderr);
 }
 
@@ -496,6 +493,7 @@ static void arrive(bool leaving) {
             else if (g_boards) boards_step();
             else if (g_relay) relay_step();
             else bus_step();
+            multi_progress();
         }
         g_arrived = 0;
         g_gen++;
@@ -635,8 +633,7 @@ int m_open(int n, const char *rom) {
         u->core->reset(u->core);
         multi_trace("reset returned", i);
     }
-    g_progress_frames = 0;
-    g_progress_next_frame = 60;
+    g_progress_enabled = getenv("GBAGATE_MGBA_TRACE") != NULL;
     g_progress_last_transfers = g_transfers;
     g_progress_last_quantum = g_quantum;
     g_progress_started_valid = clock_gettime(CLOCK_MONOTONIC, &g_progress_started) == 0;
@@ -673,7 +670,6 @@ void m_run(int frames) {
         pthread_create(&U[i].thread, NULL, run_thread, &U[i]);
     }
     for (int i = 0; i < N; i++) pthread_join(U[i].thread, NULL);
-    multi_progress(frames);
 }
 
 void m_keys(int i, uint32_t k) { U[i].core->setKeys(U[i].core, k); }
