@@ -114,13 +114,16 @@ agent-emu: | $(BUILD)
 $(BUILD)/online_screen: tools/online_screen.c $(addprefix src/,$(DEPS_screens)) $(wildcard applets/*.c) | $(BUILD)
 	@$(CC) $(CFLAGS) $(EXTRA_screens) -o $@ tools/online_screen.c $(addprefix src/,$(DEPS_screens))
 
-# Pokemon Emerald on mGBA (the distribution's libmgba-dev), for the Union
-# Room and memory-agent experiments. The ROM is the user's own, never in the
-# tree: EMERALD_ROM=/path/to/emerald.gba make mgba-emerald
+# Pokémon Emerald on mGBA. Local builds default to the system libmgba;
+# CI overrides these flags to use the library and headers built from the same
+# pinned HelaFaye/mgbAI revision as the headless executable.
+MGBA_CPPFLAGS ?=
+MGBA_LDFLAGS ?=
+MGBA_LIBS ?= -lmgba
 mgba-shim: | $(BUILD)
-	@$(CC) -std=gnu11 -O1 -shared -fPIC test/mgba/mgba_shim.c -o $(BUILD)/libmgba_shim.so -lmgba
-	@$(CC) -std=gnu11 -O1 -shared -fPIC test/mgba/mgba_multi.c src/mp_relay.c src/mp_link.c src/mp_bus.c src/mp_online.c \
-	      src/celio.c src/json_lite.c -o $(BUILD)/libmgba_multi.so -lmgba -lpthread
+	@$(CC) -std=gnu11 -O1 -shared -fPIC $(MGBA_CPPFLAGS) test/mgba/mgba_shim.c -o $(BUILD)/libmgba_shim.so $(MGBA_LDFLAGS) $(MGBA_LIBS)
+	@$(CC) -std=gnu11 -O1 -shared -fPIC $(MGBA_CPPFLAGS) test/mgba/mgba_multi.c src/mp_relay.c src/mp_link.c src/mp_bus.c src/mp_online.c \
+	      src/celio.c src/json_lite.c -o $(BUILD)/libmgba_multi.so $(MGBA_LDFLAGS) $(MGBA_LIBS) -lpthread
 mgba-emerald: mgba-shim
 	@test/mgba/fetch_symbols.sh
 	@$(MAKE) -s -C test/gblink_sim

@@ -270,7 +270,7 @@ jobs:
           apt-get install -y -qq cmake ninja-build pkg-config libglib2.0-dev libpixman-1-dev \
             libgcrypt20-dev libslirp-dev flex bison python3-venv mtools gcc-arm-none-eabi \
             iproute2 procps xvfb xauth python3-tk lua5.4 liblua5.4-dev lua-socket \
-            binutils-arm-none-eabi libpng-dev libmgba-dev clang lld llvm \
+            binutils-arm-none-eabi libpng-dev clang lld llvm \
             libx11-dev libxi-dev libxrandr-dev libxinerama-dev libxcursor-dev \
             libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libsdl2-dev \
             libcurl4-openssl-dev libssl-dev >/dev/null
@@ -381,6 +381,10 @@ jobs:
             -B build/mgba-headless-build \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS_RELEASE=-O3 \
+            -DCMAKE_CXX_FLAGS_RELEASE=-O3 \
+            -DBUILD_SHARED=ON \
+            -DBUILD_STATIC=OFF \
             -DBUILD_HEADLESS=ON \
             -DBUILD_QT=OFF \
             -DBUILD_SDL=OFF \
@@ -403,6 +407,23 @@ jobs:
             --target mgba-headless --parallel 2
 
           test -x build/mgba-headless-build/mgba-headless
+
+          # Install headers (including generated flags.h) and libmgba from
+          # this exact source/build tree. Native ctypes shims must not fall back
+          # to Ubuntu's unrelated libmgba-dev package.
+          MGBA_PREFIX="$GITHUB_WORKSPACE/build/mgba-headless-install"
+          cmake --install build/mgba-headless-build --prefix "$MGBA_PREFIX"
+          test -f "$MGBA_PREFIX/include/mgba/flags.h"
+          MGBA_LIBRARY="$(find "$MGBA_PREFIX" -name 'libmgba.so' -print -quit)"
+          test -n "$MGBA_LIBRARY"
+          test -e "$MGBA_LIBRARY"
+          MGBA_LIBRARY_DIR="$(dirname "$MGBA_LIBRARY")"
+          echo "mgbAI shim headers: $MGBA_PREFIX/include"
+          echo "mgbAI shim library: $MGBA_LIBRARY"
+          echo "MGBA_CPPFLAGS=-I$MGBA_PREFIX/include" >> "$GITHUB_ENV"
+          echo "MGBA_LDFLAGS=-L$MGBA_LIBRARY_DIR -Wl,-rpath,$MGBA_LIBRARY_DIR" >> "$GITHUB_ENV"
+          echo "MGBA_LIBS=-lmgba" >> "$GITHUB_ENV"
+          echo "MGBA_LIBRARY_DIR=$MGBA_LIBRARY_DIR" >> "$GITHUB_ENV"
 
           LUA_PATH='/usr/share/lua/5.4/?.lua;/usr/share/lua/5.4/?/init.lua;;' \
           LUA_CPATH='/usr/lib/x86_64-linux-gnu/lua/5.4/?.so;;' \
@@ -511,11 +532,12 @@ jobs:
           GBAGATE_HYBRID_FLASH: ${{ github.workspace }}/build/hw-gate-carrier-touch-mgba/flash-qemu.bin
         run: |
           make mgba-shim
-          echo "Native ctypes shim dependency (distinct from the source-built headless executable):"
-          dpkg-query -W -f='${Package} ${Version}\n' libmgba-dev
+          echo "Native ctypes shim dependency (same pinned mgbAI build as the headless executable):"
+          test -n "$MGBA_LIBRARY_DIR"
           for shim in build/libmgba_shim.so build/libmgba_multi.so; do
             echo "$shim"
-            ldd "$shim" | grep 'libmgba'
+            ldd "$shim" | tee "build/$(basename "$shim").ldd"
+            ldd "$shim" | grep -F "$MGBA_LIBRARY_DIR/"
           done
           make mgba-novaboot-native
 

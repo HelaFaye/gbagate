@@ -10,25 +10,34 @@ must not become a second mGBA source fork.
 
 The inspected fork `master` is
 [`9d543a9851353771c5d8d8a54857d71fb0d9f67d`](https://github.com/HelaFaye/mgbAI/commit/9d543a9851353771c5d8d8a54857d71fb0d9f67d).
-At inspection it was two commits ahead of upstream `master`
-(`e86d28f1387a6b68c49a255e1b3edf56d9469b26`); the compared delta was
-contribution-documentation-only. No mGBA core/SIO patch was identified in
-that fork delta. The fork's tracked tree had no root or nested
-`AGENTS.md`; follow its `CONTRIBUTING.md` and retain upstream provenance.
+Compared with upstream `master`
+(`e86d28f1387a6b68c49a255e1b3edf56d9469b26`), the fork is two commits
+ahead; those fork-only changes are contribution documentation, not emulator
+source. The fork's tracked tree had no root or nested `AGENTS.md`; follow its
+`CONTRIBUTING.md` and retain upstream provenance.
 
-The existing headless mGBA CI source revision remains
-`d58ea8a86f30598fbf3958585de3d33028535072`. This exact commit is reachable
-from `HelaFaye/mgbAI` and is an ancestor of its current branch. CI now clones
-the fork but keeps this tested revision, avoiding an unreviewed emulator
-upgrade while changing the canonical source remote. The current fork head
-is newer; future mGBA patches should be committed there and promoted into
-GBAGate by updating the exact CI pin with targeted regression evidence.
+The existing CI source pin is
+`d58ea8a86f30598fbf3958585de3d33028535072`. It remains reachable in
+`HelaFaye/mgbAI`, but the current fork head is now 60 commits ahead of that
+pin. The intervening history includes mGBA core and platform fixes (among
+them GBA BIOS, DMA and serialization changes, ARM, GB, video, scripting and
+utility changes), not merely the two fork-specific documentation commits.
+The compared file list contains no GBA SIO implementation file, so no
+multiplayer-link implementation change was identified in this delta. Keep
+the older pin for this qualification pass rather than silently upgrading;
+review and test the newer baseline separately before promotion.
 
-Important test boundary: `make mgba-shim` still links the runner/system
-`libmgba-dev` package via `-lmgba`; CI's source-built headless executable
-is a separate artifact. Until the shim build is switched to a library and
-headers built from the same mgbAI commit, native-shim results do not qualify
-mgbAI source patches. This distinction is required in any mGBA patch report.
+The emulator CI now installs the shared library, public/internal headers and
+generated `mgba/flags.h` from the exact pinned source/build tree used for
+`mgba-headless`. The native ctypes shims receive explicit include, library
+and runtime-path overrides and CI checks that `ldd` resolves both shims to
+that installed library. The mGBA Release C/C++ flags deliberately omit
+`-DNDEBUG` so the internal structures used by `mgba_multi.c` retain the
+same layout as the shim translation unit. Local `make mgba-shim` builds
+still default to the system library unless the caller supplies the
+`MGBA_CPPFLAGS`, `MGBA_LDFLAGS` and `MGBA_LIBS` overrides. This alignment
+means CI native-shim and headless tests now exercise the same pinned mgbAI
+source revision; it does not qualify the 60-commit-newer fork head.
 
 ### SkAIEmu independent GBA reference evaluation (20 December 2026)
 

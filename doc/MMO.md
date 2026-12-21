@@ -127,20 +127,25 @@ rather than grow a parallel mGBA patch set.
 
 At inspection, mgbAI `master` was
 `9d543a9851353771c5d8d8a54857d71fb0d9f67d`; upstream mGBA `master` was
-`e86d28f1387a6b68c49a255e1b3edf56d9469b26`. The fork was two commits ahead,
-with the comparison showing contribution-documentation changes only. The
-existing GBAGate headless source pin
-`d58ea8a86f30598fbf3958585de3d33028535072` is reachable in mgbAI and remains
-the tested revision. CI clones mgbAI at that exact SHA, not its moving branch
-head. Any future patch should be committed and tested in mgbAI, then promoted
-by changing the GBAGate SHA pin only after the affected regressions pass.
+`e86d28f1387a6b68c49a255e1b3edf56d9469b26`. The fork is two commits ahead
+of upstream, with fork-only changes limited to contribution documentation.
+However, current `master` is 60 commits ahead of the GBAGate-tested source pin
+`d58ea8a86f30598fbf3958585de3d33028535072`. Those intervening commits include
+mGBA core fixes across GBA BIOS/DMA/serialization, ARM, GB, video, scripting
+and utility code; the changed-file comparison identifies no GBA SIO
+implementation file. The older pin remains intentional for this qualification
+pass. Review and test the newer baseline independently before advancing it.
 
-The ctypes shims are a separate dependency path: `make mgba-shim` currently
-links the system `libmgba-dev` package. The source-built headless emulator
-uses the pinned mgbAI source. Native-shim tests therefore do not exercise
-mgbAI patches unless both the library and headers are built from the same
-pinned fork commit and the test is explicitly linked to them. Keep this
-distinction in CI evidence and patch qualification.
+The CI mGBA configure/build now produces both `mgba-headless` and the shared
+`libmgba` from that exact pinned source. It installs the matching headers
+and generated `mgba/flags.h`, then links both native ctypes shims against
+that same install and verifies the actual runtime library path. The CMake
+Release flags omit `-DNDEBUG` to preserve the internal structure layout
+expected by `mgba_multi.c`. Local `make mgba-shim` still defaults to the
+system library; set `MGBA_CPPFLAGS`, `MGBA_LDFLAGS` and `MGBA_LIBS` to
+select an explicitly matched fork build. Native-shim and headless CI results
+now use the same pinned source; neither qualifies the 60-commit-newer
+`mgbAI/master` until that revision is promoted and tested.
 
 ## Independent GBA accuracy cross-check: SkAIEmu
 
