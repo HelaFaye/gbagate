@@ -363,17 +363,19 @@ jobs:
           )
           test -s build/hw-gate-carrier-touch-mgba/flash-qemu.bin
 
-      - name: build pinned headless mGBA with Lua 5.4
+      - name: build pinned headless mGBA from mgbAI with Lua 5.4
         timeout-minutes: 15
         shell: bash
         run: |
           set -euo pipefail
+          MGBA_SOURCE=https://github.com/HelaFaye/mgbAI.git
           MGBA_REV=d58ea8a86f30598fbf3958585de3d33028535072
 
-          git clone --filter=blob:none \
-            https://github.com/mgba-emu/mgba.git \
-            build/mgba-headless-src
+          echo "mGBA source: $MGBA_SOURCE"
+          echo "mGBA revision: $MGBA_REV"
+          git clone --filter=blob:none "$MGBA_SOURCE" build/mgba-headless-src
           git -C build/mgba-headless-src checkout --detach "$MGBA_REV"
+          test "$(git -C build/mgba-headless-src rev-parse HEAD)" = "$MGBA_REV"
 
           cmake -S build/mgba-headless-src \
             -B build/mgba-headless-build \

@@ -115,6 +115,33 @@ and the [Generation III Cable Club feature summary](https://bulbapedia.bulbagard
 The manual is authoritative for the Emerald player-count/transport matrix;
 the latter is a secondary feature description.
 
+## mGBA source and patch ownership
+
+All changes to mGBA emulator/library source code for this workstream belong
+in [`HelaFaye/mgbAI`](https://github.com/HelaFaye/mgbAI), the maintained fork
+of [`mgba-emu/mgba`](https://github.com/mgba-emu/mgba). This includes GBA
+SIO/link behavior, core timing, scheduler behavior, and internal APIs needed
+for validated link tests. GBAGate contains the adapter, test harnesses,
+ctypes shims and CI orchestration; it must consume a pinned mgbAI commit
+rather than grow a parallel mGBA patch set.
+
+At inspection, mgbAI `master` was
+`9d543a9851353771c5d8d8a54857d71fb0d9f67d`; upstream mGBA `master` was
+`e86d28f1387a6b68c49a255e1b3edf56d9469b26`. The fork was two commits ahead,
+with the comparison showing contribution-documentation changes only. The
+existing GBAGate headless source pin
+`d58ea8a86f30598fbf3958585de3d33028535072` is reachable in mgbAI and remains
+the tested revision. CI clones mgbAI at that exact SHA, not its moving branch
+head. Any future patch should be committed and tested in mgbAI, then promoted
+by changing the GBAGate SHA pin only after the affected regressions pass.
+
+The ctypes shims are a separate dependency path: `make mgba-shim` currently
+links the system `libmgba-dev` package. The source-built headless emulator
+uses the pinned mgbAI source. Native-shim tests therefore do not exercise
+mgbAI patches unless both the library and headers are built from the same
+pinned fork commit and the test is explicitly linked to them. Keep this
+distinction in CI evidence and patch qualification.
+
 ## Independent GBA accuracy cross-check: SkAIEmu
 
 SkAIEmu is an additional single-console reference for GBA CPU, PPU, memory,

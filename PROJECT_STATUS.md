@@ -1,5 +1,35 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
+### mGBA source and patch ownership (20 December 2026)
+
+All mGBA emulator/library source patches for this workstream belong in
+[`HelaFaye/mgbAI`](https://github.com/HelaFaye/mgbAI), a fork of
+[`mgba-emu/mgba`](https://github.com/mgba-emu/mgba). GBAGate retains the
+external test harnesses, adapters, ctypes wrappers and CI integration; it
+must not become a second mGBA source fork.
+
+The inspected fork `master` is
+[`9d543a9851353771c5d8d8a54857d71fb0d9f67d`](https://github.com/HelaFaye/mgbAI/commit/9d543a9851353771c5d8d8a54857d71fb0d9f67d).
+At inspection it was two commits ahead of upstream `master`
+(`e86d28f1387a6b68c49a255e1b3edf56d9469b26`); the compared delta was
+contribution-documentation-only. No mGBA core/SIO patch was identified in
+that fork delta. The fork's tracked tree had no root or nested
+`AGENTS.md`; follow its `CONTRIBUTING.md` and retain upstream provenance.
+
+The existing headless mGBA CI source revision remains
+`d58ea8a86f30598fbf3958585de3d33028535072`. This exact commit is reachable
+from `HelaFaye/mgbAI` and is an ancestor of its current branch. CI now clones
+the fork but keeps this tested revision, avoiding an unreviewed emulator
+upgrade while changing the canonical source remote. The current fork head
+is newer; future mGBA patches should be committed there and promoted into
+GBAGate by updating the exact CI pin with targeted regression evidence.
+
+Important test boundary: `make mgba-shim` still links the runner/system
+`libmgba-dev` package via `-lmgba`; CI's source-built headless executable
+is a separate artifact. Until the shim build is switched to a library and
+headers built from the same mgbAI commit, native-shim results do not qualify
+mgbAI source patches. This distinction is required in any mGBA patch report.
+
 ### SkAIEmu independent GBA reference evaluation (20 December 2026)
 
 The maintained fork is now named `HelaFaye/SkAIEmu` (renamed from
