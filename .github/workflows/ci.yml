@@ -599,7 +599,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "$native_status" -eq 0 ]; then
-            if grep -q '^\\[mgba-multi\\] progress cores=' build/novaboot-native-ci.log; then
+            if grep -q '^\[mgba-multi\] progress cores=' build/novaboot-native-ci.log; then
               echo "Live mGBA multi-core progress heartbeat observed."
               echo "Live mGBA progress heartbeat: observed" >> "$GITHUB_STEP_SUMMARY"
             else
