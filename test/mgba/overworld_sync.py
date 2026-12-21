@@ -540,6 +540,93 @@ def battle_mon(g, battler):
     return c.r16(b), c.r16(b + 0x28)      # species, hp
 
 
+def battle_task(g):
+    """Return (task id, state, timer) for the wired Cable Club battle task."""
+    c = g.c
+    task_fn = c.sym.addr.get('Task_StartWiredCableClubBattle', 0)
+    if not task_fn:
+        return None
+    tasks = c.sym['gTasks']
+    for task_id in range(16):
+        task = tasks + 40 * task_id
+        if c.r8(task + 4) and c.r32(task) == (task_fn | 1):
+            return task_id, c.r16(task + 8), c.r16(task + 10)
+    return None
+
+
+def link_snapshot(label, m, g):
+    """Capture game link state, serial IRQ delivery and cable transfer progress."""
+    c = g.c
+    base = c.sym['gLink']
+    main = c.sym['gMain']
+    status = c.r32(c.sym['gLinkStatus'])
+    last = m.transfers()
+    # gMain.serialCallback / intrCheck offsets are from include/main.h.
+    serial_cb = c.r32(main + 0x18)
+    serial_cb_expected = c.sym.addr.get('SerialCB', 0)
+    serial_cb_name = c.name_of(serial_cb & ~1) if serial_cb else 'none'
+    intr_check = c.r16(main + 0x1C)
+    ie = c.r16(0x04000200)
+    iflag = c.r16(0x04000202)
+    ime = c.r16(0x04000208)
+    cpsr = c.reg('cpsr')
+    irq_masked = (cpsr >> 7) & 1
+    intr_table = c.sym['gIntrTable']
+    serial_intr = c.r32(intr_table + 4)
+    serial_intr_expected = c.sym.addr.get('SerialIntr', 0)
+    serial_intr_name = c.name_of(serial_intr & ~1) if serial_intr else 'none'
+    timer_intr = c.r32(intr_table + 8)
+    timer_intr_expected = c.sym.addr.get('Timer3Intr', 0)
+    timer_intr_name = c.name_of(timer_intr & ~1) if timer_intr else 'none'
+    intr_vector = c.r32(0x03007FFC)
+    intr_main_buffer = c.sym.addr.get('IntrMain_Buffer', 0)
+    vsync_disabled = c.r8(c.sym['gLinkVSyncDisabled'])
+    wireless = c.r8(c.sym['gWirelessCommType'])
+    vblank1 = c.r32(main + 0x20)
+    vblank2 = c.r32(main + 0x24)
+    tm3low = c.r16(0x0400010C)
+    tm3high = c.r16(0x0400010E)
+    remote_players = c.r8(c.sym['gReceivedRemoteLinkPlayers'])
+    ready = [c.r8(c.sym['gReadyToCloseLink'] + i) for i in range(4)]
+    link_cb = c.r32(c.sym['gLinkCallback'])
+    link_cb_name = c.name_of(link_cb & ~1) if link_cb else 'none'
+    main_cb2 = c.r32(main + 4)
+    main_cb2_name = c.name_of(main_cb2 & ~1) if main_cb2 else 'none'
+    task = battle_task(g)
+    task_id, task_state, task_timer = (-1, -1, -1) if task is None else task
+    error_buffer = c.sym.addr.get('sLinkErrorBuffer', 0)
+    error_status = c.r32(error_buffer) if error_buffer else 0
+    error_recv = c.r8(error_buffer + 4) if error_buffer else 0
+    error_send = c.r8(error_buffer + 5) if error_buffer else 0
+    error_disconnected = c.r8(error_buffer + 6) if error_buffer else 0
+    link_error = c.r8(c.sym['gLinkErrorOccurred'])
+    last_send = c.r8(c.sym['gLastSendQueueCount'])
+    last_recv = c.r8(c.sym['gLastRecvQueueCount'])
+    print('    link %s player=%d frame=%d status=%08x master=%d localId=%d '
+          'state=%d players=%d receivedNothing=%d serialIntr=%d hwError=%d lag=%d '
+          'SIOCNT=%04x serialCB=%08x(%s) expectedSerialCB=%08x '
+          'serialHandler=%08x(%s) expectedSerialHandler=%08x '
+          'timerHandler=%08x(%s) expectedTimerHandler=%08x '
+          'intrVector=%08x expectedIntrMain=%08x CPSR=%08x irqMasked=%d '
+          'intrCheck=%04x IE=%04x IF=%04x IME=%04x vsyncDisabled=%d wireless=%d '
+          'vblank=%u/%u TM3=%04x:%04x remotePlayers=%d readyClose=%s '
+          'linkCallback=%08x(%s) mainCB2=%08x(%s) battleTask=%d:%d/%d '
+          'linkError=%d errorStatus=%08x errQueues=%d/%d disconnected=%d '
+          'lastQueues=%d/%d transfers=%d last=%s' % (
+              label, g.i, m.lib.m_frame(g.i), status,
+              c.r8(base), c.r8(base + 2), c.r8(base + 1), c.r8(base + 3),
+              c.r8(base + 0x0C), c.r8(base + 0x0D), c.r8(base + 0x10),
+              c.r8(base + 0x13), c.r16(0x04000128), serial_cb,
+              serial_cb_name, serial_cb_expected, serial_intr, serial_intr_name,
+              serial_intr_expected, timer_intr, timer_intr_name, timer_intr_expected,
+              intr_vector, intr_main_buffer, cpsr, irq_masked, intr_check, ie, iflag,
+              ime, vsync_disabled, wireless, vblank1, vblank2, tm3low, tm3high,
+              remote_players, ready, link_cb, link_cb_name, main_cb2, main_cb2_name,
+              task_id, task_state, task_timer, link_error, error_status,
+              error_recv, error_send, error_disconnected, last_send, last_recv,
+              last[0], ['%04x' % x for x in last[1]]))
+
+
 def battle(m, games, out):
     """Two players fight a link battle from the overworld, the Cable Club's way."""
     print('  -- battle: two players, a link battle')
@@ -567,16 +654,56 @@ def battle(m, games, out):
           all(g.c.r8(m.sym['gReceivedRemoteLinkPlayers']) for g in (a, b)))
     for g in (a, b):                                        # as the Cable Club does next
         g.c.call_once(L4.CALL % 'StartSendingKeysToLink')
-    m.run(30)
+    previous = 0
+    for sample in (1, 4, 10, 30):
+        m.run(sample - previous)
+        previous = sample
+        for g in (a, b):
+            link_snapshot('after-key-send-%d' % sample, m, g)
+
+    # The real Cable Club task begins by calling ClearLinkCallback_2().
+    # During held-key transmission HandleLinkConnection() can return TRUE
+    # when no receive word is queued; UpdateLinkAndCallCallbacks() then skips
+    # both main callbacks, including our one-shot START_BATTLE helper. Mirror
+    # that first task action before installing the helper so the main loop
+    # gets an opportunity to run it. This clears the game's held-key callback,
+    # not the serial hardware or the link state machine.
+    for g in (a, b):
+        c = g.c
+        callback_addr = c.sym['gLinkCallback']
+        callback = c.r32(callback_addr)
+        expected = c.sym['LinkCB_SendHeldKeys'] | 1
+        check('player %d is using the held-key link callback before battle' % g.i,
+              callback == expected)
+        c.w32(callback_addr, 0)  # same wired-mode effect as ClearLinkCallback_2()
+        check('player %d cleared the held-key callback for the Cable Club transition' % g.i,
+              c.r32(callback_addr) == 0)
 
     for g in (a, b):
         g.c.call_once(START_BATTLE)
+    m.run(1)  # give both one-shot helpers a main-loop opportunity
+    for g in (a, b):
+        task = battle_task(g)
+        check('player %d scheduled Task_StartWiredCableClubBattle (%s)' %
+              (g.i, task), task is not None)
+        check('player %d returned its callback2 to CB2_Overworld' % g.i,
+              g.c.callback2() == (m.sym['CB2_Overworld'] | 1))
+    for g in (a, b):
+        link_snapshot('after-battle-task-injection', m, g)
     in_battle = False
-    for _ in range(600):
+    # Sample the task and link error buffer from shortly after the transition
+    # through timeout. The game's error handler preserves the original status
+    # in sLinkErrorBuffer, then CloseLink() clears the live gLinkStatus.
+    for frame_sample in range(600):
         m.run(5)
         if all(g.c.callback2() == m.sym['BattleMainCB2'] | 1 for g in (a, b)):
             in_battle = True
             break
+        if frame_sample in (0, 4, 9, 19, 39, 79, 159, 319, 599):
+            for g in (a, b):
+                link_snapshot('battle-progress-%d' % ((frame_sample + 1) * 5), m, g)
+    for g in (a, b):
+        link_snapshot('battle-start-' + ('ok' if in_battle else 'timeout'), m, g)
     check('both games in the battle', in_battle)
     flags = [g.c.r32(m.sym['gBattleTypeFlags']) for g in (a, b)]
     check('... a link trainer battle on both (%s)' % [hex(f) for f in flags], all(f & 0x0A == 0x0A for f in flags))

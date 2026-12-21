@@ -118,8 +118,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
         with:
           node-version: 22
-      # Celio-Server listens on 443, fixed in its source; let it, unmodified.
-      - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=0
       # the GB-Link and Celio clones at run.sh's pins, and npm's downloads;
       # run.sh checks every pin out again, so a stale cache costs a fetch
       - name: cache the GB-Link clones and npm
@@ -151,7 +149,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
         with:
           node-version: 22
-      - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=0
       # the GB-Link and Celio clones at run.sh's pins, and npm's downloads;
       # run.sh checks every pin out again, so a stale cache costs a fetch
       - name: cache the GB-Link clones and npm
@@ -232,6 +229,10 @@ jobs:
     # test/mgba/world_check.py), each N with no latency and three latency
     # profiles. Fails on a wrong view, position or answer; the table of where
     # it gave first (server time, late tables, bursts) is the job summary.
+    # The runner logs current server-observed players (active/target), with
+    # crowd and board counts, board welcomes, phase, sim time and wall time
+    # at startup and once per simulated second. Keep Python unbuffered so the
+    # tee'd artifact and Actions log show progress during the long 8k cases.
     # A job of its own: a performance run, apart from the fast gates.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -240,7 +241,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - name: the crowd, 60 to 8,000 players, four latency profiles
         run: |
-          python3 -I qemu/test_mmo_crowd.py --synthetic --latency none,wifi,mobile,bad \
+          python3 -I -u qemu/test_mmo_crowd.py --synthetic --latency none,wifi,mobile,bad \
             --summary "$GITHUB_STEP_SUMMARY" 60 500 1000 2000 3000 4000 6000 8000 2>&1 | tee mmo-crowd.log
           exit "${PIPESTATUS[0]}"
       - name: upload the crowd log
@@ -266,7 +267,10 @@ jobs:
           apt-get install -y -qq cmake ninja-build pkg-config libglib2.0-dev libpixman-1-dev \
             libgcrypt20-dev libslirp-dev flex bison python3-venv mtools gcc-arm-none-eabi \
             iproute2 procps xvfb xauth python3-tk lua5.4 liblua5.4-dev lua-socket \
-            binutils-arm-none-eabi libpng-dev libmgba-dev clang lld llvm >/dev/null
+            binutils-arm-none-eabi libpng-dev clang lld llvm \
+            libx11-dev libxi-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libsdl2-dev \
+            libcurl4-openssl-dev libssl-dev >/dev/null
           for tool in clang ld.lld llvm-nm llvm-objcopy; do
             command -v "$tool"
           done
@@ -356,22 +360,28 @@ jobs:
           )
           test -s build/hw-gate-carrier-touch-mgba/flash-qemu.bin
 
-      - name: build pinned headless mGBA with Lua 5.4
+      - name: build pinned headless mGBA from mgbAI with Lua 5.4
         timeout-minutes: 15
         shell: bash
         run: |
           set -euo pipefail
+          MGBA_SOURCE=https://github.com/HelaFaye/mgbAI.git
           MGBA_REV=d58ea8a86f30598fbf3958585de3d33028535072
 
-          git clone --filter=blob:none \
-            https://github.com/mgba-emu/mgba.git \
-            build/mgba-headless-src
+          echo "mGBA source: $MGBA_SOURCE"
+          echo "mGBA revision: $MGBA_REV"
+          git clone --filter=blob:none "$MGBA_SOURCE" build/mgba-headless-src
           git -C build/mgba-headless-src checkout --detach "$MGBA_REV"
+          test "$(git -C build/mgba-headless-src rev-parse HEAD)" = "$MGBA_REV"
 
           cmake -S build/mgba-headless-src \
             -B build/mgba-headless-build \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS_RELEASE=-O3 \
+            -DCMAKE_CXX_FLAGS_RELEASE=-O3 \
+            -DBUILD_SHARED=ON \
+            -DBUILD_STATIC=OFF \
             -DBUILD_HEADLESS=ON \
             -DBUILD_QT=OFF \
             -DBUILD_SDL=OFF \
@@ -394,6 +404,33 @@ jobs:
             --target mgba-headless --parallel 2
 
           test -x build/mgba-headless-build/mgba-headless
+
+          # Install headers (including generated flags.h) and libmgba from
+          # this exact source/build tree. Native ctypes shims must not fall back
+          # to Ubuntu's unrelated libmgba-dev package.
+          MGBA_PREFIX="$GITHUB_WORKSPACE/build/mgba-headless-install"
+          cmake --install build/mgba-headless-build --prefix "$MGBA_PREFIX"
+          test -f "$MGBA_PREFIX/include/mgba/flags.h"
+          MGBA_LIBRARY="$(find "$MGBA_PREFIX" -name 'libmgba.so' -print -quit)"
+          test -n "$MGBA_LIBRARY"
+          test -e "$MGBA_LIBRARY"
+          MGBA_LIBRARY_DIR="$(dirname "$MGBA_LIBRARY")"
+          echo "mgbAI shim headers: $MGBA_PREFIX/include"
+          echo "mgbAI shim library: $MGBA_LIBRARY"
+
+          # mgbAI's Linux libmgba target defines ENABLE_DIRECTORIES via
+          # FEATURE_DEFINES, but flags.h.in does not see that list when
+          # configure_file() runs. core.h uses ENABLE_DIRECTORIES to include
+          # mDirectorySet in struct mCore, so mirror the library's real ABI
+          # define when compiling both ctypes shims.
+          if ! grep -q -- '-DENABLE_DIRECTORIES' build/mgba-headless-build/build.ninja; then
+            echo "libmgba was not compiled with the expected ENABLE_DIRECTORIES ABI define."
+            exit 1
+          fi
+          echo "MGBA_CPPFLAGS=-I$MGBA_PREFIX/include -DENABLE_DIRECTORIES" >> "$GITHUB_ENV"
+          echo "MGBA_LDFLAGS=-L$MGBA_LIBRARY_DIR -Wl,-rpath,$MGBA_LIBRARY_DIR" >> "$GITHUB_ENV"
+          echo "MGBA_LIBS=-lmgba" >> "$GITHUB_ENV"
+          echo "MGBA_LIBRARY_DIR=$MGBA_LIBRARY_DIR" >> "$GITHUB_ENV"
 
           LUA_PATH='/usr/share/lua/5.4/?.lua;/usr/share/lua/5.4/?/init.lua;;' \
           LUA_CPATH='/usr/lib/x86_64-linux-gnu/lua/5.4/?.so;;' \
@@ -422,30 +459,165 @@ jobs:
           git clone --filter=blob:none https://github.com/pret/agbcc.git build/pokeemerald/agbcc
           git -C build/pokeemerald/agbcc checkout --detach da598c1d918402c42c0c0d7128ba14567f3175e9
           (cd build/pokeemerald/agbcc && ./build.sh && ./install.sh ../)
-          make -C build/pokeemerald -j2 COMPARE=1 all syms
+          if make -C build/pokeemerald -j2 COMPARE=1 all syms > build/pokeemerald-build.log 2>&1; then
+            tail -n 20 build/pokeemerald-build.log
+          else
+            status=$?
+            tail -n 120 build/pokeemerald-build.log
+            test "$status" -eq 0
+          fi
           (cd build/pokeemerald && sha1sum -c rom.sha1)
           mkdir -p build/ref
           cp build/pokeemerald/pokeemerald.sym build/ref/pokeemerald.sym
+
+      - name: upload Emerald decompilation build log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: emerald-decomp-build-${{ github.run_id }}
+          path: build/pokeemerald-build.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Independent single-console GBA reference only. Its current SIO
+      # implementation is a stub, so this must never be treated as a cable gate.
+      # Build the maintained fork at an exact revision; no network service is exposed.
+      - name: build pinned SkAIEmu reference emulator
+        id: skaiemu-build
+        continue-on-error: true
+        timeout-minutes: 30
+        shell: bash
+        run: |
+          mkdir -p build/skaiemu-smoke
+          SKAIEMU_REV=c993e1f3fd0bcea09fd53106eb174ac51be24f26
+          git clone --filter=blob:none https://github.com/HelaFaye/SkAIEmu.git build/skaiemu-src
+          git -C build/skaiemu-src checkout --detach "$SKAIEMU_REV"
+          test "$(git -C build/skaiemu-src rev-parse HEAD)" = "$SKAIEMU_REV"
+          echo "SkAIEmu fork: $(git -C build/skaiemu-src remote get-url origin)"
+          echo "SkAIEmu revision: $SKAIEMU_REV"
+          # Keep RetroAchievements enabled: main.c obtains shared state and atlas
+          # declarations from retro_achievements.h even in the HTTP smoke build.
+          cmake -S build/skaiemu-src -B build/skaiemu-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_CURL=ON -DUSE_SYSTEM_OPENSSL=ON -DUSE_SYSTEM_SDL2=ON 2>&1 | tee build/skaiemu-smoke/configure.log
+          cmake --build build/skaiemu-build --parallel 2 2>&1 | tee build/skaiemu-smoke/build.log
+          test -x build/skaiemu-build/bin/SkyEmu
+
+      - name: smoke-test SkAIEmu against generated Emerald
+        if: steps.skaiemu-build.outcome == 'success'
+        id: skaiemu-smoke
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          python3 -I test/skaiemu_smoke.py --emulator "$GITHUB_WORKSPACE/build/skaiemu-build/bin/SkyEmu" --rom "$GITHUB_WORKSPACE/build/pokeemerald/pokeemerald.gba" --revision c993e1f3fd0bcea09fd53106eb174ac51be24f26 --frames 600 --output-dir "$GITHUB_WORKSPACE/build/skaiemu-smoke"
+
+      - name: record SkAIEmu smoke outcome
+        if: always()
+        shell: bash
+        run: |
+          printf 'SkAIEmu build step outcome: %s\n' '${{ steps.skaiemu-build.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+          printf 'SkAIEmu smoke step outcome: %s\n' '${{ steps.skaiemu-smoke.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+          echo "The smoke remains a non-blocking single-console diagnostic; inspect its artifact for details." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: upload SkAIEmu smoke diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: skaiemu-emerald-smoke-${{ github.run_id }}
+          path: build/skaiemu-smoke/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Non-blocking diagnostic for the existing wired battle experiment.
+      # It must become a required parity gate only after link startup and the
+      # complete battle lifecycle pass reliably; preserve its log meanwhile.
+      - name: diagnose Emerald wired battle startup
+        id: emerald-battle-diagnostic
+        continue-on-error: true
+        timeout-minutes: 20
+        shell: bash
+        env:
+          EMERALD_ROM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.gba
+          POKEEMERALD_SYM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.sym
+          GBAGATE_MGBA_TRACE: "1"
+        run: |
+          make mgba-shim
+          test/mgba/fetch_symbols.sh
+          python3 -u -X faulthandler -I test/mgba/overworld_sync.py "$EMERALD_ROM" build/emerald-parity --battle 2>&1 | tee build/emerald-link-battle-diagnostic.log
+
+      - name: upload Emerald battle diagnostic
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: emerald-battle-diagnostic-${{ github.run_id }}
+          path: build/emerald-link-battle-diagnostic.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: record Emerald battle diagnostic outcome
+        if: always()
+        shell: bash
+        run: |
+          printf 'Emerald battle diagnostic outcome: %s\n' '${{ steps.emerald-battle-diagnostic.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+          echo "This remains a non-blocking wired-battle diagnostic, not a gameplay-parity gate." >> "$GITHUB_STEP_SUMMARY"
 
       # This is the first CI run of the resident NovaBoot agent on actual
       # Emerald code: mGBA cores, the native payload, and the QEMU hybrid board.
       # No ROM or generated save is uploaded as an Actions artifact.
       - name: run native NovaBoot multi-core Emerald regression
+        id: native-novaboot
         timeout-minutes: 35
         shell: bash
         env:
           EMERALD_ROM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.gba
           POKEEMERALD_SYM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.sym
           GBAGATE_HYBRID_FLASH: ${{ github.workspace }}/build/hw-gate-carrier-touch-mgba/flash-qemu.bin
+          GBAGATE_MGBA_TRACE: "1"
         run: |
-          make mgba-shim
-          echo "Native ctypes shim dependency (distinct from the source-built headless executable):"
-          dpkg-query -W -f='${Package} ${Version}\n' libmgba-dev
-          for shim in build/libmgba_shim.so build/libmgba_multi.so; do
-            echo "$shim"
-            ldd "$shim" | grep 'libmgba'
-          done
-          make mgba-novaboot-native
+          native_regression() {
+            make mgba-shim &&
+            echo "Native ctypes shim dependency (same pinned mgbAI build as the headless executable):" &&
+            test -n "$MGBA_LIBRARY_DIR" &&
+            {
+              for shim in build/libmgba_shim.so build/libmgba_multi.so; do
+                echo "$shim"
+                ldd "$shim" | tee "build/$(basename "$shim").ldd" || return $?
+                ldd "$shim" | grep -F "$MGBA_LIBRARY_DIR/" || return $?
+              done
+            } &&
+            make mgba-novaboot-native
+          }
+          if native_regression 2>&1 | tee build/novaboot-native-ci.log; then
+            native_status=0
+          else
+            native_status=$?
+            echo "Native NovaBoot regression failed (status $native_status). Last 120 lines:"
+            tail -n 120 build/novaboot-native-ci.log
+            {
+              echo "### Native NovaBoot regression failure"
+              echo "Exit status: $native_status"
+              tail -n 120 build/novaboot-native-ci.log
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$native_status" -eq 0 ]; then
+            if grep -q '^\[mgba-multi\] progress cores=' build/novaboot-native-ci.log; then
+              echo "Live mGBA multi-core progress heartbeat observed."
+              echo "Live mGBA progress heartbeat: observed" >> "$GITHUB_STEP_SUMMARY"
+            else
+              native_status=1
+              echo "Native regression completed without the expected live mGBA progress heartbeat."
+              {
+                echo "### Missing live mGBA progress heartbeat"
+                tail -n 120 build/novaboot-native-ci.log
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          test "$native_status" -eq 0
+
+      - name: record native NovaBoot regression outcome
+        if: always()
+        shell: bash
+        run: |
+          printf 'Native NovaBoot regression outcome: %s\n' '${{ steps.native-novaboot.outcome }}' >> "$GITHUB_STEP_SUMMARY"
 
       - name: the shared overworld through two emulated adapters
         timeout-minutes: 10
@@ -461,6 +633,9 @@ jobs:
         with:
           name: mmo-adapter-diagnostics-${{ github.run_id }}
           path: |
+            build/novaboot-native-ci.log
+            build/libmgba_shim.so.ldd
+            build/libmgba_multi.so.ldd
             build/novaboot-native/board*/console.log
             build/novaboot-native/board*/qemu.log
             build/novaboot-native/board*/novaboot-*.ppm

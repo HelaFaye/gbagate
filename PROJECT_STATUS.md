@@ -1,5 +1,190 @@
 # Project State — Battle Chip Gate / GBA Link Adapter
 
+### Live mGBA multi-core progress reporting (21 December 2026)
+
+With `GBAGATE_MGBA_TRACE=1`, `test/mgba/mgba_multi.c` now emits an
+aggregate heartbeat from the shared timing barrier, after the active cores
+reach the same emulated quantum and the cable, relay, board, or external-parent
+step completes. Each record includes the per-core frame counters, cable
+transfer total and delta, shared simulation quantum and delta, and wall time
+since `m_open()`.
+
+The interval is 16,384 quanta of 1,024 GBA cycles (16,777,216 cycles), rather
+than a 60-frame batch boundary. A long `m_run()` is therefore observable
+while it is executing; the report no longer waits for worker threads to join.
+Initialization traces remain intact. The heartbeat is opt-in and does not
+alter normal runs when tracing is disabled.
+
+Implementation: [`9595d88c8ae9b7931216981168aad1f307a92360`](https://github.com/HelaFaye/gbagate/commit/9595d88c8ae9b7931216981168aad1f307a92360)
+in `test/mgba/mgba_multi.c`. The first run on the code-only head was
+superseded when documentation-only commits advanced the PR branch. Check the
+current CI run attached to [PR #12](https://github.com/HelaFaye/gbagate/pull/12)
+and inspect the native multi-core and optional wired-battle logs for periodic
+records before considering the new reporting path runtime-verified.
+
+
+### mGBA source and patch ownership (20 December 2026)
+
+All mGBA emulator/library source patches for this workstream belong in
+[`HelaFaye/mgbAI`](https://github.com/HelaFaye/mgbAI), a fork of
+[`mgba-emu/mgba`](https://github.com/mgba-emu/mgba). GBAGate retains the
+external test harnesses, adapters, ctypes wrappers and CI integration; it
+must not become a second mGBA source fork.
+
+The inspected fork `master` is
+[`9d543a9851353771c5d8d8a54857d71fb0d9f67d`](https://github.com/HelaFaye/mgbAI/commit/9d543a9851353771c5d8d8a54857d71fb0d9f67d).
+Compared with upstream `master`
+(`e86d28f1387a6b68c49a255e1b3edf56d9469b26`), the fork is two commits
+ahead; those fork-only changes are contribution documentation, not emulator
+source. The fork's tracked tree had no root or nested `AGENTS.md`; follow its
+`CONTRIBUTING.md` and retain upstream provenance.
+
+The existing CI source pin is
+`d58ea8a86f30598fbf3958585de3d33028535072`. It remains reachable in
+`HelaFaye/mgbAI`, but the current fork head is now 60 commits ahead of that
+pin. The intervening history includes mGBA core and platform fixes (among
+them GBA BIOS, DMA and serialization changes, ARM, GB, video, scripting and
+utility changes), not merely the two fork-specific documentation commits.
+The compared file list contains no GBA SIO implementation file, so no
+multiplayer-link implementation change was identified in this delta. Keep
+the older pin for this qualification pass rather than silently upgrading;
+review and test the newer baseline separately before promotion.
+
+The emulator CI now installs the shared library, public/internal headers and
+generated `mgba/flags.h` from the exact pinned source/build tree used for
+`mgba-headless`. The native ctypes shims receive explicit include, library
+and runtime-path overrides and CI checks that `ldd` resolves both shims to
+that installed library. The mGBA Release C/C++ flags deliberately omit
+`-DNDEBUG` so the internal structures used by `mgba_multi.c` retain the
+same layout as the shim translation unit. Local `make mgba-shim` builds
+still default to the system library unless the caller supplies the
+`MGBA_CPPFLAGS`, `MGBA_LDFLAGS` and `MGBA_LIBS` overrides. This alignment
+means CI native-shim and headless tests now exercise the same pinned mgbAI
+source revision; it does not qualify the 60-commit-newer fork head.
+
+### SkAIEmu independent GBA reference evaluation (20 December 2026)
+
+The maintained fork is now named `HelaFaye/SkAIEmu` (renamed from
+`HelaFaye/SkyEmu`). Its current `dev` head is
+[`c993e1f3fd0bcea09fd53106eb174ac51be24f26`](https://github.com/HelaFaye/SkAIEmu/commit/c993e1f3fd0bcea09fd53106eb174ac51be24f26).
+The current root `AGENTS.md` permits AI-assisted code work, and the README's
+former AI-policy section has been removed. GBAGate's smoke harness remains
+in this repository; any future emulator implementation work belongs in
+`HelaFaye/SkAIEmu` and must follow that repository's current instructions.
+
+The critical GBA limitation remains confirmed at this revision in
+`src/gba.h:2671-2696`: `gba_tick_sio()` is explicitly a stub. It provides a
+simplified transfer countdown and serial interrupt completion, not
+multiplayer data exchange or a shared cable bus. SkAIEmu is therefore not
+currently eligible for Cable Club, four-player, serial IRQ parity, or
+hardware-link qualification. The upstream
+[link-cable feature request](https://github.com/skylersaleh/SkyEmu/issues/44)
+also remains open.
+
+The first SkAIEmu CI build exposed a configuration error: the prototype
+passed `-DENABLE_RETRO_ACHIEVEMENTS=OFF`, but `main.c` still obtains shared
+state-layout and atlas declarations (including `SE_RC_BUFFER_SIZE`) from
+`retro_achievements.h`. The source build therefore failed at compile time;
+because the step is intentionally non-blocking, the shell-step conclusion
+was `success` while its actual outcome was `failure`, and the dependent
+smoke step was skipped. CI now leaves RetroAchievements enabled as the
+project's default build configuration. The corrected SkAIEmu build and single-console HTTP smoke subsequently passed
+on the pinned fork revision. The smoke demonstrates HTTP readiness, ROM-header
+readback, controlled stepping and screenshot capture; it does not measure
+differential accuracy or multiplayer serial behavior.
+
+A non-blocking prototype now runs in the existing emulator CI job. It
+builds the exact pinned SkAIEmu fork revision and drives the generated,
+SHA-verified Emerald ROM through its headless HTTP control interface: ROM
+header readback, a controlled 600-frame step, and a 240x160 screenshot. It
+uploads only the smoke log, status JSON and screenshot; the generated ROM,
+save and emulator executable remain on the ephemeral runner. The HTTP
+control server binds to all interfaces and has no authentication, so this
+mode is for the disposable CI runner only and must never be exposed as a
+service.
+
+This smoke test is infrastructure validation, not a differential accuracy
+result or a gameplay acceptance gate. The successful build/API smoke makes
+additional same-ROM single-console scenarios reasonable, but it does not
+qualify serial or multiplayer behavior. Keep the existing pinned mGBA multi-core
+cable tests authoritative. Any future promotion of SkAIEmu requires real
+serial-data exchange, clock/master-slave behavior, interrupt delivery,
+disconnect handling and deterministic multi-instance synchronization; GBA
+hardware remains the final cable-timing/interoperability reference.
+
+
+### Follow-up CI findings on the first pinned-library integration run (20 December 2026)
+
+The follow-up push run `50733998056` and pull-request run `50734002764` both built and installed the exact pinned mgbAI `d58ea8a86f30598fbf3958585de3d33028535072` shared library and headers, and both built the generated Emerald ROM. The next native-shim build failed before the `ldd` path checks or NovaBoot regression could run: the GBAGate shims still used the older `REG_*` / `SIO_*` names, three-argument `GBASIOSetDriver`, `writeRegister` SIO callback and old `mCore` register API. This is a GBAGate harness/API mismatch, not an mgbAI source-build failure. The pin is intentionally unchanged.
+
+The SkAIEmu build itself reached the executable, but its HTTP smoke assertion failed: the `/read_byte` response for the 16-byte GBA header contains a trailing NUL, and the test compared that string without stripping it. Because the smoke is non-blocking, its step conclusion appeared successful even though its actual outcome was failure. The smoke script now strips only trailing NUL bytes, and CI writes the explicit build/smoke step outcomes to the job summary. No SkAIEmu smoke pass is claimed until that corrected test reruns.
+
+The push compatibility job also exposed a port collision (`EADDRINUSE`) on Celio-Server's fixed host port 443, while the PR compatibility job passed. The compatibility bundle now makes the generated server's port configurable and all Celio test clients use one loopback ephemeral port selected by `run.sh`. The upstream checkout remains unchanged, and CI no longer modifies the runner's privileged-port sysctl. Existing child-exit waits remain in place.
+
+The native shims and Celio compatibility runner have been adapted to these findings in the current PR work; until the new head's CI completes, the pinned-library ABI link check, native multi-core regression, accurate mGBA regression, corrected SkAIEmu smoke and dynamic-port compatibility suite remain unverified.
+
+
+### First pinned-mGBA integration regression result (20 December 2026)
+
+On push run `50737429258` at commit `1ca2b74e75041a7685d21749c9f353fc2a221484`, the exact pinned `mgbAI` `d58ea8a86f30598fbf3958585de3d33028535072` headless build and install passed; the generated Emerald ROM build passed; the pinned SkAIEmu build and corrected HTTP smoke both passed; and the Celio compatibility suite passed. The emulator job then failed at `run native NovaBoot multi-core Emerald regression` (step 23). The shared two-adapter overworld and accurate carrier-touch mGBA steps were skipped as downstream checks. The emulator job is not a pass.
+
+The native step's failure is confirmed, but its precise failing command is not yet established. The available combined job-log response was truncated within the verbose Emerald decompilation output before the native step. The step's follow-on artifact upload found no `build/novaboot-native/board*` diagnostic files. Do not classify this as a compile failure or a runtime/protocol failure until the native-step log is recovered.
+
+CI now stores the Emerald decompilation output in `build/pokeemerald-build.log` and uploads it separately instead of streaming every generated asset command into the job log. The native regression is wrapped with its complete combined output saved to `build/novaboot-native-ci.log`; on failure, the last 120 lines are included in the GitHub step summary, and the log plus the two `ldd` reports are uploaded even when the run fails. The optional Emerald wired-battle diagnostic's actual `outcome` is also written to the summary so `continue-on-error` cannot silently mask its failure.
+
+At the time of this record, PR run `50737436285` had passed the Celio compatibility suite and the major board build/test matrix; it had not yet reached the native NovaBoot regression. The PR remains draft until the native failure is explained and corrected, then both native multi-core and accurate carrier-touch regressions pass.
+
+### Pinned mGBA bridge ABI diagnosis (20 December 2026)
+
+The PR #12 runs on the original trace-instrumented head
+[50741907735](https://github.com/HelaFaye/gbagate/actions/runs/50741907735)
+and [50741917701](https://github.com/HelaFaye/gbagate/actions/runs/50741917701)
+reproduced a native mGBA bridge crash. The pinned `mgbAI` revision
+`d58ea8a86f30598fbf3958585de3d33028535072`, the generated Emerald ROM,
+and the SkAIEmu single-console build/smoke all succeeded. Compatibility,
+host, and the hardware/QEMU matrix also passed on those runs. Both ctypes
+shims linked to the installed `libmgba.so.0.11` from that exact pinned build.
+
+The trace and retained artifacts localize the fault to mGBA core initialization,
+before the ROM is loaded or a frame runs:
+
+- The native NovaBoot path reaches `GBACoreCreate()`, reads a non-null
+  `core->init`, then segfaults when invoking that callback. Python's
+  `faulthandler` points to `Emu.__init__` called by
+  `emerald_save.continue_save()`; no board or cable code has started.
+- The optional four-core wired-battle diagnostic sees `core->init == NULL`
+  immediately after `GBACoreCreate()`. This is recorded as an actual
+  `continue-on-error` failure even though the workflow step conclusion is
+  non-blocking.
+- Native artifact:
+  [mmo-adapter-diagnostics-50741907735](https://github.com/HelaFaye/gbagate/actions/runs/50741907735/artifacts/17412934660).
+  Battle trace artifact:
+  [emerald-battle-diagnostic-50741907735](https://github.com/HelaFaye/gbagate/actions/runs/50741907735/artifacts/17413097563).
+
+The confirmed mismatch is the generated feature header. In the pinned
+mgbAI CMake source, `ENABLE_DIRECTORIES` is appended to `ENABLES` when
+`ENABLE_VFS` is on; that list becomes the library target's
+`FEATURE_DEFINES`, including `-DENABLE_DIRECTORIES`. But the CMake
+variable `ENABLE_DIRECTORIES` is never set before `configure_file()`
+processes `src/core/flags.h.in`, whose `#cmakedefine ENABLE_DIRECTORIES`
+therefore leaves the macro undefined in the installed `mgba/flags.h`.
+The public `include/mgba/core/core.h` conditionally inserts
+`struct mDirectorySet dirs` into `struct mCore` when both
+`ENABLE_VFS` and `ENABLE_DIRECTORIES` are defined. The shim therefore
+compiled a shorter `struct mCore` than the linked library and read the
+wrong function-pointer offset. The null-versus-non-null difference between
+the two tests is consistent with that memory-layout mismatch.
+
+GBAGate CI now mirrors the library's actual `-DENABLE_DIRECTORIES`
+compile definition in `MGBA_CPPFLAGS` for both ctypes shims and asserts
+that the pinned library's Ninja build includes the same definition.
+This keeps the exact source pin unchanged and makes the consuming ABI
+explicit. No emulator, SIO, cable or NovaBoot behavior was changed.
+The diagnostic trace remains enabled for the next run to verify that
+`core->init` now resolves to the correct callback and initialization
+continues. The native regression, shared two-adapter path and accurate
+carrier-touch mGBA regression remain unverified; PR #12 stays draft.
+
 ### NovaBoot native Emerald multi-core regression (20 December 2026)
 
 The native regression reaches the original game's overworld through the
@@ -37,6 +222,233 @@ native integration test. Changes are awaiting host and CI confirmation.
 PR #8 remains open and non-draft; PR #12 remains a draft stacked on the
 current PR #8 head. No platform-branch merge has been made.
 
+
+### Execution reprioritization (20 December 2026)
+
+The next implementation work remains sequenced in `doc/MMO.md`: (1) prove
+native serial-port ownership handoff, including the agent-to-game
+`OpenLink` transition and game-to-agent `CloseLink` return; (2) complete a
+two-player Cable Club trade; (3) complete a two-player single battle; (4)
+expand to Double and four-player Multi Battles. Record mixing, cooperative
+activities, Union Room social completion and cross-title support follow in
+that order. RFU/Wireless handoff is a separate acceptance mode; a wired pass
+cannot qualify it.
+
+The handoff regression must verify callback ownership and transfer progress
+on both sides, with no lost/duplicated words or mailbox overflow. The
+gameplay regressions must complete the original game's activity and verify
+persistent trade/save effects or matching battle results and return-to-play.
+The existing crowd, GB-Link and broad compatibility suites remain regression
+coverage, not the current feature-development priority.
+
+Current CI evidence (20 December 2026): PR #8 head
+`3b03a3a0bfc310f236c88107de4b23fd56377666` passed both the push run
+[50655284165](https://github.com/HelaFaye/gbagate/actions/runs/50655284165)
+and pull-request run
+[50655288445](https://github.com/HelaFaye/gbagate/actions/runs/50655288445).
+Both workflows completed successfully with 12 successful jobs and the
+configured `compat-heads` job skipped. The native multi-core mGBA regression
+passed, including the no-bad-frame assertion, after the relay completed an
+in-flight MMO frame through its checksum on a map transition and preserved
+the live cumulative sent counter.
+ 
+PR #12's prior run
+[50653062366](https://github.com/HelaFaye/gbagate/actions/runs/50653062366)
+was based on the older `cec5269e12df749cfa6138953b9ac1bf6dd8eb85` head,
+before that relay fix reached PR #8. Its one-bad-frame-per-agent failure is
+therefore stale with respect to the current PR #8 head; the synchronized
+branch must be re-run before drawing conclusions about the combined state.
+The battle diagnostic remains non-blocking and unresolved, as detailed
+below. PR #12 remains a draft and is synchronized with the current PR #8
+head through an ordinary two-parent merge commit. No platform-branch merge
+has been made.
+
+### Pokémon Gen III multiplayer feature-parity track (19 December 2026)
+
+Feature parity with Pokémon Emerald's existing multiplayer facilities is now
+the first gameplay milestone. Persistent MMO progression, custom maps, large
+crowds and new server-owned gameplay are deferred until the original Emerald
+multiplayer feature set is exercised end-to-end.
+
+The baseline and ordered acceptance gates are in `doc/MMO.md`, “Feature-parity
+gate”. It covers the Cable Club and Wireless Club separately: Union Room
+social features, trade, single/double/four-player battles, record mixing,
+Berry Crush, Pokéblock blending, Link Contests and Wireless minigames, with
+their original player-count and transport restrictions.
+
+Current evidence is narrower than parity: two-player Wireless Union Room
+discovery/avatar rendering, four-player Multi-Play link-player exchange,
+shared-overworld movement/map transitions/dialog, and serial-port ownership
+handoff have tests. The two-player battle experiment in
+`test/mgba/overworld_sync.py --battle` has not passed its link startup
+sequence and is not a completed feature. Trade, double battle, four-player
+Multi Battle, record mixing, cooperative activities and complete Union Room
+social actions have no end-to-end acceptance tests yet.
+
+The first implementation gate is to make the native agent yield the serial
+port correctly and complete Emerald's own link trade/battle flows. A
+non-blocking CI diagnostic now runs the existing four-core wired battle
+experiment against the source-built Emerald ROM and preserves its log as an
+artifact; it is diagnostic only, not a passing parity gate. The first
+debugging target is the documented stall after StartSendingKeysToLink, where
+the wired link service skips game callbacks on frames with no received data. Only after
+those are reliable should the remaining Cable Club and Wireless Club
+activities be added. The current native-agent PR test covers overworld and
+port ownership; it does not establish multiplayer feature parity. The exact
+ROM build, mGBA runtime, board-through-QEMU integration and physical GBA
+qualification remain separate evidence levels.
+
+### Wired battle close-handshake error-buffer probe (21 December 2026)
+
+The callback scheduling correction is now verified on both the push and PR
+runs for this head:
+[50751599728](https://github.com/HelaFaye/gbagate/actions/runs/50751599728)
+and
+[50751608793](https://github.com/HelaFaye/gbagate/actions/runs/50751608793).
+Both games report `LinkCB_SendHeldKeys` before the transition, clear
+`gLinkCallback`, schedule `Task_StartWiredCableClubBattle` (task ID 4,
+state 1), and return `gMain.callback2` to `CB2_Overworld`. The earlier
+harness scheduling defect is resolved.
+
+The battle lifecycle is still failing. Both games progress through the
+Cable Club close-link sequence, set `gBattleTypeFlags=0x0A`, then enter
+`CB2_PrintErrorMessage` before `BattleMainCB2`. At the timeout snapshot,
+`gLinkStatus` has been cleared. The new read-only probes for
+`gLinkErrorOccurred`, `sLinkErrorBuffer.status`, error queues, and last
+send/receive queue counts all report zero at the recorded samples; cable
+transfers stop at 1161. The diagnostic therefore narrows the transition but
+does not identify the error cause. Its console step uses
+`continue-on-error`, so the successful workflow-step conclusion is not a
+battle pass: the retained
+[push diagnostic artifact](https://github.com/HelaFaye/gbagate/actions/runs/50751599728)
+and
+[PR diagnostic artifact](https://github.com/HelaFaye/gbagate/actions/runs/50751608793)
+show the failed battle assertions.
+
+On both emulator jobs at this head, the native NovaBoot multi-core
+regression, shared overworld through two emulated adapters, and accurate
+carrier-touch mGBA regression completed successfully. The separate
+60–8,000-player MMO crowd jobs were still running when this status update was
+prepared; their result is not claimed here.
+
+The native multi-core runner now emits an aggregate progress heartbeat
+from the shared timing barrier every 16,384 quanta (about one emulated
+second) when `GBAGATE_MGBA_TRACE=1`. The record includes core count,
+cable-connected and Multi-Play-mode counts, every core's frame counter,
+cumulative and interval cable transfers, timing quantum and interval delta,
+and elapsed wall time. It is emitted during a long `m_run()`, not after all
+worker threads join. Initialization and battle failure snapshots remain
+available. The separate MMO crowd runner reports active players/target,
+crowd and board counts, phase, simulated frames and wall time once per
+simulated second. Barrier-sampled heartbeat validation is pending on the
+current PR head; see the progress note at the top of this file.
+
+### Wired battle harness scheduling correction (21 December 2026)
+
+A review of the retained diagnostic artifact from PR #12 push run
+[50744153670](https://github.com/HelaFaye/gbagate/actions/runs/50744153670)
+found that the earlier battle-start timeout did not actually reach the
+game's Cable Club battle task. The injected one-shot remained installed as
+`gMain.callback2` at `0x0203f001` for the entire 27,516-transfer timeout,
+while `Task_StartWiredCableClubBattle` was absent. Therefore the earlier
+serial-counter and IRQ snapshots were collected before the game had begun
+its close-link/battle transition; they do not establish a serial IRQ defect.
+
+The control-flow cause is in the pinned pret/pokeemerald source used by CI
+(`HelaFaye/pokeemerald@a8e6eef7079751421bdb5bf191590657a84ef4f7`):
+`AgbMain` calls `UpdateLinkAndCallCallbacks`, which skips
+`CallCallbacks` whenever `HandleLinkConnection()` returns true.
+For a wired link, this happens while the game is sending held keys and
+`LINK_STAT_RECEIVED_NOTHING` is set. The diagnostic had installed its
+one-shot in `gMain.callback2` while `gLinkCallback` was still
+`LinkCB_SendHeldKeys`, so the main loop could continually suppress it.
+
+The Cable Club task's own state 0 calls `ClearLinkCallback_2()`; for wired
+mode this clears `gLinkCallback`. The diagnostic now mirrors that exact
+state transition on both players before scheduling the one-shot battle
+helper, then advances one frame and explicitly checks that each game has
+created `Task_StartWiredCableClubBattle` and returned `callback2` to
+`CB2_Overworld`. This is a test-harness correction only: no game source,
+serial IRQ configuration, mGBA SIO implementation, or cable timing was
+changed.
+
+The high-volume per-run `run_thread` messages have also been removed from
+`test/mgba/mgba_multi.c`; the lower-volume core initialization trace remains
+available through `GBAGATE_MGBA_TRACE=1`. CI verification of the battle
+transition and subsequent trainer battle is pending on the next PR-head run.
+
+### Wired battle startup: serial IRQ diagnostic (20 December 2026)
+
+The four-player diagnostic in PR #12 run
+[50650555255](https://github.com/HelaFaye/gbagate/actions/runs/50650555255)
+passed shared-overworld discovery and movement, map transitions into and
+out of Professor Birch's lab, and player-to-player dialog. The two-player
+battle startup then stalled after both games exchanged link-player records.
+The master/player 0 `gLink.serialIntrCounter` remained at 9 while player 1's
+counter advanced; the wired cable model continued to complete transfers.
+
+The corrected instrumentation confirms the registered callback is
+`SerialCB` on both cores: actual Thumb pointer `0x0800ba39`, with symbol
+address `0x0800ba38`. Both cores have `IME=1` and the serial IRQ enabled
+in `IE` (master `0x00c5`, child `0x0085`). At the recorded snapshots,
+`IF=0x0001`, `intrCheck=0x0084`, `receivedNothing=1`, `hwError=0`,
+`lag=0`, and `vsyncDisabled=0`. The master is player 0
+(`SIOCNT=0x600b`); the child is player 1 (`SIOCNT=0x601f`). Their
+interrupt counters were respectively 9 and 255 after the first key send,
+9 and 80 after ten sends, and 9 and 124 at the battle-start timeout
+(27,516 modeled transfers).
+
+These observations show the callback pointer and interrupt-enable
+configuration are present, but do not establish why the master is not
+servicing further serial callbacks. `intrCheck` is a game-maintained flag
+and the snapshots are point-in-time register samples; neither proves
+interrupt delivery over the full interval. No trainer battle began, no
+Pokemon/HP exchange occurred, and the games did not return from a battle.
+The diagnostic remains non-blocking and observational; no cable model or
+game logic was changed based on this evidence.
+
+The follow-up diagnostic in PR #12 run
+[50653062366](https://github.com/HelaFaye/gbagate/actions/runs/50653062366)
+also sampled `gIntrTable[1]`, the installed IRQ vector at `0x03007ffc`,
+and the ARM CPSR IRQ-disable bit. The registered handler pointer was
+`0x08000879`, matching the `SerialIntr` symbol address `0x08000878`
+with the Thumb bit set. The installed vector was `0x03002750`, matching
+`IntrMain_Buffer`; `CPSR=0x6000003f` and `irqMasked=0`. Thus the sampled
+handler, vector and CPU IRQ mask are consistent, but these observations do
+not establish delivery or service of subsequent serial IRQs. The master
+counter remained at 9 while the child reached 124 at timeout. The diagnostic
+remains observational: no interrupt table, emulator IRQ delivery or cable
+model was changed based on it. Keep the passing four-player overworld/native
+handoff results separate from battle parity: Cable Club battle acceptance
+remains open.
+
+
+
+
+
+### Follow-up wired battle timer/IRQ probe (20 December 2026)
+
+The synchronized PR #12 head `0e938692a2becfaba920dc759c44bde45f997624`
+passed both Actions workflows: push run
+[50707633328](https://github.com/HelaFaye/gbagate/actions/runs/50707633328)
+and pull-request run
+[50707637123](https://github.com/HelaFaye/gbagate/actions/runs/50707637123),
+with all 12 active jobs successful and the configured `compat-heads` job
+skipped. The emulator job's non-blocking wired-battle diagnostic still
+reproduces the startup stall after link-player records are exchanged. On the
+master, `serialIntrCounter` remains at 9 through the timeout; the child
+continues to receive serial callbacks. The native NovaBoot overworld and
+port-handoff regression passes separately, including its no-bad-frame check.
+
+The current observations rule out a mismatched `SerialIntr` table entry,
+wrong IRQ vector address, disabled serial/VBlank/timer3 IE bits, IME off, and
+CPSR IRQ masking. They do not yet show whether the wired master's Timer 3
+interrupt handler is installed and running, or whether its VBlank cadence
+continues during the Cable Club close-link task. The next diagnostic adds
+read-only samples of `gIntrTable[2]` versus `Timer3Intr`, Timer 3 control
+registers, `gMain.vblankCounter1/2`, the battle task state, link callback,
+and remote-player close handshake. No game code, IRQ table, emulated IRQ
+behavior, or cable behavior is changed by this instrumentation.
 
 ### GB-Link GBA MMO protocol adapter (19 December 2026)
 
@@ -214,6 +626,14 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   steps in a frame, over the relay's 32-command queue. Recommendation: keep
   steps, fold a figure's backlog into its newest position in the relay.
   `doc/MMO.md`, "Latency, and the crowd in CI".
+- MMO Crowd Stress Test logging (20 December 2026): each N/profile run now
+  prints its live server-observed player count (`active/target`), separating
+  crowd players from board clients and reporting board welcome count, walking
+  versus settling phase, simulated frame/time and elapsed wall time at
+  startup and once per simulated second. CI uses unbuffered Python so the
+  progress reaches the Actions log as it happens; the same output is retained
+  in the `mmo-crowd` artifact. The count is the synthetic test server's
+  current player state, not a live production-server population.
 - NovaBoot native MMO agent and board sender (19 December 2026, merged via
   PRs #4-#6 into `feat/novaboot-native-agent-20261219`; not yet in `main`):
   the existing C agent from `test/mgba/mmo_agent.py` is integrated into the

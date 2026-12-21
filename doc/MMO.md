@@ -7,6 +7,199 @@ the native in-game MMO agent is now being integrated into that resident
 payload. Later gameplay features remain planned. Each step is held to its
 own mGBA, QEMU, CI and hardware evidence before the next is built on it.
 
+## Feature-parity gate: Pokémon Emerald multiplayer first
+
+The first product milestone is feature parity with the multiplayer facilities
+that Pokémon Emerald already provides. A persistent MMO world, custom maps,
+large crowds, account systems and other new online features are explicitly
+secondary until this gate is met. We should extend the original game flows,
+not replace their battle, trade, contest or minigame rules with server-side
+reimplementations.
+
+Emerald is the initial reference title because the current agent, symbols and
+mGBA integration target its exact retail-compatible decompilation. The
+baseline includes both transport modes; they are not interchangeable:
+
+| Emerald feature | Game Link Cable | Wireless Adapter | Parity acceptance |
+|---|---:|---:|---|
+| Union Room presence, greetings/chat and Trainer Card viewing | No | Yes | Join, discover, list, greet/chat and inspect another trainer using the game's UI |
+| Pokémon trade | 2 players | 2 players | Complete a real trade, including held items and trade evolutions; both saves agree |
+| Single battle | 2 players | 2 players | Complete battle with matching state, result and return to play |
+| Double battle | 2 players | 2 players | Complete doubles battle end-to-end |
+| Multi Battle | 4 players | 4 players | Four games enter, exchange teams/roles, finish the battle and return consistently |
+| Record mixing | 2–4 players | 2–4 players | Complete the game's record exchange and verify resulting save/record effects |
+| Berry Crush | No | 2–5 players | Complete the minigame and verify synchronized result/reward |
+| Pokéblock blending | 2–4 players | 2–4 players | Complete the cooperative timing/gameplay and verify resulting Pokéblocks |
+| Link Contest | 2–4 players | 2–4 players | Complete the contest and verify judging/results; preserve Emerald's player-count rules |
+| Wireless minigames | No | 2–5 players | Enumerate and complete each minigame exposed by Emerald's Wireless Club |
+
+The player counts and transport matrix come from the Emerald manual's
+"Transmission Compatibility Chart" (pp. 76–77). The Union Room is a separate
+Wireless Adapter facility; the Cable Club's Direct Corner provides the
+cable-based trade, battle and record-mixing paths. The implementation must
+respect those distinctions rather than pretending every feature works over
+every transport.
+
+**Order of work and exit criteria**
+
+1. **Stabilize the native agent and transport handoff.** The resident NovaBoot
+   agent must coexist with the game's own RFU and Multi-Play sessions. The
+   wired acceptance sequence is: agent owns an idle port; the game's
+   `OpenLink` yields ownership and restores the game's serial callback;
+   game-owned transfers proceed without agent interference; `CloseLink`
+   restores agent ownership and transfers resume. Assert callback ownership,
+   transfer counters, no duplicate/lost words and no mailbox overflow.
+   Exercise RFU/Wireless ownership as a separate mode; wired coverage does
+   not imply RFU coverage.
+2. **Complete the two-player Cable Club paths first.** Bring the current
+   experiments into the native-agent/board path. First complete a real trade
+   and verify both parties' Pokémon, held items, trade evolutions and saves.
+   Then complete a single battle, verify matching battle state and result,
+   and return both games to play. A handshake, battle callback or menu entry
+   is not completion.
+3. **Expand battle coverage only after the two-player gate.** Complete
+   two-player Double Battles, then four-player Multi Battles, including team
+   exchange, battle completion and consistent return to play.
+4. **Implement record mixing.** Exercise the original transfer and save
+   update code with 2–4 peers; compare the resulting records and side effects.
+5. **Implement cooperative activities.** Berry Crush, Pokéblock blending,
+   Link Contests and every Emerald Wireless Club minigame, retaining their
+   native game logic and required player counts.
+6. **Complete Union Room social features.** Presence is already demonstrated
+   in RFU emulation; finish greetings/Trainer Cards, chat, requests, and
+   their associated UI and session lifecycle.
+7. **Expand compatibility.** After Emerald parity, validate Ruby/Sapphire and
+   FireRed/LeafGreen separately against their actual feature matrices. Do not
+   infer support from Emerald or share symbol maps across revisions.
+
+Keep the existing crowd, GB-Link and other broad regressions as regression
+coverage, but do not prioritize new MMO scale/features while the native
+handoff and original Emerald activities remain incomplete. Each feature needs
+a repeatable multi-core mGBA regression against the exact game build, then
+board-through-QEMU integration where the transport is involved, then physical
+GBA/adapter testing for timing and RF behavior. A feature is not "parity"
+merely because a menu opens, peers are discovered, or a protocol handshake
+succeeds: the complete activity and its persistent effects must be checked.
+
+**Current gap assessment (20 December 2026)**
+
+- Demonstrated: two-player Emerald Wireless Union Room discovery and avatar
+  rendering; four-player Multi-Play link-player exchange; four-player shared
+  overworld movement, map transitions and player-to-player dialog.
+- Partial: the native-agent shared-overworld path passes the
+  multi-core mGBA and QEMU-board regression on PR #8 head
+  `3b03a3a0bfc310f236c88107de4b23fd56377666`, including player discovery,
+  movement/collision, map transitions, delivery and serial-port ownership
+  handoff. This validates the tested overworld/transport path, not full
+  multiplayer feature parity. A two-player battle experiment exists in
+  `test/mgba/overworld_sync.py`; it is not yet an accepted native-agent
+  parity test. The latest push and PR diagnostics
+  ([50751599728](https://github.com/HelaFaye/gbagate/actions/runs/50751599728),
+  [50751608793](https://github.com/HelaFaye/gbagate/actions/runs/50751608793))
+  now get past the held-key callback: both games clear
+  `gLinkCallback` and schedule `Task_StartWiredCableClubBattle` (task 4,
+  state 1). The close-link sequence nevertheless ends in
+  `CB2_PrintErrorMessage` on both games before `BattleMainCB2`; neither
+  enters the battle. Both have `gBattleTypeFlags=0x0A`, but the link state
+  has been cleared by the timeout. The new read-only samples of
+  `gLinkErrorOccurred`, `sLinkErrorBuffer.status`, error-queue counts and
+  last send/receive queue counts all remain zero, while the cable-transfer
+  count stops at 1161. These observations do not identify the cause. The
+  wired-battle diagnostic remains non-blocking and is not a parity pass.
+- Not yet demonstrated end-to-end: completed trade, double battle,
+  four-player Multi Battle, record mixing, Berry Crush, Pokéblock blending,
+  Link Contest, Wireless minigames, and complete Union Room social actions.
+- Explicitly deferred: persistent MMO progression, custom maps, large-scale
+  crowd features, cross-title shared instances and new server-owned gameplay.
+
+The source references for the baseline are the
+[Emerald instruction manual, transmission compatibility chart](https://www.videogamemanual.com/gba/Pokemon%20-%20Emerald%20Version%20%28USA%29.pdf#page=76)
+and the [Generation III Cable Club feature summary](https://bulbapedia.bulbagarden.net/wiki/Pok%C3%A9mon_Cable_Club).
+The manual is authoritative for the Emerald player-count/transport matrix;
+the latter is a secondary feature description.
+
+## mGBA source and patch ownership
+
+All changes to mGBA emulator/library source code for this workstream belong
+in [`HelaFaye/mgbAI`](https://github.com/HelaFaye/mgbAI), the maintained fork
+of [`mgba-emu/mgba`](https://github.com/mgba-emu/mgba). This includes GBA
+SIO/link behavior, core timing, scheduler behavior, and internal APIs needed
+for validated link tests. GBAGate contains the adapter, test harnesses,
+ctypes shims and CI orchestration; it must consume a pinned mgbAI commit
+rather than grow a parallel mGBA patch set.
+
+At inspection, mgbAI `master` was
+`9d543a9851353771c5d8d8a54857d71fb0d9f67d`; upstream mGBA `master` was
+`e86d28f1387a6b68c49a255e1b3edf56d9469b26`. The fork is two commits ahead
+of upstream, with fork-only changes limited to contribution documentation.
+However, current `master` is 60 commits ahead of the GBAGate-tested source pin
+`d58ea8a86f30598fbf3958585de3d33028535072`. Those intervening commits include
+mGBA core fixes across GBA BIOS/DMA/serialization, ARM, GB, video, scripting
+and utility code; the changed-file comparison identifies no GBA SIO
+implementation file. The older pin remains intentional for this qualification
+pass. Review and test the newer baseline independently before advancing it.
+
+The CI mGBA configure/build now produces both `mgba-headless` and the shared
+`libmgba` from that exact pinned source. It installs the matching headers
+and generated `mgba/flags.h`, then links both native ctypes shims against
+that same install and verifies the actual runtime library path. The CMake
+Release flags omit `-DNDEBUG` to preserve the internal structure layout
+expected by `mgba_multi.c`. Local `make mgba-shim` still defaults to the
+system library; set `MGBA_CPPFLAGS`, `MGBA_LDFLAGS` and `MGBA_LIBS` to
+select an explicitly matched fork build. Native-shim and headless CI results
+now use the same pinned source; neither qualifies the 60-commit-newer
+`mgbAI/master` until that revision is promoted and tested.
+
+## Independent GBA accuracy cross-check: SkAIEmu
+
+SkAIEmu is an additional single-console reference for GBA CPU, PPU, memory,
+I/O and timing observations. It is not currently a link-cable emulator and
+does not replace the multi-core mGBA tests in this document.
+
+The maintained fork is
+[`HelaFaye/SkAIEmu` `dev` at `c993e1f3fd0bcea09fd53106eb174ac51be24f26`](https://github.com/HelaFaye/SkAIEmu/tree/c993e1f3fd0bcea09fd53106eb174ac51be24f26),
+renamed from `HelaFaye/SkyEmu`. At this revision, in
+`src/gba.h:2671-2696`, `gba_tick_sio()` is explicitly marked as a stub. It
+counts down a simplified transfer and can raise the serial IRQ, but it does
+not exchange serial data between emulator instances or implement GBA
+Multi-Player bus behavior. The upstream
+[Link Cable Emulation request](https://github.com/skylersaleh/SkyEmu/issues/44)
+remains open. Do not use this revision to qualify Emerald cable trades,
+battles, link-player exchange, four-player sessions, serial IRQ behavior or
+physical cable timing.
+
+The first CI attempt did not reach the smoke test: its SkAIEmu compile failed
+because the CI configure explicitly disabled RetroAchievements, which also
+removed `SE_RC_BUFFER_SIZE` and atlas declarations still consumed by
+`main.c` through `retro_achievements.h`. The SkAIEmu build step is
+non-blocking, so GitHub displayed a successful step conclusion while the
+actual step outcome was failure; the dependent smoke test was correctly
+skipped. CI now keeps the project's default RetroAchievements-enabled
+configuration. No SkAIEmu smoke pass is claimed until a subsequent run
+actually executes the HTTP checks.
+
+SkAIEmu's documented headless HTTP control API can load a ROM, step a
+controlled number of frames, read memory, accept inputs and return a
+screenshot. The optional GBAGate CI prototype builds the pinned fork revision
+and uses the generated Emerald ROM for a smoke test: verify the ROM header
+through emulated memory, step 600 frames, and capture a 240x160 screenshot.
+The test is non-blocking and uploads only logs/status/screenshot diagnostics.
+It does not upload the generated ROM, save data or emulator binary.
+
+**Security constraint:** SkAIEmu's current HTTP control server binds to
+`0.0.0.0` and has no authentication. Run it only inside the disposable
+GitHub Actions runner used by this smoke test; never expose it as a network
+service or reuse it in a shared environment.
+
+SkAIEmu's published accuracy comparison reports promising GBA CPU/PPU/timing
+results, but those claims are not a substitute for our own repeatable
+comparison against the pinned mGBA source build and, where relevant, physical
+GBA observations. Start with stable behavioral checkpoints; do not require
+exact pixel equality where emulator rendering pipelines differ. Keep mGBA as
+the multi-core cable/link authority until SkAIEmu's serial bus, clocking,
+master/slave behavior, interrupt delivery and multi-instance synchronization
+are implemented and independently validated.
+
 ## 1. The agent inside a running game
 
 The standalone memory agent still runs by itself when sent with no
@@ -234,6 +427,14 @@ cable, as GBATEK gives it:
 - every unit's SIOMLT_SEND latched in turn;
 - SIOMULTI0-3 the same on all at the end;
 - mGBA's cycle counts per transfer.
+
+For live diagnostics, set `GBAGATE_MGBA_TRACE=1`. The native harness then
+prints an aggregate heartbeat from the shared timing barrier every 16,384
+quanta (about one emulated second): all four frame counters, cumulative and
+per-interval cable transfers, the shared quantum and its delta, and elapsed
+wall time. Because the record is emitted while the cores are still running,
+it remains visible during a long `m_run()` rather than only after its worker
+threads have joined. Initialization traces remain available as well.
 
 Four new games, each with its own trainer, call the game's own `OpenLink()`.
 Every game sees four players, and only the parent is master. After the
@@ -848,6 +1049,16 @@ profile: every message held back a random time, in order as a stream,
 sometimes behind a stall. CI's `mmo-crowd` job runs N = 60 to 8,000 under
 each, fails on any wrong view, position or answer, and writes the table of
 where it gave first as the job summary.
+
+The stress runner also emits live progress at startup and once per simulated
+second: the server-observed active population (`active/target`), split into
+crowd players and board clients, how many boards have completed the welcome
+exchange, the run's latency profile, walking or settling phase, simulated
+frame/time and elapsed wall time. CI runs the command with unbuffered Python,
+so these lines stream into the Actions log and the retained `mmo-crowd.log`
+artifact rather than appearing only after a case finishes. The population
+count is from this synthetic test server's current player state, not a
+production service or a live endpoint.
 
 | profile | each message | stalls |
 |---|---|---|
@@ -1483,3 +1694,15 @@ Focused end-to-end checks:
 python3 -I qemu/test_gblink_mmo_gateway.py
 make gblink-mmo-test
 ```
+
+### CI API and harness follow-up (20 December 2026)
+
+The first CI run that installed the exact pinned `mgbAI` library and headers then failed to compile the GBAGate-native shims: they still targeted the older SIO callback/register names and `mCore` register API. This did not fail the mGBA source build; the `ldd` linkage check and native NovaBoot test were never reached. The correct boundary remains GBAGate shims/adapters here, emulator source changes in `HelaFaye/mgbAI`. The shims now target the pinned `GBA_REG_*` / `GBA_SIO_*` names, `GBASIODriver` callback contract, `mColor` framebuffer type and current register callbacks. CI must still verify compile and runtime behavior before any pass is claimed.
+
+The same CI attempt exposed two independent harness issues. SkAIEmu's `/read_byte` header response carries a trailing NUL, which the HTTP smoke check now removes before comparing the 16-byte header; the smoke remains an optional non-blocking single-console diagnostic and its actual outcome is recorded in the summary. The Celio compatibility suite now patches only the generated server bundles to accept `CELIO_PORT`, allocates a loopback ephemeral port once per run, and passes that port to all HTTP/WebSocket clients. No upstream Celio source is modified and the workflow no longer lowers the runner's privileged-port threshold. Both fixes still require a green run on the updated branch head.
+
+### First pinned-mGBA integration regression result (20 December 2026)
+
+CI run `50737429258` passed the exact pinned mgbAI headless build/install, Emerald ROM build, SkAIEmu build + corrected HTTP smoke, Celio compatibility, and board checks. Its native NovaBoot multi-core Emerald regression failed; dependent shared-overworld and accurate carrier-touch mGBA checks were skipped. The current result does not identify whether the native failure is in shim build/linkage, ROM/save preparation, payload boot, game state, or runtime cable/agent behavior. Keep those distinctions unresolved until the failing step's output is available.
+
+The first combined job-log response was truncated by the large Emerald asset-build output before the native step, and no native board console artifact was produced. CI now retains the Emerald build log separately and writes native-step stdout/stderr to `build/novaboot-native-ci.log`, prints its tail on failure, includes that tail in the job summary, and uploads it with `ldd` reports. The non-blocking Emerald battle diagnostic's actual outcome is recorded explicitly as well.

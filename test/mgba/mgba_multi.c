@@ -32,6 +32,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* Match the installed libmgba build: USE_DEBUGGERS changes struct mCore layout. */
 #include <mgba/flags.h>
@@ -57,7 +58,7 @@ static const int k_cycles[4][MAXC] = {     /* mGBA's GBASIOCyclesPerTransfer */
 
 struct unit {
     struct mCore *core;
-    color_t fb[W * H];
+    mColor fb[W * H];
     pthread_t thread;
     int frames;
     struct mTimingEvent ev;
@@ -68,6 +69,8 @@ struct unit {
 static struct unit U[MAXC];
 static int N;
 static bool g_bus;
+/* IRQs are scheduled by their owning cores after the shared timing barrier. */
+static uint32_t g_irq_pending;
 
 /* the barrier */
 static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
@@ -86,15 +89,67 @@ static uint16_t g_trace[TRACE_MAX][MAXC];   /* every transfer's four words, in o
 static uint32_t g_trace_q[TRACE_MAX];       /* ... and the quantum each one started in */
 static uint32_t g_quantum, g_start_q;
 
+/* 16,384 x 1,024 cycles = 16,777,216 cycles, one nominal GBA second. */
+#define PROGRESS_INTERVAL_QUANTA 16384u
+/* Aggregate progress is sampled while every active core is parked at the barrier. */
+static uint32_t g_progress_last_transfers, g_progress_last_quantum;
+static struct timespec g_progress_started;
+static bool g_progress_started_valid, g_progress_enabled;
+
 static void quiet(struct mLogger *l, int c, enum mLogLevel lv, const char *f, va_list a) {
     (void)l; (void)c; (void)lv; (void)f; (void)a;
 }
 static struct mLogger g_log = { .log = quiet };
 
+static void multi_trace(const char *stage, int core) {
+    if (!getenv("GBAGATE_MGBA_TRACE")) return;
+    fprintf(stderr, "[mgba-multi] %s (core %d)\n", stage, core);
+    fflush(stderr);
+}
+
 static struct GBA *gba(int i) { return (struct GBA *)U[i].core->board; }
 static uint8_t g_plugged = 0xF;           /* the cores on the shared cable (m_bus_plug) */
 static bool on_cable(int i) { return (g_plugged >> i) & 1; }
-static bool in_multi(int i) { return gba(i)->sio.mode == SIO_MULTI; }
+static bool in_multi(int i) { return gba(i)->sio.mode == GBA_SIO_MULTI; }
+
+/* Called with g_mx held, after every active core reaches the same quantum. */
+static void multi_progress(void) {
+    if (!g_progress_enabled) return;
+
+    const uint32_t quantum_delta = g_quantum - g_progress_last_quantum;
+    if (quantum_delta < PROGRESS_INTERVAL_QUANTA) return;
+
+    const uint32_t transfer_delta = g_transfers - g_progress_last_transfers;
+    g_progress_last_transfers = g_transfers;
+    g_progress_last_quantum = g_quantum;
+
+    unsigned plugged = 0, multi = 0;
+    for (int i = 0; i < N; i++) {
+        if (on_cable(i)) plugged++;
+        if (in_multi(i)) multi++;
+    }
+
+    struct timespec now;
+    double wall = 0.0;
+    const bool have_wall = g_progress_started_valid &&
+        clock_gettime(CLOCK_MONOTONIC, &now) == 0;
+    if (have_wall) {
+        wall = (double)(now.tv_sec - g_progress_started.tv_sec) +
+            (double)(now.tv_nsec - g_progress_started.tv_nsec) / 1000000000.0;
+    }
+
+    fprintf(stderr,
+        "[mgba-multi] progress cores=%d cable=%u/%d multi=%u/%d frame=[",
+        N, plugged, N, multi, N);
+    for (int i = 0; i < N; i++)
+        fprintf(stderr, "%s%u", i ? "," : "", U[i].core->frameCounter(U[i].core));
+    fprintf(stderr,
+        "] transfers=%u (+%u) quantum=%u (+%u)",
+        g_transfers, transfer_delta, g_quantum, quantum_delta);
+    if (have_wall) fprintf(stderr, " wall=%.2fs\n", wall);
+    else fprintf(stderr, " wall=unavailable\n");
+    fflush(stderr);
+}
 
 /* Bring every unit's SI/SD bits up to date, start or finish a transfer.
  * Called with every core parked. */
@@ -113,13 +168,13 @@ static void bus_step(void) {
         for (int i = 0; i < N; i++) {
             const bool here = on_cable(i) && in_multi(i);
             if (here) units++;
-            g_words[i] = here ? gba(i)->memory.io[REG_SIOMLT_SEND >> 1] : 0xFFFF;
+            g_words[i] = here ? gba(i)->memory.io[GBA_REG_SIOMLT_SEND >> 1] : 0xFFFF;
         }
         for (int i = N; i < MAXC; i++) g_words[i] = 0xFFFF;
         for (int i = 0; i < N; i++) {
             if (!on_cable(i) || !in_multi(i)) continue;
             gba(i)->sio.siocnt |= 0x0080;
-            for (int k = 0; k < MAXC; k++) gba(i)->memory.io[(REG_SIOMULTI0 >> 1) + k] = 0xFFFF;
+            for (int k = 0; k < MAXC; k++) gba(i)->memory.io[(GBA_REG_SIOMULTI0 >> 1) + k] = 0xFFFF;
         }
         g_busy = true;
         g_start_q = g_quantum;
@@ -135,9 +190,9 @@ static void bus_step(void) {
         for (int i = 0; i < N; i++) {
             if (!on_cable(i) || !in_multi(i)) continue;
             struct GBA *g = gba(i);
-            for (int k = 0; k < MAXC; k++) g->memory.io[(REG_SIOMULTI0 >> 1) + k] = g_words[k];
+            for (int k = 0; k < MAXC; k++) g->memory.io[(GBA_REG_SIOMULTI0 >> 1) + k] = g_words[k];
             g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (i << 4));
-            if (g->sio.siocnt & 0x4000) GBARaiseIRQ(g, GBA_IRQ_SIO, 0);
+            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << i;
         }
     }
 }
@@ -175,17 +230,17 @@ static void relay_cable(int i) {
         uint16_t out[MAXC];
         mp_tx(&R[i], out);
         for (int s = 0; s < MAXC; s++) k->words[s] = out[s];
-        k->words[i] = g->memory.io[REG_SIOMLT_SEND >> 1];
+        k->words[i] = g->memory.io[GBA_REG_SIOMLT_SEND >> 1];
         g->sio.siocnt |= 0x0080;
-        for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = 0xFFFF;
+        for (int s = 0; s < MAXC; s++) g->memory.io[(GBA_REG_SIOMULTI0 >> 1) + s] = 0xFFFF;
         k->busy = true;
         k->quanta_left = (k_cycles[g->sio.siocnt & 3][N - 1] + QUANTUM - 1) / QUANTUM;
         if (i == 0) g_start_q = g_quantum;
     } else if (k->busy && --k->quanta_left <= 0) {
         k->busy = false;
-        for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = k->words[s];
+        for (int s = 0; s < MAXC; s++) g->memory.io[(GBA_REG_SIOMULTI0 >> 1) + s] = k->words[s];
         g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (i << 4));
-        if (g->sio.siocnt & 0x4000) GBARaiseIRQ(g, GBA_IRQ_SIO, 0);
+        if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << i;
         mp_done(&R[i], k->words);
         k->transfers++;
         if (i == 0) {
@@ -331,11 +386,11 @@ static void board_cable(struct board *b) {
         mp_link_next(b->link, out, &gap_us);
         b->gap_us = gap_us;
         for (int s = 0; s < MAXC; s++) k->words[s] = s < b->layout.players ? out[s] : 0xFFFF;
-        for (int p = 0; p < b->ncores; p++) k->words[slot_of(b, p + 1)] = gba(b->core[p])->memory.io[REG_SIOMLT_SEND >> 1];
+        for (int p = 0; p < b->ncores; p++) k->words[slot_of(b, p + 1)] = gba(b->core[p])->memory.io[GBA_REG_SIOMLT_SEND >> 1];
         for (int p = 0; p < b->ncores; p++) {
             struct GBA *g = gba(b->core[p]);
             g->sio.siocnt |= 0x0080;
-            for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = 0xFFFF;
+            for (int s = 0; s < MAXC; s++) g->memory.io[(GBA_REG_SIOMULTI0 >> 1) + s] = 0xFFFF;
         }
         k->busy = true;
         const int baud = gba(b->core[0])->sio.siocnt & 3;
@@ -344,9 +399,9 @@ static void board_cable(struct board *b) {
         k->busy = false;
         for (int p = 0; p < b->ncores; p++) {
             struct GBA *g = gba(b->core[p]);
-            for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = k->words[s];
+            for (int s = 0; s < MAXC; s++) g->memory.io[(GBA_REG_SIOMULTI0 >> 1) + s] = k->words[s];
             g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (slot_of(b, p + 1) << 4));
-            if (g->sio.siocnt & 0x4000) GBARaiseIRQ(g, GBA_IRQ_SIO, 0);
+            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << b->core[p];
         }
         mp_link_done(b->link, k->words);
         k->transfers++;
@@ -403,21 +458,21 @@ static void ext_cable(int i) {
     if (!k->busy && g_ext_clock && g_quantum >= k->next_q) {
         k->next_q = g_quantum + g_ext_gap_q;
         if (!multi) { g_ext_absent[i]++; k->transfers++; return; }
-        const uint16_t mine = g->memory.io[REG_SIOMLT_SEND >> 1];
+        const uint16_t mine = g->memory.io[GBA_REG_SIOMLT_SEND >> 1];
         k->words[0] = g_ext_next[i];
         g_ext_next[i] = g_ext_cb(i, mine);
         k->words[1] = mine;
         k->words[2] = k->words[3] = 0xFFFF;
         g->sio.siocnt |= 0x0080;
-        for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = 0xFFFF;
+        for (int s = 0; s < MAXC; s++) g->memory.io[(GBA_REG_SIOMULTI0 >> 1) + s] = 0xFFFF;
         k->busy = true;
         k->quanta_left = (k_cycles[3][1] + QUANTUM - 1) / QUANTUM;
     } else if (k->busy && --k->quanta_left <= 0) {
         k->busy = false;
         if (in_multi(i)) {
-            for (int s = 0; s < MAXC; s++) g->memory.io[(REG_SIOMULTI0 >> 1) + s] = k->words[s];
+            for (int s = 0; s < MAXC; s++) g->memory.io[(GBA_REG_SIOMULTI0 >> 1) + s] = k->words[s];
             g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (1 << 4));
-            if (g->sio.siocnt & 0x4000) GBARaiseIRQ(g, GBA_IRQ_SIO, 0);
+            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << i;
         }
         k->transfers++;
     }
@@ -438,6 +493,7 @@ static void arrive(bool leaving) {
             else if (g_boards) boards_step();
             else if (g_relay) relay_step();
             else bus_step();
+            multi_progress();
         }
         g_arrived = 0;
         g_gen++;
@@ -453,34 +509,82 @@ static void quantum_cb(struct mTiming *t, void *ctx, uint32_t late) {
     struct unit *u = ctx;
     mTimingSchedule(t, &u->ev, QUANTUM - (int32_t)late);
     arrive(false);
+    pthread_mutex_lock(&g_mx);
+    const bool raise_irq = (g_irq_pending & (1u << u->idx)) != 0;
+    g_irq_pending &= ~(1u << u->idx);
+    pthread_mutex_unlock(&g_mx);
+    if (raise_irq) GBARaiseIRQ(gba(u->idx), GBA_IRQ_SIO, 0);
 }
 
 /* SIOCNT writes in Multi-Player mode. The parent's Start asks for a
  * transfer; on a child, Start is read-only. Busy reads back set while the
  * cable is busy. */
-static uint16_t multi_write(struct GBASIODriver *d, uint32_t address, uint16_t value) {
+static bool multi_handles_mode(struct GBASIODriver *d, enum GBASIOMode mode) {
+    (void)d;
+    return mode == GBA_SIO_MULTI;
+}
+static int multi_device_id(struct GBASIODriver *d) {
     struct unit *u = (struct unit *)((char *)d - offsetof(struct unit, drv));
-    if (address != REG_SIOCNT) return value;
+    int id = u->idx;
     pthread_mutex_lock(&g_mx);
-    const uint16_t keep = gba(u->idx)->sio.siocnt & (0x0004 | 0x0008 | 0x0030);
+    if (g_ext) {
+        id = 1;                                  /* an external parent clocks each core */
+    } else if (g_boards) {
+        const struct board *b = &BD[g_core_board[u->idx]];
+        id = b->bus_on ? slot_of(b, g_core_port[u->idx]) : g_core_port[u->idx] - 1;
+    }
+    pthread_mutex_unlock(&g_mx);
+    return id;
+}
+static int multi_connected_devices(struct GBASIODriver *d) {
+    struct unit *u = (struct unit *)((char *)d - offsetof(struct unit, drv));
+    int connected = 0;
+    pthread_mutex_lock(&g_mx);
+    if (g_ext || g_relay) {
+        connected = 1;                           /* synthetic/external peers */
+    } else if (g_boards) {
+        const struct board *b = &BD[g_core_board[u->idx]];
+        connected = b->bus_on ? (int)b->layout.players - 1 : b->ncores - 1;
+    } else {
+        for (int i = 0; i < N; i++) {
+            if (i != u->idx && on_cable(i)) connected++;
+        }
+    }
+    pthread_mutex_unlock(&g_mx);
+    return connected;
+}
+static bool multi_start(struct GBASIODriver *d) {
+    struct unit *u = (struct unit *)((char *)d - offsetof(struct unit, drv));
+    pthread_mutex_lock(&g_mx);
+    if (g_boards) {
+        struct board *b = &BD[g_core_board[u->idx]];
+        if (b->bus_on && b->layout.first == 0 && g_core_port[u->idx] == 1) b->k.start_req = true;
+    } else if (g_relay) {
+        if (u->idx == 0) K[u->idx].start_req = true;
+    } else if (!g_ext && u->idx == 0) {
+        g_start_req = true;
+    }
+    pthread_mutex_unlock(&g_mx);
+    return false;                                /* the shared simulation clocks/completes it */
+}
+static uint16_t multi_write_siocnt(struct GBASIODriver *d, uint16_t value) {
+    struct unit *u = (struct unit *)((char *)d - offsetof(struct unit, drv));
+    pthread_mutex_lock(&g_mx);
     bool busy;
     if (g_ext) {
-        busy = KX[u->idx].busy;                /* a child: Start is the parent's */
+        busy = KX[u->idx].busy;                   /* a child: Start is the external parent's */
     } else if (g_boards) {
         struct board *b = &BD[g_core_board[u->idx]];
         struct cable *k = &b->k;
         const bool parent = b->bus_on && b->layout.first == 0 && g_core_port[u->idx] == 1;
-        if (parent && (value & 0x0080) && !k->busy) k->start_req = true;
         busy = k->busy || (parent && k->start_req);
     } else if (g_relay) {
         struct cable *k = &K[u->idx];
-        if (u->idx == 0 && (value & 0x0080) && !k->busy) k->start_req = true;
         busy = k->busy || (u->idx == 0 && k->start_req);
     } else {
-        if (u->idx == 0 && (value & 0x0080) && !g_busy) g_start_req = true;
         busy = g_busy || (u->idx == 0 && g_start_req);
     }
-    value = (uint16_t)((value & ~(0x0080 | 0x000C | 0x0030)) | keep | (busy ? 0x0080 : 0));
+    value = (uint16_t)((value & ~0x0080) | (busy ? 0x0080 : 0));
     pthread_mutex_unlock(&g_mx);
     return value;
 }
@@ -493,30 +597,63 @@ static void *run_thread(void *arg) {
 }
 
 int m_open(int n, const char *rom) {
+    multi_trace("m_open entered", -1);
     mLogSetDefaultLogger(&g_log);
     if (n < 1 || n > MAXC) return -1;
     N = n;
     for (int i = 0; i < n; i++) {
         struct unit *u = &U[i];
         u->idx = i;
+        multi_trace("before GBACoreCreate", i);
         u->core = GBACoreCreate();
-        if (!u->core || !u->core->init(u->core)) return -2;
+        if (!u->core) {
+            multi_trace("GBACoreCreate returned NULL", i);
+            return -2;
+        }
+        multi_trace("GBACoreCreate returned", i);
+        if (!u->core->init) {
+            multi_trace("core init callback is NULL", i);
+            return -2;
+        }
+        multi_trace("before core init callback", i);
+        if (!u->core->init(u->core)) {
+            multi_trace("core init callback returned false", i);
+            return -2;
+        }
+        multi_trace("core init callback returned", i);
         mCoreInitConfig(u->core, NULL);
+        multi_trace("mCoreInitConfig returned", i);
         u->core->setVideoBuffer(u->core, u->fb, W);
-        if (!mCoreLoadFile(u->core, rom)) return -3;
+        multi_trace("setVideoBuffer returned", i);
+        if (!mCoreLoadFile(u->core, rom)) {
+            multi_trace("mCoreLoadFile returned false", i);
+            return -3;
+        }
+        multi_trace("mCoreLoadFile returned", i);
         u->core->reset(u->core);
+        multi_trace("reset returned", i);
     }
+    g_progress_enabled = getenv("GBAGATE_MGBA_TRACE") != NULL;
+    g_progress_last_transfers = g_transfers;
+    g_progress_last_quantum = g_quantum;
+    g_progress_started_valid = clock_gettime(CLOCK_MONOTONIC, &g_progress_started) == 0;
+    multi_trace("m_open completed", -1);
     return 0;
 }
 
 /* Plug the cable in (after any state loads: a load rebuilds the timing
  * queue). */
 void m_bus_attach(void) {
+    g_irq_pending = 0;
     for (int i = 0; i < N; i++) {
         struct unit *u = &U[i];
         memset(&u->drv, 0, sizeof u->drv);
-        u->drv.writeRegister = multi_write;
-        GBASIOSetDriver(&gba(i)->sio, &u->drv, SIO_MULTI);
+        u->drv.handlesMode = multi_handles_mode;
+        u->drv.deviceId = multi_device_id;
+        u->drv.connectedDevices = multi_connected_devices;
+        u->drv.start = multi_start;
+        u->drv.writeSIOCNT = multi_write_siocnt;
+        GBASIOSetDriver(&gba(i)->sio, &u->drv);
         u->ev = (struct mTimingEvent){ .context = u, .callback = quantum_cb, .name = "multi quantum", .priority = 0x90 };
         mTimingDeschedule(&gba(i)->timing, &u->ev);
         mTimingSchedule(&gba(i)->timing, &u->ev, QUANTUM);
@@ -548,11 +685,14 @@ uint32_t m_frame(int i) { return U[i].core->frameCounter(U[i].core); }
  * the BIOS post-multiboot entry while keeping its Emerald cartridge loaded. */
 int m_get_reg(int i, const char *name, uint32_t *out) {
     struct mCore *core = U[i].core;
-    return core->readRegister && core->readRegister(core, name, out) ? 0 : -1;
+    int32_t value = 0;
+    if (!core->readRegister || !core->readRegister(core, name, &value)) return -1;
+    *out = (uint32_t)value;
+    return 0;
 }
 int m_set_reg(int i, const char *name, uint32_t value) {
     struct mCore *core = U[i].core;
-    return core->writeRegister && core->writeRegister(core, name, &value) ? 0 : -1;
+    return core->writeRegister && core->writeRegister(core, name, (int32_t)value) ? 0 : -1;
 }
 size_t m_savedata_get(int i, uint8_t *out, size_t cap) {
     void *copy = NULL;
@@ -567,7 +707,7 @@ int m_savedata_put(int i, const uint8_t *data, size_t n) {
 
 void m_screen(int i, uint8_t *rgb) {
     for (int p = 0; p < W * H; p++) {
-        color_t c = U[i].fb[p];
+        mColor c = U[i].fb[p];
         rgb[p * 3] = (uint8_t)c; rgb[p * 3 + 1] = (uint8_t)(c >> 8); rgb[p * 3 + 2] = (uint8_t)(c >> 16);
     }
 }

@@ -222,7 +222,7 @@ export async function playSession(devA, devB, { budgetMs = 25000, leave = true, 
   return r;
 }
 
-const URL_ = 'ws://127.0.0.1:443/socket.io/?EIO=4&transport=websocket';
+const URL_ = `ws://127.0.0.1:${process.env.CELIO_PORT ?? 443}/socket.io/?EIO=4&transport=websocket`;
 
 export async function runPair(serverJs, { lat = {}, budgetMs = 25000, seed = 1, leave = true } = {}) {
   const log = [];

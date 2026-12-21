@@ -148,6 +148,16 @@ fi
     || { echo "Celio-Server with backport/Celio-Link-Server: its own tests or type-check FAILED"; exit 1; }
 node "$HERE/build.mjs" "$BUILD" "$SRC/gblink-netplay-bridge" "$SRC/Celio-Client" "$SRC/Celio-Server" "$PATCHED"
 
+if [ -z "${CELIO_PORT:-}" ]; then
+    CELIO_PORT="$(node -e 'const net=require("node:net"); const server=net.createServer(); server.listen(0,"127.0.0.1",()=>{const port=server.address().port; server.close(()=>console.log(port));});')"
+fi
+case "$CELIO_PORT" in
+    ''|*[!0-9]*) echo "invalid CELIO_PORT: $CELIO_PORT" >&2; exit 1 ;;
+esac
+export CELIO_PORT
+export CELIO_URL="${CELIO_URL:-http://127.0.0.1:$CELIO_PORT}"
+echo "Celio compatibility server: $CELIO_URL"
+
 fail=0
 for t in "$HERE"/test_*.mjs; do
     if ! node "$t" "$BUILD"; then fail=1; fi
