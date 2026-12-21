@@ -275,7 +275,7 @@ def main(rom, out):
         check("trade lifecycle symbols available", False)
         return 1
 
-    seen_trade = False
+    seen_trade = [False, False]
     returned = False
     last_names = [None, None]
     for sample in range(3600):  # 18,000 simulated frames, including save completion
@@ -285,9 +285,10 @@ def main(rom, out):
             print("    trade callback frame=%d %s" %
                   ((sample + 1) * 5, names))
             last_names = names
-        if any(g.c.callback2() == (link_trade | 1) for g in games):
-            seen_trade = True
-        if seen_trade and all(g.c.callback2() == (menu | 1) for g in games):
+        for i, g in enumerate(games):
+            if g.c.callback2() == (link_trade | 1):
+                seen_trade[i] = True
+        if all(seen_trade) and all(g.c.callback2() == (menu | 1) for g in games):
             returned = True
             break
         if sample and sample % 300 == 0:
@@ -295,7 +296,7 @@ def main(rom, out):
                   ((sample + 1) * 5, names, m.transfers()[0]))
 
     check("both games executed Emerald's link-trade animation and returned to the trade menu",
-          seen_trade and returned,
+          all(seen_trade) and returned,
           "seen_trade=%s returned=%s callbacks=%s" %
           (seen_trade, returned, [callback_name(g) for g in games]))
 
