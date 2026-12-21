@@ -275,6 +275,32 @@ port ownership; it does not establish multiplayer feature parity. The exact
 ROM build, mGBA runtime, board-through-QEMU integration and physical GBA
 qualification remain separate evidence levels.
 
+### Wired battle close-handshake error-buffer probe (21 December 2026)
+
+The next test run
+[50749242808](https://github.com/HelaFaye/gbagate/actions/runs/50749242808)
+confirmed the callback scheduling correction: both games reported
+`LinkCB_SendHeldKeys` before the transition, cleared `gLinkCallback`,
+created `Task_StartWiredCableClubBattle` (task ID 4, state 1), and returned
+`gMain.callback2` to `CB2_Overworld`. The earlier absent-task condition is
+resolved.
+
+The close-link transition then ended in `CB2_PrintErrorMessage` on both
+games, before `BattleMainCB2`. Both games had set link trainer battle flags
+(`gBattleTypeFlags=0x0A`), but their active link state had been cleared by
+the time the timeout snapshot ran. The current artifact does not preserve
+the original error status because `TrySetLinkErrorBuffer()` records it in
+the static `sLinkErrorBuffer` before `CloseLink()` clears live
+`gLinkStatus`.
+
+The next diagnostic adds read-only samples of `gLinkErrorOccurred`,
+`sLinkErrorBuffer.status`, the error queue counts, the last send/receive
+queue counts, task state, and callback state at several points during the
+close handshake. It is intended to distinguish hardware, checksum, queue,
+lag, and task-timing failures from the final reset link state. No game,
+serial IRQ, or cable implementation is changed by this probe. Per-run
+thread trace spam remains removed. CI verification is pending.
+
 ### Wired battle harness scheduling correction (21 December 2026)
 
 A review of the retained diagnostic artifact from PR #12 push run

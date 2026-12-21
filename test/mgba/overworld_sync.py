@@ -593,7 +593,15 @@ def link_snapshot(label, m, g):
     main_cb2 = c.r32(main + 4)
     main_cb2_name = c.name_of(main_cb2 & ~1) if main_cb2 else 'none'
     task = battle_task(g)
-    task_state, task_timer = (-1, -1) if task is None else task[1:]
+    task_id, task_state, task_timer = (-1, -1, -1) if task is None else task
+    error_buffer = c.sym.addr.get('sLinkErrorBuffer', 0)
+    error_status = c.r32(error_buffer) if error_buffer else 0
+    error_recv = c.r8(error_buffer + 4) if error_buffer else 0
+    error_send = c.r8(error_buffer + 5) if error_buffer else 0
+    error_disconnected = c.r8(error_buffer + 6) if error_buffer else 0
+    link_error = c.r8(c.sym['gLinkErrorOccurred'])
+    last_send = c.r8(c.sym['gLastSendQueueCount'])
+    last_recv = c.r8(c.sym['gLastRecvQueueCount'])
     print('    link %s player=%d frame=%d status=%08x master=%d localId=%d '
           'state=%d players=%d receivedNothing=%d serialIntr=%d hwError=%d lag=%d '
           'SIOCNT=%04x serialCB=%08x(%s) expectedSerialCB=%08x '
@@ -602,8 +610,9 @@ def link_snapshot(label, m, g):
           'intrVector=%08x expectedIntrMain=%08x CPSR=%08x irqMasked=%d '
           'intrCheck=%04x IE=%04x IF=%04x IME=%04x vsyncDisabled=%d wireless=%d '
           'vblank=%u/%u TM3=%04x:%04x remotePlayers=%d readyClose=%s '
-          'linkCallback=%08x(%s) mainCB2=%08x(%s) battleTask=%d/%d '
-          'transfers=%d last=%s' % (
+          'linkCallback=%08x(%s) mainCB2=%08x(%s) battleTask=%d:%d/%d '
+          'linkError=%d errorStatus=%08x errQueues=%d/%d disconnected=%d '
+          'lastQueues=%d/%d transfers=%d last=%s' % (
               label, g.i, m.lib.m_frame(g.i), status,
               c.r8(base), c.r8(base + 2), c.r8(base + 1), c.r8(base + 3),
               c.r8(base + 0x0C), c.r8(base + 0x0D), c.r8(base + 0x10),
@@ -613,8 +622,9 @@ def link_snapshot(label, m, g):
               intr_vector, intr_main_buffer, cpsr, irq_masked, intr_check, ie, iflag,
               ime, vsync_disabled, wireless, vblank1, vblank2, tm3low, tm3high,
               remote_players, ready, link_cb, link_cb_name, main_cb2, main_cb2_name,
-              task_state, task_timer, last[0],
-              ['%04x' % x for x in last[1]]))
+              task_id, task_state, task_timer, link_error, error_status,
+              error_recv, error_send, error_disconnected, last_send, last_recv,
+              last[0], ['%04x' % x for x in last[1]]))
 
 
 def battle(m, games, out):
@@ -678,12 +688,20 @@ def battle(m, games, out):
               (g.i, task), task is not None)
         check('player %d returned its callback2 to CB2_Overworld' % g.i,
               g.c.callback2() == (m.sym['CB2_Overworld'] | 1))
+    for g in (a, b):
+        link_snapshot('after-battle-task-injection', m, g)
     in_battle = False
-    for _ in range(600):
+    # Sample the task and link error buffer from shortly after the transition
+    # through timeout. The game's error handler preserves the original status
+    # in sLinkErrorBuffer, then CloseLink() clears the live gLinkStatus.
+    for frame_sample in range(600):
         m.run(5)
         if all(g.c.callback2() == m.sym['BattleMainCB2'] | 1 for g in (a, b)):
             in_battle = True
             break
+        if frame_sample in (0, 4, 9, 19, 39, 79, 159, 319, 599):
+            for g in (a, b):
+                link_snapshot('battle-progress-%d' % ((frame_sample + 1) * 5), m, g)
     for g in (a, b):
         link_snapshot('battle-start-' + ('ok' if in_battle else 'timeout'), m, g)
     check('both games in the battle', in_battle)
