@@ -120,6 +120,19 @@ def tap(m, keys):
     m.run(3, [0, 0])
 
 
+def run_injected(g, limit=30):
+    """Run frames until the code call_once put in gMain.callback2 has run
+    (callback2 is no longer its entry). One frame is not enough: the code
+    is injected while the game waits for VBlank, and runs in the frame
+    after; reading its results, or injecting again, before then loses them."""
+    entry = g.c.callback2()
+    for _ in range(limit):
+        g.m.run(1)
+        if g.c.callback2() != entry:
+            return
+    raise RuntimeError("player %d: the injected code did not run in %d frames" % (g.i, limit))
+
+
 def read_parties(g, restore):
     g.c.call_once(READ_PARTIES, defines={
         "OUT": hex(OUT), "RESTORE": hex(restore),
@@ -127,7 +140,7 @@ def read_parties(g, restore):
         "MON_DATA_SPECIES": MON_DATA_SPECIES,
         "MON_DATA_HELD_ITEM": MON_DATA_HELD_ITEM,
     })
-    g.m.run(1)
+    run_injected(g)
     values = [g.c.r32(OUT + 4 * i) for i in range(10)]
     player = [(values[1], values[2]), (values[3], values[4])]
     enemy = [(values[6], values[7]), (values[8], values[9])]
@@ -139,7 +152,7 @@ def add_mon(g, species, item):
     g.c.call_once(GIVE_MON, defines={
         "SPECIES": species, "ITEM": item, "RESTORE": hex(restore)
     })
-    g.m.run(1)
+    run_injected(g)
 
 
 def setup_link(m, games):
@@ -155,34 +168,23 @@ def setup_link(m, games):
     if not linked:
         return False
 
-    # The master first displays a Cable Club confirmation message. Dismissing
-    # that message moves its real task to Task_LinkupAwaitConfirmation.
-    confirm_task = None
-    for _ in range(900):
-        m.run(1)
-        confirm_task = task_named(leader, "Task_LinkupConfirmWhenReady")
-        if confirm_task:
-            break
-        if leader.c.r8(leader.c.sym["gReceivedRemoteLinkPlayers"]):
-            break
-    if confirm_task:
-        tap(m, [E.A if g.i == leader.i else 0 for g in games])
-        await_task = None
-        for _ in range(180):
-            m.run(1)
-            await_task = task_named(leader, "Task_LinkupAwaitConfirmation")
-            if await_task:
-                break
-        if await_task:
-            keys = [E.A if g.i == leader.i else 0 for g in games]
-            m.run(1, keys)
-            m.run(120, keys)
-            m.run(2, [0, 0])
+    # The leader answers the game's own prompts: first the Cable Club message
+    # (Task_LinkupConfirmWhenReady), then "Is everyone ready?"
+    # (Task_LinkupTryConfirmation). Each needs a new press of A, and the
+    # second is drawn only some 250 frames after the first is dismissed:
+    # holding A counts once, before it is there. So the leader taps A every
+    # 30 frames until both games have each other's records and the link-up
+    # has said success.
+    def linked_up():
+        return all(g.c.r8(g.c.sym["gReceivedRemoteLinkPlayers"]) and
+                   g.c.r16(g.c.sym["gSpecialVar_Result"]) == LINKUP_SUCCESS for g in games)
 
-    for _ in range(1800):
-        m.run(1)
-        if all(g.c.r8(g.c.sym["gReceivedRemoteLinkPlayers"]) for g in games):
+    for f in range(2400):
+        keys = [E.A if g.i == leader.i and f % 30 < 3 else 0 for g in games]
+        m.run(1, keys)
+        if linked_up():
             break
+    m.run(30, [0, 0])
 
     received = all(g.c.r8(g.c.sym["gReceivedRemoteLinkPlayers"]) for g in games)
     results = [g.c.r16(g.c.sym["gSpecialVar_Result"]) for g in games]
@@ -223,8 +225,14 @@ def complete_trade(m, games, slot, link_trade, menu, label):
     seen_trade = [False, False]
     returned = False
     last_names = [None, None]
+    # The evolution scene's messages ("What? CLAMPERL is evolving!", then the
+    # congratulations) each wait for A: a game in it taps A every 30 frames
+    # (B would cancel the evolution; nothing else is pressed, so the trade
+    # menu, once back, is left alone).
+    evolution = m.sym.addr.get("CB2_TradeEvolutionSceneUpdate", 0) | 1
     for sample in range(3600):  # 18,000 simulated frames, including save completion
-        m.run(5)
+        keys = [E.A if sample % 6 == 0 and g.c.callback2() == evolution else 0 for g in games]
+        m.run(5, keys)
         names = [callback_name(g) for g in games]
         if names != last_names:
             print("    %s callback frame=%d %s" %

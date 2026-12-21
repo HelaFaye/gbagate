@@ -547,9 +547,35 @@ SPECIES_NAMES = {277: 'Treecko', 280: 'Torchic'}
 
 
 def battle_mon(g, battler):
+    """(species, hp) of a battler, from gBattleMons. Only the link battle's
+    parent fills gBattleMons: the child runs controllers that apply what the
+    parent sends, and keeps its own Pokemon and its opponent's in
+    gPlayerParty and gEnemyParty (party_mon). Battler 0 is the parent's
+    Pokemon on both games; the child shows it on the opponent's side."""
     c = g.c
     b = c.sym['gBattleMons'] + BATTLE_MON * battler
     return c.r16(b), c.r16(b + 0x28)      # species, hp
+
+
+PARTY_MON = 100                           # sizeof(struct Pokemon)
+# The order of the four 12-byte substructures (Growth, Attacks, EVs, Misc),
+# by personality % 24 (pokeemerald src/pokemon.c, GetSubstruct).
+SUBSTRUCT_ORDERS = ('GAEM', 'GAME', 'GEAM', 'GEMA', 'GMAE', 'GMEA', 'AGEM', 'AGME',
+                    'AEGM', 'AEMG', 'AMGE', 'AMEG', 'EGAM', 'EGMA', 'EAGM', 'EAMG',
+                    'EMGA', 'EMAG', 'MGAE', 'MGEA', 'MAGE', 'MAEG', 'MEGA', 'MEAG')
+
+
+def party_mon(g, party, k=0):
+    """(species, hp) of party slot k ('gPlayerParty' or 'gEnemyParty'),
+    read without calling the game: the species from the box data, decrypted
+    as the game does (key personality ^ otId), the HP from the unencrypted
+    party fields."""
+    c = g.c
+    base = c.sym[party] + PARTY_MON * k
+    personality, ot_id = struct.unpack('<II', c.read(base, 8))
+    growth = SUBSTRUCT_ORDERS[personality % 24].index('G')
+    word = struct.unpack('<I', c.read(base + 0x20 + 12 * growth, 4))[0] ^ personality ^ ot_id
+    return word & 0xFFFF, c.r16(base + 0x56)
 
 
 def battle_task(g):
@@ -759,9 +785,15 @@ def battle(m, games, out):
     flags = [g.c.r32(m.sym['gBattleTypeFlags']) for g in (a, b)]
     check('... a link trainer battle on both (%s)' % [hex(f) for f in flags], all(f & 0x0A == 0x0A for f in flags))
     m.run(120)
-    ma, mb = battle_mon(a, 0), battle_mon(b, 0)
-    check('each fights the other\'s own Pokemon: %s vs %s' % (SPECIES_NAMES.get(ma[0]), SPECIES_NAMES.get(mb[0])),
-          battle_mon(a, 1)[0] == mb[0] and battle_mon(b, 1)[0] == ma[0] and {ma[0], mb[0]} == {277, 280})
+    # The parent (a) runs the battle: battler 0 its own Pokemon, battler 1 the
+    # child's. The child (b) holds the same two in its parties.
+    parent = (battle_mon(a, 0)[0], battle_mon(a, 1)[0])
+    a_own, a_enemy = party_mon(a, 'gPlayerParty')[0], party_mon(a, 'gEnemyParty')[0]
+    b_own, b_enemy = party_mon(b, 'gPlayerParty')[0], party_mon(b, 'gEnemyParty')[0]
+    check('each fights the other\'s own Pokemon: player 0 %s vs %s, player 1 %s vs %s (the parent\'s battlers %s)'
+          % (SPECIES_NAMES.get(a_own), SPECIES_NAMES.get(a_enemy), SPECIES_NAMES.get(b_own),
+             SPECIES_NAMES.get(b_enemy), [SPECIES_NAMES.get(x) for x in parent]),
+          parent == (277, 280) and (a_own, a_enemy) == (277, 280) and (b_own, b_enemy) == (280, 277))
     a.c.shot(os.path.join(out, 'overworld-battle-player0.png'))
     b.c.shot(os.path.join(out, 'overworld-battle-player1.png'))
 
@@ -771,8 +803,10 @@ def battle(m, games, out):
         if f % 20 < 3:
             keys[0] = keys[1] = E.A
         m.run(1, keys)
-        hp = (battle_mon(a, 0)[1], battle_mon(a, 1)[1])
-        hp_b = (battle_mon(b, 1)[1], battle_mon(b, 0)[1])   # the same two, as B sees them
+        # (player 0's Pokemon, player 1's), as each game holds them: from the
+        # parties, which both games update (battle_mon is the parent's only)
+        hp = (party_mon(a, 'gPlayerParty')[1], party_mon(a, 'gEnemyParty')[1])
+        hp_b = (party_mon(b, 'gEnemyParty')[1], party_mon(b, 'gPlayerParty')[1])
         if not seen_a or seen_a[-1] != hp:
             seen_a.append(hp)
         if not seen_b or seen_b[-1] != hp_b:
