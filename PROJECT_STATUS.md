@@ -15,9 +15,12 @@ while it is executing; the report no longer waits for worker threads to join.
 Initialization traces remain intact. The heartbeat is opt-in and does not
 alter normal runs when tracing is disabled.
 
-The change is committed on the existing PR #12 branch. Its CI run must be
-checked for periodic records in the native multi-core and optional wired-battle
-logs before the new reporting path is considered runtime-verified.
+Implementation: [`9595d88c8ae9b7931216981168aad1f307a92360`](https://github.com/HelaFaye/gbagate/commit/9595d88c8ae9b7931216981168aad1f307a92360)
+in `test/mgba/mgba_multi.c`. PR #12 CI run
+[`50763547184`](https://github.com/HelaFaye/gbagate/actions/runs/50763547184)
+is queued for this exact head. Check the native multi-core and optional
+wired-battle logs for periodic records before considering the new reporting
+path runtime-verified.
 
 
 ### mGBA source and patch ownership (20 December 2026)
