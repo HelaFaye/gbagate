@@ -146,8 +146,8 @@ static void multi_progress(void) {
     fprintf(stderr,
         "] transfers=%u (+%u) quantum=%u (+%u)",
         g_transfers, transfer_delta, g_quantum, quantum_delta);
-    if (have_wall) fprintf(stderr, " wall=%.2fs\\n", wall);
-    else fprintf(stderr, " wall=unavailable\\n");
+    if (have_wall) fprintf(stderr, " wall=%.2fs\n", wall);
+    else fprintf(stderr, " wall=unavailable\n");
     fflush(stderr);
 }
 
