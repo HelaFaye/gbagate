@@ -136,6 +136,21 @@ that formatter to the resolver already used for transition snapshots. The
 updated diagnostics must be rerun; these failures are explicitly not feature
 parity evidence.
 
+**Battle setup follow-up (21 December 2026).** Source review found that the
+manual two-player link setup in `overworld_sync.py --battle` exchanged link
+player records but skipped the saved-roster operation that the game's real
+`TryTradeLinkup` path performs before entering the Colosseum. The battle
+reconnect runs `Task_WaitForLinkPlayerConnection`, which validates the new
+pair against `SaveLinkPlayers` data through `DoesLinkPlayerCountMatchSaved`;
+without that saved pair, the task can call `CB2_LinkError` even when the
+serial exchange itself works. The diagnostic now calls Emerald's own
+`SaveLinkPlayers(2)` on both cores and asserts the saved count and local
+multiplayer IDs before triggering the battle task (commit
+`92900361b47dd3be4a98c2997966a5977199a2d3`). This is a narrowly scoped
+fixture correction supported by the game code; it still needs a CI rerun and
+must not be reported as a battle pass until both games enter and complete the
+battle lifecycle.
+
 **Current gap assessment (21 December 2026)**
 
 - Demonstrated: two-player Emerald Wireless Union Room discovery and avatar
