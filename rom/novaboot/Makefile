@@ -18,9 +18,9 @@ INTERWORK := -mthumb-interwork
 LIBGCC  := -lgcc
 ifeq ($(TOOLCHAIN),clang)
 CC      := clang --target=armv4t-none-eabi
-# llvm-objcopy where it is installed under that name; GitHub's runner has
-# clang and lld without it, and the GNU ARM objcopy makes the same binary.
-OBJCOPY := $(if $(shell command -v llvm-objcopy),llvm-objcopy,$(CROSS)objcopy)
+# Clang emits a normal ARM ELF. Prefer LLVM's converter when installed,
+# otherwise use the GNU ARM converter already required for the GCC build.
+OBJCOPY := $(shell if command -v llvm-objcopy >/dev/null 2>&1; then echo llvm-objcopy; else echo $(CROSS)objcopy; fi)
 LDX     := -fuse-ld=lld
 INTERWORK :=                       # clang interworks on ARMv4T by itself
 LIBGCC  :=
