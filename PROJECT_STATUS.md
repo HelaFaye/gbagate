@@ -23,6 +23,33 @@ and inspect the native multi-core and optional wired-battle logs for periodic
 records before considering the new reporting path runtime-verified.
 
 
+### Emerald Cable Club trade and battle diagnostics (21 December 2026)
+
+A separate stacked branch adds two independent gameplay investigations:
+
+- `test/mgba/cable_trade.py` creates two fresh Emerald games and drives the
+  game's own `TryTradeLinkup`, link-player/trainer-card exchange, trade menu,
+  `TradeMons`, trade-evolution and full-save flows. It trades Hoenn-Dex
+  Clamperl holding Deep Sea Tooth/Scale to require Huntail/Gorebyss evolution,
+  then trades Treecko/Torchic holding Oran/Sitrus Berries to verify ordinary
+  held-item transfer. It seeds the game's four-slot
+  `gSelectedOrderFromParty` array because a fresh save leaves that array
+  zero-initialized. This test is a new, unverified diagnostic; it does not
+  count as completed trade parity until both trades, evolutions, party results
+  and save writes pass on the pinned CI build.
+- `test/mgba/overworld_sync.py --battle` now samples one emulated frame at a
+  time through wired battle startup, recording changes in both games'
+  main/link callbacks, task state, link status, error flag and battle flags.
+  It keeps a five-second heartbeat and a full snapshot at each observed
+  transition, rather than relying only on widely spaced samples. This improves
+  failure localization; it does not fix or pass the battle path.
+
+The trade test is exposed as `make mgba-emerald-trade` and runs in the
+emulator workflow as `continue-on-error`. Its log and screenshots are uploaded
+under `emerald-cable-trade-diagnostic-<run-id>`. The battle diagnostic remains
+non-blocking too. Do not promote either diagnostic to a required parity gate
+until the exact-run logs show successful end-to-end results.
+
 ### mGBA source and patch ownership (20 December 2026)
 
 All mGBA emulator/library source patches for this workstream belong in
