@@ -331,15 +331,17 @@ carrier-touch mGBA regression completed successfully. The separate
 60–8,000-player MMO crowd jobs were still running when this status update was
 prepared; their result is not claimed here.
 
-The multi-core runner now adds an aggregate progress heartbeat after each
-60 simulated frames when `GBAGATE_MGBA_TRACE=1`. It reports core count,
-cable-connected and Multi-Play-mode counts, each core's frame counter,
+The native multi-core runner now emits an aggregate progress heartbeat
+from the shared timing barrier every 16,384 quanta (about one emulated
+second) when `GBAGATE_MGBA_TRACE=1`. The record includes core count,
+cable-connected and Multi-Play-mode counts, every core's frame counter,
 cumulative and interval cable transfers, timing quantum and interval delta,
-and elapsed wall time. The initialization and battle failure snapshots are
-preserved. The separate MMO crowd runner already reports active
-players/target, crowd and board counts, phase, simulated frames and wall
-time once per simulated second. The heartbeat change awaits CI validation
-on its own commit.
+and elapsed wall time. It is emitted during a long `m_run()`, not after all
+worker threads join. Initialization and battle failure snapshots remain
+available. The separate MMO crowd runner reports active players/target,
+crowd and board counts, phase, simulated frames and wall time once per
+simulated second. Barrier-sampled heartbeat validation is pending on the
+current PR head; see the progress note at the top of this file.
 
 ### Wired battle harness scheduling correction (21 December 2026)
 
