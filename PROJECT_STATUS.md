@@ -2,33 +2,38 @@
 
 ### NovaBoot native Emerald multi-core regression (20 December 2026)
 
-The native regression now reaches the original game's overworld through the
+The native regression reaches the original game's overworld through the
 resident NovaBoot payload and QEMU board path. On PR #8 run
 [50650452549](https://github.com/HelaFaye/gbagate/actions/runs/50650452549),
 the ABI-aligned `libmgba.so.0.10` shims restored the generated 128 KiB
-Emerald save; the native payload reported successfully and returned to the
-ROM; the test advanced both cores through the intro to the title/overworld;
-both agents claimed the serial ports; both QEMU boards booted, connected,
-and joined the server; and the two games rendered each other's players.
-Movement, simultaneous-tile collision correction, mailbox/RX-ring capacity,
-server delivery, and the game's `OpenLink` / `CloseLink` serial-port
-handoff and return all passed.
+Emerald save; the native payload reported and returned to the ROM; both games
+entered the overworld; both agents claimed their serial ports; both QEMU
+boards booted, joined the server, and rendered the other player. Movement,
+collision correction, mailbox/RX-ring capacity, server delivery and
+`OpenLink`/`CloseLink` handoff and return all passed.
 
-The only failing assertion was `no bad frame reached a native agent`:
-each agent counted exactly one malformed frame
-(`bad_frames=1`), while `rx_dropped=0`, `mailbox_overflow=0`, the
-server saw no bad frames, no words were resent, and all sent messages were
-consumed by the boards. The decoder increments `bad_frames` for three
-distinct cases: invalid header, `0xFFFF` while a frame is incomplete, or
-checksum mismatch. The original stats did not identify which case fired.
-The agent now retains per-cause counters and the last rejected word,
-decoder state, checksum/expected value, and frame number; the regression
-reports these fields without weakening the assertion. This is diagnostic
-instrumentation only; decoder behavior and the wire protocol are unchanged.
+The later malformed-frame diagnostics on PR #8 run
+[50651995888](https://github.com/HelaFaye/gbagate/actions/runs/50651995888)
+isolated one checksum mismatch per agent (no bad header, premature
+`0xFFFF`, RX drop, mailbox overflow, server-side bad frame, or resend).
+Each agent had received a type-4, two-payload-word frame and then got
+`MMO_IDLE` (`0x0000`) instead of the expected checksum
+(`0xffdd`/`0xffdc`). The board relay's `own_state()` cleared
+`out_n/out_i` on the map-change report even when a frame was already
+partially sent. The next transfer therefore inserted idle inside the frame.
 
-The next PR #8 CI run should identify whether the one-per-core event is
-initial stream noise, an interrupted frame, or an actual checksum mismatch.
-No payload or server framing change is justified until that evidence exists.
+The relay now clears the unsent old-map queue but finishes any frame already
+on the wire. The relay preserves its cumulative sent counter because the
+agent's acknowledgment is a snapshot from before its eight-word state report
+crosses the link; frames selected during that exchange remain outstanding.
+Unsent queue entries are discarded and `MMO_PLACE` remains outside the
+credit scheme. A deterministic
+`test_map_change_mid_frame` regression drives the board's eight-word
+`MMO_SPAWN` while the agent's eight-word new-map state arrives, verifies the
+old frame's checksum is preserved, checks the ack/credit reconciliation, and
+then verifies a new-map spawn. The strict bad-frame assertion remains in the
+native integration test. Changes are awaiting host and CI confirmation.
+
 PR #8 remains open and non-draft; PR #12 remains a draft stacked on the
 current PR #8 head. No platform-branch merge has been made.
 
@@ -51,22 +56,27 @@ persistent trade/save effects or matching battle results and return-to-play.
 The existing crowd, GB-Link and broad compatibility suites remain regression
 coverage, not the current feature-development priority.
 
-CI evidence at this update: PR #8 head
-`cec5269e12df749cfa6138953b9ac1bf6dd8eb85` has active pull-request run
-[50651995888](https://github.com/HelaFaye/gbagate/actions/runs/50651995888)
-and push run
-[50651989528](https://github.com/HelaFaye/gbagate/actions/runs/50651989528).
-At the latest poll, the PR run has 9 successful jobs and 3 active (emulator,
-host, crowd), with no failures. The push run has 8 successful jobs, 3
-active, and one unrelated `compat` failure caused by Celio-Server failing
-to bind port 443 (`EADDRINUSE`); the emulator and crowd jobs remain active.
-The earlier PR #12 run
-[50650555255](https://github.com/HelaFaye/gbagate/actions/runs/50650555255)
-passed its corrected wired-battle diagnostic but its subsequent native
-Emerald regression hit the same one-bad-frame-per-agent assertion as the
-earlier PR #8 run. PR #12 is now synced to the current PR #8 diagnostic head
-with an ordinary two-parent merge commit; it remains a draft. No platform
-branch merge has been made.
+Current CI evidence (20 December 2026): PR #8 head
+`3b03a3a0bfc310f236c88107de4b23fd56377666` passed both the push run
+[50655284165](https://github.com/HelaFaye/gbagate/actions/runs/50655284165)
+and pull-request run
+[50655288445](https://github.com/HelaFaye/gbagate/actions/runs/50655288445).
+Both workflows completed successfully with 12 successful jobs and the
+configured `compat-heads` job skipped. The native multi-core mGBA regression
+passed, including the no-bad-frame assertion, after the relay completed an
+in-flight MMO frame through its checksum on a map transition and preserved
+the live cumulative sent counter.
+ 
+PR #12's prior run
+[50653062366](https://github.com/HelaFaye/gbagate/actions/runs/50653062366)
+was based on the older `cec5269e12df749cfa6138953b9ac1bf6dd8eb85` head,
+before that relay fix reached PR #8. Its one-bad-frame-per-agent failure is
+therefore stale with respect to the current PR #8 head; the synchronized
+branch must be re-run before drawing conclusions about the combined state.
+The battle diagnostic remains non-blocking and unresolved, as detailed
+below. PR #12 remains a draft and is synchronized with the current PR #8
+head through an ordinary two-parent merge commit. No platform-branch merge
+has been made.
 
 ### Pokémon Gen III multiplayer feature-parity track (19 December 2026)
 
@@ -133,14 +143,20 @@ Pokemon/HP exchange occurred, and the games did not return from a battle.
 The diagnostic remains non-blocking and observational; no cable model or
 game logic was changed based on this evidence.
 
-The next diagnostic now additionally records `gIntrTable[1]` against the
-`SerialIntr` symbol, the installed IRQ vector at `0x03007ffc`, and the ARM
-CPSR IRQ-disable bit. These values distinguish a bad ROM interrupt-vector
-entry or masked CPU IRQs from the already-verified `gMain.serialCallback`
-registration and `IE`/`IME` settings. The run is observational; it does not
-change the GBA interrupt table, emulator IRQ delivery, or cable model. Keep
-the four-player overworld results separate from battle parity: they pass, but
-Cable Club battle acceptance remains open.
+The follow-up diagnostic in PR #12 run
+[50653062366](https://github.com/HelaFaye/gbagate/actions/runs/50653062366)
+also sampled `gIntrTable[1]`, the installed IRQ vector at `0x03007ffc`,
+and the ARM CPSR IRQ-disable bit. The registered handler pointer was
+`0x08000879`, matching the `SerialIntr` symbol address `0x08000878`
+with the Thumb bit set. The installed vector was `0x03002750`, matching
+`IntrMain_Buffer`; `CPSR=0x6000003f` and `irqMasked=0`. Thus the sampled
+handler, vector and CPU IRQ mask are consistent, but these observations do
+not establish delivery or service of subsequent serial IRQs. The master
+counter remained at 9 while the child reached 124 at timeout. The diagnostic
+remains observational: no interrupt table, emulator IRQ delivery or cable
+model was changed based on it. Keep the passing four-player overworld/native
+handoff results separate from battle parity: Cable Club battle acceptance
+remains open.
 
 
 

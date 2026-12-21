@@ -369,6 +369,63 @@ static void test_relay(void) {
     check("never more than the mailbox holds", a.overflow, 0);
 }
 
+/* A map-state frame can finish on the same transfer that the board is
+ * halfway through an outgoing command. The board must finish that command's
+ * checksum, then start only new-map commands; idle is not a legal substitute
+ * for the checksum in the middle of an encoded frame. */
+static void test_map_change_mid_frame(void) {
+    printf("map change during an outgoing frame\n");
+    server_t srv = {0};
+    mmo_relay_t r;
+    mmo_relay_init(&r, to_server, &srv);
+
+    agent_t a;
+    mmo_state_t town = { .group = 0, .num = 9, .x = 10, .y = 13, .facing = 1 };
+    agent_init(&a, town);
+    mn_msg_t welcome = { .type = MN_WELCOME, .pid = 0, .max = 4 };
+    mmo_relay_net(&r, &welcome);
+    run(&r, &a, 4, 8);
+    check("the agent has announced its first map", r.agent_seen, 1);
+
+    mmo_state_t old_peer = { .group = 0, .num = 9, .x = 12, .y = 13, .facing = 3 };
+    tell(&r, 1, old_peer);
+    check("old-map spawn and facing commands are queued", r.qn, 2);
+
+    mmo_state_t lab = { .group = 1, .num = 4, .x = 6, .y = 8, .facing = 1 };
+    agent_warp(&a, lab.group, lab.num, lab.x, lab.y);
+    agent_frame(&a);
+    check("new-map state is one complete frame", a.txn, 8);
+
+    uint16_t board_word = MMO_IDLE;
+    for (int i = 0; i < 7; i++) {
+        board_word = mmo_relay_word(&r, agent_word(&a));
+        agent_hear(&a, board_word);
+    }
+    check("the in-flight old-map frame is the spawn", (r.out[0] >> 4) & 0x0Fu, MMO_SPAWN);
+    check("only the old-map spawn checksum remains", r.out_n - r.out_i, 1);
+    const uint16_t expected_check = r.out[r.out_i];
+    board_word = mmo_relay_word(&r, agent_word(&a)); /* map changes on its checksum */
+    agent_hear(&a, board_word);
+    check("map change completes the in-flight checksum", board_word, expected_check);
+    check("the receiver did not see a truncated frame", a.rx.bad, 0);
+    check("the completed old-map command still has one credit", r.sent, 1);
+    check("unsent old-map commands were discarded", r.qn, 0);
+
+    agent_frame(&a);                         /* consume and ignore the stale spawn */
+    run(&r, &a, 1, 8);                       /* acknowledge that completed frame */
+    check("new-map state acknowledges the in-flight command", r.acked, 1);
+    check("no phantom command credit remains",
+          (uint16_t)((r.sent - r.acked) & 0x7FFFu), 0);
+    check("decoder remains synchronized after the warp", a.rx.bad, 0);
+
+    mmo_state_t new_peer = { .group = 1, .num = 4, .x = 5, .y = 5, .facing = 2 };
+    tell(&r, 2, new_peer);
+    run(&r, &a, 4, 8);
+    check("a new-map player is spawned after the completed stale frame",
+          fig_at(&a, 2, 5, 5, 0), 1);
+    check("the new-map frame also decodes cleanly", a.rx.bad, 0);
+}
+
 /* Many players at once, at one transfer a frame: the queue backs up, each
  * figure's steps past MMO_FOLD are folded, the queue never overflows, and
  * everything ends where the server says. */
@@ -613,6 +670,7 @@ int main(void) {
     test_link();
     test_net();
     test_relay();
+    test_map_change_mid_frame();
     test_crowd();
     test_fold();
     test_churn();

@@ -86,17 +86,19 @@ succeeds: the complete activity and its persistent effects must be checked.
 - Demonstrated: two-player Emerald Wireless Union Room discovery and avatar
   rendering; four-player Multi-Play link-player exchange; four-player shared
   overworld movement, map transitions and player-to-player dialog.
-- Partial: a native-agent shared-overworld path exists, but the documented
-  native runtime regression is still being brought into CI. A two-player
-  battle experiment exists in `test/mgba/overworld_sync.py`; it is not yet
-  an accepted native-agent parity test. The current experiment has reported
-  a stall during link-key exchange/battle startup and must be made reliable
-  before it counts. The diagnostic now records the game's link state,
-  received-nothing flag, serial interrupt counter, hardware-error/lag flags,
-  SIOCNT, active link callback and cable transfer count at several points
-  after key sending and at battle-start success/timeout. These observations
-  distinguish a game-side callback stall from a cable model that is not
-  clocking transfers; they do not change game behavior.
+- Partial: the native-agent shared-overworld path now passes the
+  multi-core mGBA and QEMU-board regression on PR #8 head
+  `3b03a3a0bfc310f236c88107de4b23fd56377666`, including player discovery,
+  movement/collision, map transitions, delivery and serial-port ownership
+  handoff. This validates the tested overworld/transport path, not full
+  multiplayer feature parity. A two-player battle experiment exists in
+  `test/mgba/overworld_sync.py`; it is not yet an accepted native-agent
+  parity test. The experiment still stalls during link-key exchange/battle
+  startup. Its diagnostic records link state, received-nothing flag, serial
+  interrupt counter, hardware-error/lag flags, SIOCNT, callback and cable
+  transfer count. Follow-up samples confirm the serial handler, installed
+  IRQ vector and unmasked CPU IRQ state, but do not explain why the master
+  stops servicing serial callbacks.
 - Not yet demonstrated end-to-end: completed trade, double battle,
   four-player Multi Battle, record mixing, Berry Crush, Pokéblock blending,
   Link Contest, Wireless minigames, and complete Union Room social actions.
@@ -233,6 +235,21 @@ animation. If the queue grows past two steps (a stall, then a burst), the
 next ones play at run speed until it catches up, and past a limit the player
 is placed directly. This is what keeps a 300 ms phone connection looking
 smooth.
+
+**Frame boundaries across map changes.** The board-to-agent stream is a
+word-at-a-time transport, but each MMO message remains atomic on the wire.
+When the agent reports a new map, the relay discards unsent commands from the
+old map and queues fresh figures for the new one. If an encoded frame has
+already begun, the relay completes its checksum before sending idle or a
+new-map command. The relay keeps its live cumulative sent counter: the agent's
+acknowledgment is sampled before its eight-word state message crosses the
+link, so other frames may start or finish while that report is in flight.
+Only selected frames increment sent; unsent queue entries are discarded, and
+`MMO_PLACE` remains outside the credit count. The agent filters stale spawns
+by map identity and clears its command mailbox on the map change. This
+prevents a map transition from inserting `MMO_IDLE` where a checksum belongs
+and desynchronizing the frame decoder. The deterministic host regression is
+`test_map_change_mid_frame` in `test/test_mmo.c`, part of `make`.
 
 **Two channels.**
 
