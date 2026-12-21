@@ -96,9 +96,13 @@ succeeds: the complete activity and its persistent effects must be checked.
   parity test. The experiment still stalls during link-key exchange/battle
   startup. Its diagnostic records link state, received-nothing flag, serial
   interrupt counter, hardware-error/lag flags, SIOCNT, callback and cable
-  transfer count. Follow-up samples confirm the serial handler, installed
-  IRQ vector and unmasked CPU IRQ state, but do not explain why the master
-  stops servicing serial callbacks.
+  transfer count. Follow-up samples confirm the serial handler, installed IRQ vector and
+  unmasked CPU IRQ state, but do not explain why the master stops servicing
+  serial callbacks. The non-blocking diagnostic now additionally samples
+  the Timer 3 handler/vector and control registers, VBlank counters, and
+  Cable Club close-link task/callback state to distinguish a missing timer
+  event from a stalled game-side close handshake. This is observational
+  instrumentation only.
 - Not yet demonstrated end-to-end: completed trade, double battle,
   four-player Multi Battle, record mixing, Berry Crush, Pokéblock blending,
   Link Contest, Wireless minigames, and complete Union Room social actions.

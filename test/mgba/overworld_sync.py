@@ -561,25 +561,53 @@ def link_snapshot(label, m, g):
     serial_intr = c.r32(intr_table + 4)
     serial_intr_expected = c.sym.addr.get('SerialIntr', 0)
     serial_intr_name = c.name_of(serial_intr & ~1) if serial_intr else 'none'
+    timer_intr = c.r32(intr_table + 8)
+    timer_intr_expected = c.sym.addr.get('Timer3Intr', 0)
+    timer_intr_name = c.name_of(timer_intr & ~1) if timer_intr else 'none'
     intr_vector = c.r32(0x03007FFC)
     intr_main_buffer = c.sym.addr.get('IntrMain_Buffer', 0)
     vsync_disabled = c.r8(c.sym['gLinkVSyncDisabled'])
     wireless = c.r8(c.sym['gWirelessCommType'])
+    vblank1 = c.r32(main + 0x20)
+    vblank2 = c.r32(main + 0x24)
+    tm3low = c.r16(0x0400010C)
+    tm3high = c.r16(0x0400010E)
+    remote_players = c.r8(c.sym['gReceivedRemoteLinkPlayers'])
+    ready = [c.r8(c.sym['gReadyToCloseLink'] + i) for i in range(4)]
+    link_cb = c.r32(c.sym['gLinkCallback'])
+    link_cb_name = c.name_of(link_cb & ~1) if link_cb else 'none'
+    main_cb2 = c.r32(main + 4)
+    main_cb2_name = c.name_of(main_cb2 & ~1) if main_cb2 else 'none'
+    task_state = task_timer = -1
+    task_fn = c.sym.addr.get('Task_StartWiredCableClubBattle', 0)
+    if task_fn:
+        tasks = c.sym['gTasks']
+        for task_id in range(16):
+            task = tasks + 40 * task_id
+            if c.r8(task + 4) and c.r32(task) == (task_fn | 1):
+                task_state = c.r16(task + 8)
+                task_timer = c.r16(task + 10)
+                break
     print('    link %s player=%d frame=%d status=%08x master=%d localId=%d '
           'state=%d players=%d receivedNothing=%d serialIntr=%d hwError=%d lag=%d '
           'SIOCNT=%04x serialCB=%08x(%s) expectedSerialCB=%08x '
           'serialHandler=%08x(%s) expectedSerialHandler=%08x '
+          'timerHandler=%08x(%s) expectedTimerHandler=%08x '
           'intrVector=%08x expectedIntrMain=%08x CPSR=%08x irqMasked=%d '
           'intrCheck=%04x IE=%04x IF=%04x IME=%04x vsyncDisabled=%d wireless=%d '
-          'callback=%08x transfers=%d last=%s' % (
+          'vblank=%u/%u TM3=%04x:%04x remotePlayers=%d readyClose=%s '
+          'linkCallback=%08x(%s) mainCB2=%08x(%s) battleTask=%d/%d '
+          'transfers=%d last=%s' % (
               label, g.i, m.lib.m_frame(g.i), status,
               c.r8(base), c.r8(base + 2), c.r8(base + 1), c.r8(base + 3),
               c.r8(base + 0x0C), c.r8(base + 0x0D), c.r8(base + 0x10),
               c.r8(base + 0x13), c.r16(0x04000128), serial_cb,
               serial_cb_name, serial_cb_expected, serial_intr, serial_intr_name,
-              serial_intr_expected, intr_vector, intr_main_buffer, cpsr,
-              irq_masked, intr_check, ie, iflag, ime, vsync_disabled, wireless,
-              c.r32(c.sym['gLinkCallback']), last[0],
+              serial_intr_expected, timer_intr, timer_intr_name, timer_intr_expected,
+              intr_vector, intr_main_buffer, cpsr, irq_masked, intr_check, ie, iflag,
+              ime, vsync_disabled, wireless, vblank1, vblank2, tm3low, tm3high,
+              remote_players, ready, link_cb, link_cb_name, main_cb2, main_cb2_name,
+              task_state, task_timer, last[0],
               ['%04x' % x for x in last[1]]))
 
 

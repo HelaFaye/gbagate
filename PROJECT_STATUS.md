@@ -160,6 +160,32 @@ remains open.
 
 
 
+
+
+### Follow-up wired battle timer/IRQ probe (20 December 2026)
+
+The synchronized PR #12 head `0e938692a2becfaba920dc759c44bde45f997624`
+passed both Actions workflows: push run
+[50707633328](https://github.com/HelaFaye/gbagate/actions/runs/50707633328)
+and pull-request run
+[50707637123](https://github.com/HelaFaye/gbagate/actions/runs/50707637123),
+with all 12 active jobs successful and the configured `compat-heads` job
+skipped. The emulator job's non-blocking wired-battle diagnostic still
+reproduces the startup stall after link-player records are exchanged. On the
+master, `serialIntrCounter` remains at 9 through the timeout; the child
+continues to receive serial callbacks. The native NovaBoot overworld and
+port-handoff regression passes separately, including its no-bad-frame check.
+
+The current observations rule out a mismatched `SerialIntr` table entry,
+wrong IRQ vector address, disabled serial/VBlank/timer3 IE bits, IME off, and
+CPSR IRQ masking. They do not yet show whether the wired master's Timer 3
+interrupt handler is installed and running, or whether its VBlank cadence
+continues during the Cable Club close-link task. The next diagnostic adds
+read-only samples of `gIntrTable[2]` versus `Timer3Intr`, Timer 3 control
+registers, `gMain.vblankCounter1/2`, the battle task state, link callback,
+and remote-player close handshake. No game code, IRQ table, emulated IRQ
+behavior, or cable behavior is changed by this instrumentation.
+
 ### GB-Link GBA MMO protocol adapter (19 December 2026)
 
 PR #11, which adds the GB-Link GBA MMO presence translator and loopback
