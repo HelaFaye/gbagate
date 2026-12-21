@@ -82,7 +82,7 @@ GBAGate combines an ESP32-S3 GBA link adapter/Battle Chip Gate, RFU compatibilit
 - The hardware NovaBoot mode reads `novaboot/novaboot.mb` from the active storage volume and borrows the logo from a valid user-owned root-level `.gba` or `.mb` program. Keep this runtime staging path separate from QEMU, which installs the emulated GBA state directly; never commit a copyrighted ROM or logo.
 - The hardware MMO transport uses the optional `mmo` raw-WebSocket URL in `wifi.txt`/setup, separate from Celio's Socket.IO URL. It sends MMO v1 SLIP frames as WebSocket binary payloads; no production server or application-level authentication is bundled. Never invent an endpoint or describe the test UART server as production service. `qemu/mmo_ws_server.py` is a stdlib-only development gateway that wraps the TCP test server; it binds to loopback by default and must not be exposed as a production or authenticated service. Its binary-frame/handshake tests are part of `make`.
 
-- Treat the `HelaFaye/SkyEmu` fork as an externally governed dependency: its root `AGENTS.md` and README retain a human-authored-code-only policy. Do not generate or commit emulator-source changes there; keep GBAGate-side CI harnesses and adapters in this repository. Record the exact SkyEmu fork revision used by CI.
+- Treat `HelaFaye/SkAIEmu` as the maintained emulator fork (renamed from `HelaFaye/SkyEmu`). Before changing or updating it, inspect its current root `AGENTS.md`, README, upstream provenance and exact source revision. Keep GBAGate-side CI harnesses/adapters in this repository and record the exact SkAIEmu revision consumed by CI.
 
 ## Upstream/dependency scope
 

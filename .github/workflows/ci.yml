@@ -434,53 +434,41 @@ jobs:
           mkdir -p build/ref
           cp build/pokeemerald/pokeemerald.sym build/ref/pokeemerald.sym
 
-      # Independent single-console GBA reference only. SkyEmu's current
-      # GBA SIO routine is a stub, so this must never be treated as a cable gate.
-      # This uses the user's fork at a fixed revision; no SkyEmu source is patched.
-      - name: build pinned SkyEmu reference emulator
-        id: skyemu-build
+      # Independent single-console GBA reference only. Its current SIO
+      # implementation is a stub, so this must never be treated as a cable gate.
+      # Build the maintained fork at an exact revision; no network service is exposed.
+      - name: build pinned SkAIEmu reference emulator
+        id: skaiemu-build
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 30
         shell: bash
         run: |
-          mkdir -p build/skyemu-smoke
-          SKYEMU_REV=c40cef7797143a37ae57dc771cd32899e02191f9
-          git clone --filter=blob:none https://github.com/HelaFaye/SkyEmu.git build/skyemu-src
-          git -C build/skyemu-src checkout --detach "$SKYEMU_REV"
-          test "$(git -C build/skyemu-src rev-parse HEAD)" = "$SKYEMU_REV"
-          printf 'SkyEmu fork: %s\\n' "$(git -C build/skyemu-src remote get-url origin)"
-          printf 'SkyEmu revision: %s\\n' "$SKYEMU_REV"
-          cmake -S build/skyemu-src -B build/skyemu-build -G Ninja \\
-            -DCMAKE_BUILD_TYPE=Release \\
-            -DUSE_SYSTEM_CURL=ON \\
-            -DUSE_SYSTEM_OPENSSL=ON \\
-            -DUSE_SYSTEM_SDL2=ON \\
-            -DENABLE_RETRO_ACHIEVEMENTS=OFF \\
-            2>&1 | tee build/skyemu-smoke/configure.log
-          cmake --build build/skyemu-build --parallel 2 \\
-            2>&1 | tee build/skyemu-smoke/build.log
-          test -x build/skyemu-build/bin/SkyEmu
+          mkdir -p build/skaiemu-smoke
+          SKAIEMU_REV=c993e1f3fd0bcea09fd53106eb174ac51be24f26
+          git clone --filter=blob:none https://github.com/HelaFaye/SkAIEmu.git build/skaiemu-src
+          git -C build/skaiemu-src checkout --detach "$SKAIEMU_REV"
+          test "$(git -C build/skaiemu-src rev-parse HEAD)" = "$SKAIEMU_REV"
+          echo "SkAIEmu fork: $(git -C build/skaiemu-src remote get-url origin)"
+          echo "SkAIEmu revision: $SKAIEMU_REV"
+          cmake -S build/skaiemu-src -B build/skaiemu-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_CURL=ON -DUSE_SYSTEM_OPENSSL=ON -DUSE_SYSTEM_SDL2=ON -DENABLE_RETRO_ACHIEVEMENTS=OFF 2>&1 | tee build/skaiemu-smoke/configure.log
+          cmake --build build/skaiemu-build --parallel 2 2>&1 | tee build/skaiemu-smoke/build.log
+          test -x build/skaiemu-build/bin/SkyEmu
 
-      - name: smoke-test SkyEmu against generated Emerald
-        if: steps.skyemu-build.outcome == 'success'
-        id: skyemu-smoke
+      - name: smoke-test SkAIEmu against generated Emerald
+        if: steps.skaiemu-build.outcome == 'success'
+        id: skaiemu-smoke
         continue-on-error: true
         timeout-minutes: 8
         shell: bash
         run: |
-          python3 -I test/skyemu_smoke.py \\
-            --emulator "$GITHUB_WORKSPACE/build/skyemu-build/bin/SkyEmu" \\
-            --rom "$GITHUB_WORKSPACE/build/pokeemerald/pokeemerald.gba" \\
-            --revision c40cef7797143a37ae57dc771cd32899e02191f9 \\
-            --frames 600 \\
-            --output-dir "$GITHUB_WORKSPACE/build/skyemu-smoke"
+          python3 -I test/skaiemu_smoke.py --emulator "$GITHUB_WORKSPACE/build/skaiemu-build/bin/SkyEmu" --rom "$GITHUB_WORKSPACE/build/pokeemerald/pokeemerald.gba" --revision c993e1f3fd0bcea09fd53106eb174ac51be24f26 --frames 600 --output-dir "$GITHUB_WORKSPACE/build/skaiemu-smoke"
 
-      - name: upload SkyEmu smoke diagnostics
+      - name: upload SkAIEmu smoke diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
-          name: skyemu-emerald-smoke-${{ github.run_id }}
-          path: build/skyemu-smoke/**
+          name: skaiemu-emerald-smoke-${{ github.run_id }}
+          path: build/skaiemu-smoke/**
           if-no-files-found: ignore
           retention-days: 14
 

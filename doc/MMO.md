@@ -115,15 +115,15 @@ and the [Generation III Cable Club feature summary](https://bulbapedia.bulbagard
 The manual is authoritative for the Emerald player-count/transport matrix;
 the latter is a secondary feature description.
 
-## Independent GBA accuracy cross-check: SkyEmu
+## Independent GBA accuracy cross-check: SkAIEmu
 
-SkyEmu is an additional single-console reference for GBA CPU, PPU, memory,
+SkAIEmu is an additional single-console reference for GBA CPU, PPU, memory,
 I/O and timing observations. It is not currently a link-cable emulator and
 does not replace the multi-core mGBA tests in this document.
 
-The inspected source revision is
-[`HelaFaye/SkyEmu` `dev` at `c40cef7797143a37ae57dc771cd32899e02191f9`](https://github.com/HelaFaye/SkyEmu/tree/c40cef7797143a37ae57dc771cd32899e02191f9),
-which matched upstream `skylersaleh/SkyEmu` `dev` when evaluated. In
+The maintained fork is
+[`HelaFaye/SkAIEmu` `dev` at `c993e1f3fd0bcea09fd53106eb174ac51be24f26`](https://github.com/HelaFaye/SkAIEmu/tree/c993e1f3fd0bcea09fd53106eb174ac51be24f26),
+renamed from `HelaFaye/SkyEmu`. At this revision, in
 `src/gba.h:2671-2696`, `gba_tick_sio()` is explicitly marked as a stub. It
 counts down a simplified transfer and can raise the serial IRQ, but it does
 not exchange serial data between emulator instances or implement GBA
@@ -133,7 +133,7 @@ remains open. Do not use this revision to qualify Emerald cable trades,
 battles, link-player exchange, four-player sessions, serial IRQ behavior or
 physical cable timing.
 
-SkyEmu's documented headless HTTP control API can load a ROM, step a
+SkAIEmu's documented headless HTTP control API can load a ROM, step a
 controlled number of frames, read memory, accept inputs and return a
 screenshot. The optional GBAGate CI prototype builds the pinned fork revision
 and uses the generated Emerald ROM for a smoke test: verify the ROM header
@@ -141,21 +141,19 @@ through emulated memory, step 600 frames, and capture a 240x160 screenshot.
 The test is non-blocking and uploads only logs/status/screenshot diagnostics.
 It does not upload the generated ROM, save data or emulator binary.
 
-**Security constraint:** SkyEmu's current HTTP control server binds to
+**Security constraint:** SkAIEmu's current HTTP control server binds to
 `0.0.0.0` and has no authentication. Run it only inside the disposable
 GitHub Actions runner used by this smoke test; never expose it as a network
 service or reuse it in a shared environment.
 
-SkyEmu's own accuracy comparison reports promising GBA CPU/PPU/timing results,
-but those claims are not a substitute for our own repeatable comparison
-against the pinned mGBA source build and, where relevant, physical GBA
-observations. Start with stable behavioral checkpoints; do not require exact
-pixel equality where emulator rendering pipelines differ. Keep mGBA as the
-multi-core cable/link authority until SkyEmu's serial bus, clocking,
+SkAIEmu's published accuracy comparison reports promising GBA CPU/PPU/timing
+results, but those claims are not a substitute for our own repeatable
+comparison against the pinned mGBA source build and, where relevant, physical
+GBA observations. Start with stable behavioral checkpoints; do not require
+exact pixel equality where emulator rendering pipelines differ. Keep mGBA as
+the multi-core cable/link authority until SkAIEmu's serial bus, clocking,
 master/slave behavior, interrupt delivery and multi-instance synchronization
-are implemented and independently validated. The SkyEmu fork retains its
-human-authored-code-only policy; emulator-source changes are outside this
-GBAGate integration.
+are implemented and independently validated.
 
 ## 1. The agent inside a running game
 
