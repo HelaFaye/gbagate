@@ -726,7 +726,7 @@ def battle(m, games, out):
             break
         if frame_sample % 300 == 299:
             print('    battle heartbeat frame=%d callbacks=%s transfers=%d' %
-                  (frame_sample + 1, [callback_name(g) for g in (a, b)],
+                  (frame_sample + 1, [g.c.name_of(g.c.callback2()) for g in (a, b)],
                    m.transfers()[0]))
     for g in (a, b):
         link_snapshot('battle-start-' + ('ok' if in_battle else 'timeout'), m, g)
