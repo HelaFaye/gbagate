@@ -81,7 +81,43 @@ GBA/adapter testing for timing and RF behavior. A feature is not "parity"
 merely because a menu opens, peers are discovered, or a protocol handshake
 succeeds: the complete activity and its persistent effects must be checked.
 
-**Current gap assessment (20 December 2026)**
+### Parallel Cable Club diagnostics (21 December 2026)
+
+The current feature-parity work now has separate diagnostics for trade and
+battle startup. They are deliberately not acceptance gates yet.
+
+`test/mgba/cable_trade.py` uses two fresh Emerald saves and the game's actual
+`TryTradeLinkup`, trainer-card exchange, trade menu, trade link protocol,
+trade animation, `TradeMons`, trade-evolution and full-save paths. Its first
+trade exchanges two Hoenn-Dex Clamperl: one holds Deep Sea Scale and the other
+Deep Sea Tooth, so Emerald must evolve the received Pokémon into Gorebyss and
+Huntail and consume the evolution items. A second trade exchanges Treecko and
+Torchic holding Oran and Sitrus Berries, checking that normal held items move
+with their Pokémon and remain held. The test also checks the exchanged party
+data and that each game's 128-KiB save flash changed after the save sequence.
+The `gSelectedOrderFromParty` array is explicitly initialized because it is
+zero on a fresh save but Cable Club link-up reads its first two entries when
+building Trainer Cards. The standalone target is
+`make mgba-emerald-trade`; CI runs it as a non-blocking diagnostic and
+preserves its log/screenshots. Passing this test on the exact pinned build is
+required before trade can be marked complete.
+
+The existing `test/mgba/overworld_sync.py --battle` diagnostic now samples
+each emulated frame during wired battle startup. It records both games'
+main callback, link callback/status, link error flag, battle flags, remote
+player state and Cable Club battle task state whenever one changes, plus a
+five-second heartbeat. This is intended to capture a transient failure
+callback before `CloseLink()` clears the live link status. It is diagnostic
+instrumentation only: until both games enter `BattleMainCB2`, exchange turns,
+finish with matching results and return to play, single-battle parity remains
+incomplete.
+
+These tests run independently of the native NovaBoot handoff regression.
+Neither a Cable Club handshake nor a successful in-memory trade animation
+alone establishes parity; the complete game flow and persistent effects must
+pass.
+
+**Current gap assessment (21 December 2026)**
 
 - Demonstrated: two-player Emerald Wireless Union Room discovery and avatar
   rendering; four-player Multi-Play link-player exchange; four-player shared
