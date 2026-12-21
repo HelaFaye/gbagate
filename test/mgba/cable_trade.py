@@ -16,7 +16,6 @@ import overworld_sync as OW
 
 OUT = E.FREE_EWRAM + 0x500
 MON_SIZE = 100
-MON_DATA_PERSONALITY = 0
 MON_DATA_SPECIES = 11
 MON_DATA_HELD_ITEM = 12
 ITEM_ORAN_BERRY = 139
@@ -177,7 +176,7 @@ def setup_link(m, games):
         if await_task:
             keys = [E.A if g.i == leader.i else 0 for g in games]
             m.run(1, keys)
-            m.run(45, keys)
+            m.run(120, keys)
             m.run(2, [0, 0])
 
     for _ in range(1800):
@@ -319,9 +318,12 @@ def main(rom, out):
         return 1
 
     parties = [read_parties(g, g.c.callback2()) for g in games]
-    check("each trade menu has the remote party data",
+    check("each trade menu has the correct partner party and held items",
           parties[0][2] == 2 and parties[1][2] == 2 and
-          parties[0][3][0][0] == 67 and parties[1][3][0][0] == 64,
+          parties[0][3] == [(SPECIES_CLAMPERL, ITEM_DEEP_SEA_TOOTH),
+                            (280, ITEM_SITRUS_BERRY)] and
+          parties[1][3] == [(SPECIES_CLAMPERL, ITEM_DEEP_SEA_SCALE),
+                            (277, ITEM_ORAN_BERRY)],
           str([v[3] for v in parties]))
     for g in games:
         g.c.shot(os.path.join(out, "cable-trade-menu-player%d.png" % g.i))
