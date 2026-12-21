@@ -334,7 +334,10 @@ def main(rom, out):
         check("trade lifecycle symbols available", False)
         return 1
 
-    complete_trade(m, games, 0, link_trade, menu, "Clamperl trade evolution")
+    if not complete_trade(m, games, 0, link_trade, menu, "Clamperl trade evolution"):
+        for g in games:
+            g.c.shot(os.path.join(out, "cable-trade-evolution-timeout-player%d.png" % g.i))
+        return 1
     evolved = [read_parties(g, g.c.callback2()) for g in games]
     # The Deep Sea item moves with the traded Clamperl, then Emerald's own
     # EVO_TRADE_ITEM code consumes it while evolving the received Pokémon.
@@ -345,7 +348,10 @@ def main(rom, out):
 
     # A second ordinary trade proves that held items are transferred and
     # retained when they are not consumed by a trade evolution.
-    complete_trade(m, games, 1, link_trade, menu, "held-berry trade")
+    if not complete_trade(m, games, 1, link_trade, menu, "held-berry trade"):
+        for g in games:
+            g.c.shot(os.path.join(out, "cable-trade-held-item-timeout-player%d.png" % g.i))
+        return 1
     results = [read_parties(g, g.c.callback2()) for g in games]
     check("player 0 receives Torchic holding the partner's Sitrus Berry",
           results[0][1][1] == (280, ITEM_SITRUS_BERRY), str(results[0][1]))
