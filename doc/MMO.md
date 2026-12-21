@@ -428,6 +428,14 @@ cable, as GBATEK gives it:
 - SIOMULTI0-3 the same on all at the end;
 - mGBA's cycle counts per transfer.
 
+For live diagnostics, set `GBAGATE_MGBA_TRACE=1`. The native harness then
+prints an aggregate heartbeat from the shared timing barrier every 16,384
+quanta (about one emulated second): all four frame counters, cumulative and
+per-interval cable transfers, the shared quantum and its delta, and elapsed
+wall time. Because the record is emitted while the cores are still running,
+it remains visible during a long `m_run()` rather than only after its worker
+threads have joined. Initialization traces remain available as well.
+
 Four new games, each with its own trainer, call the game's own `OpenLink()`.
 Every game sees four players, and only the parent is master. After the
 parent's `CheckShouldAdvanceLinkState()`, every game holds the same four
