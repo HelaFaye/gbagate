@@ -691,17 +691,43 @@ def battle(m, games, out):
     for g in (a, b):
         link_snapshot('after-battle-task-injection', m, g)
     in_battle = False
-    # Sample the task and link error buffer from shortly after the transition
-    # through timeout. The game's error handler preserves the original status
-    # in sLinkErrorBuffer, then CloseLink() clears the live gLinkStatus.
-    for frame_sample in range(600):
-        m.run(5)
-        if all(g.c.callback2() == m.sym['BattleMainCB2'] | 1 for g in (a, b)):
+    # Record every material lifecycle transition rather than sampling only
+    # after batches of five frames. The first failure callback may be brief:
+    # capture it before CloseLink() clears the live status. A periodic summary
+    # remains as a heartbeat if the callback/task state becomes stuck.
+    previous = [None, None]
+    for frame_sample in range(3000):
+        m.run(1)
+        for g in (a, b):
+            c = g.c
+            callback2 = c.callback2()
+            link_callback = c.r32(c.sym['gLinkCallback'])
+            link_status = c.r32(c.sym['gLinkStatus'])
+            link_error = c.r8(c.sym['gLinkErrorOccurred'])
+            battle_flags = c.r32(c.sym['gBattleTypeFlags'])
+            remote_players = c.r8(c.sym['gReceivedRemoteLinkPlayers'])
+            task = battle_task(g)
+            task_state = None if task is None else (task[0], task[1])
+            signature = (callback2, link_callback, link_status, link_error,
+                         battle_flags, remote_players, task_state)
+            if signature != previous[g.i]:
+                print('    transition frame=%d player=%d callback=%s '
+                      'linkCallback=%s status=%08x error=%d battleFlags=%08x '
+                      'remotePlayers=%d battleTask=%s transfers=%d' %
+                      (frame_sample + 1, g.i, c.name_of(callback2),
+                       c.name_of(link_callback) if link_callback else 'none',
+                       link_status, link_error, battle_flags, remote_players,
+                       task_state, m.transfers()[0]))
+                link_snapshot('battle-transition-%d-core%d' %
+                              (frame_sample + 1, g.i), m, g)
+                previous[g.i] = signature
+        if all(g.c.callback2() == (m.sym['BattleMainCB2'] | 1) for g in (a, b)):
             in_battle = True
             break
-        if frame_sample in (0, 4, 9, 19, 39, 79, 159, 319, 599):
-            for g in (a, b):
-                link_snapshot('battle-progress-%d' % ((frame_sample + 1) * 5), m, g)
+        if frame_sample % 300 == 299:
+            print('    battle heartbeat frame=%d callbacks=%s transfers=%d' %
+                  (frame_sample + 1, [callback_name(g) for g in (a, b)],
+                   m.transfers()[0]))
     for g in (a, b):
         link_snapshot('battle-start-' + ('ok' if in_battle else 'timeout'), m, g)
     check('both games in the battle', in_battle)
