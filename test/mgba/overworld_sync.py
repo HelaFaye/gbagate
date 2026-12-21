@@ -517,6 +517,18 @@ void entry(void) {
 }
 '''
 
+# The real Cable Club link-up saves its roster before the battle reconnects.
+# Task_WaitForLinkPlayerConnection checks that saved roster after OpenLink.
+SAVE_LINK_PLAYERS = '''
+typedef void (*fn)(void);
+typedef void (*save_fn)(unsigned char);
+void entry(void) {
+    ((save_fn)(SYM_SaveLinkPlayers | 1))(2);
+    *(volatile unsigned *)(SYM_gMain + 4) = SYM_CB2_Overworld | 1;
+    ((fn)(SYM_CB2_Overworld | 1))();
+}
+'''
+
 # What the Cable Club's Colosseum does once both players sit down
 # (cable_club.c): its own task, with the link service in gSpecialVar_0x8004.
 START_BATTLE = '''
@@ -652,6 +664,19 @@ def battle(m, games, out):
             break
     check('... and exchanged their link player records',
           all(g.c.r8(m.sym['gReceivedRemoteLinkPlayers']) for g in (a, b)))
+
+    # TryTradeLinkup saves the linked player roster before entering the
+    # Colosseum. link4's lower-level OpenLink helper intentionally does not,
+    # so reproduce that game-owned state transition before testing battle's
+    # close/reopen sequence.
+    for g in (a, b):
+        g.c.call_once(SAVE_LINK_PLAYERS)
+    m.run(1)
+    saved_counts = [g.c.r8(g.c.sym['gSavedLinkPlayerCount']) for g in (a, b)]
+    saved_ids = [g.c.r8(g.c.sym['gSavedMultiplayerId']) for g in (a, b)]
+    check('both games saved the active two-player roster',
+          saved_counts == [2, 2] and saved_ids == [0, 1])
+
     for g in (a, b):                                        # as the Cable Club does next
         g.c.call_once(L4.CALL % 'StartSendingKeysToLink')
     previous = 0
