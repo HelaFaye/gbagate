@@ -598,6 +598,19 @@ jobs:
               tail -n 120 build/novaboot-native-ci.log
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [ "$native_status" -eq 0 ]; then
+            if grep -q '^\\[mgba-multi\\] progress cores=' build/novaboot-native-ci.log; then
+              echo "Live mGBA multi-core progress heartbeat observed."
+              echo "Live mGBA progress heartbeat: observed" >> "$GITHUB_STEP_SUMMARY"
+            else
+              native_status=1
+              echo "Native regression completed without the expected live mGBA progress heartbeat."
+              {
+                echo "### Missing live mGBA progress heartbeat"
+                tail -n 120 build/novaboot-native-ci.log
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
           test "$native_status" -eq 0
 
       - name: record native NovaBoot regression outcome
