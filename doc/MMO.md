@@ -957,6 +957,16 @@ sometimes behind a stall. CI's `mmo-crowd` job runs N = 60 to 8,000 under
 each, fails on any wrong view, position or answer, and writes the table of
 where it gave first as the job summary.
 
+The stress runner also emits live progress at startup and once per simulated
+second: the server-observed active population (`active/target`), split into
+crowd players and board clients, how many boards have completed the welcome
+exchange, the run's latency profile, walking or settling phase, simulated
+frame/time and elapsed wall time. CI runs the command with unbuffered Python,
+so these lines stream into the Actions log and the retained `mmo-crowd.log`
+artifact rather than appearing only after a case finishes. The population
+count is from this synthetic test server's current player state, not a
+production service or a live endpoint.
+
 | profile | each message | stalls |
 |---|---|---|
 | none | 0 | none |

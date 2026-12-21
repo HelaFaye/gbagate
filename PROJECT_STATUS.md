@@ -362,6 +362,14 @@ written and waits on someone opening it from `HelaFaye:fix/early-connect-3.0`
   steps in a frame, over the relay's 32-command queue. Recommendation: keep
   steps, fold a figure's backlog into its newest position in the relay.
   `doc/MMO.md`, "Latency, and the crowd in CI".
+- MMO Crowd Stress Test logging (20 December 2026): each N/profile run now
+  prints its live server-observed player count (`active/target`), separating
+  crowd players from board clients and reporting board welcome count, walking
+  versus settling phase, simulated frame/time and elapsed wall time at
+  startup and once per simulated second. CI uses unbuffered Python so the
+  progress reaches the Actions log as it happens; the same output is retained
+  in the `mmo-crowd` artifact. The count is the synthetic test server's
+  current player state, not a live production-server population.
 - NovaBoot native MMO agent and board sender (19 December 2026, merged via
   PRs #4-#6 into `feat/novaboot-native-agent-20261219`; not yet in `main`):
   the existing C agent from `test/mgba/mmo_agent.py` is integrated into the

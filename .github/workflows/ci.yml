@@ -232,6 +232,10 @@ jobs:
     # test/mgba/world_check.py), each N with no latency and three latency
     # profiles. Fails on a wrong view, position or answer; the table of where
     # it gave first (server time, late tables, bursts) is the job summary.
+    # The runner logs current server-observed players (active/target), with
+    # crowd and board counts, board welcomes, phase, sim time and wall time
+    # at startup and once per simulated second. Keep Python unbuffered so the
+    # tee'd artifact and Actions log show progress during the long 8k cases.
     # A job of its own: a performance run, apart from the fast gates.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -240,7 +244,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - name: the crowd, 60 to 8,000 players, four latency profiles
         run: |
-          python3 -I qemu/test_mmo_crowd.py --synthetic --latency none,wifi,mobile,bad \
+          python3 -I -u qemu/test_mmo_crowd.py --synthetic --latency none,wifi,mobile,bad \
             --summary "$GITHUB_STEP_SUMMARY" 60 500 1000 2000 3000 4000 6000 8000 2>&1 | tee mmo-crowd.log
           exit "${PIPESTATUS[0]}"
       - name: upload the crowd log

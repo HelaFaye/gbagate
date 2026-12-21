@@ -79,6 +79,7 @@ STEP = 16                       # frames a walking step takes
 SECONDS = 20                    # simulated, at 60 frames a second
 BIG = 1000                      # past this many players, the crowd spreads over every town and route
 SAMPLE = 8                      # frames between checks of the boards' tables
+PROGRESS_INTERVAL = 60         # log live population once per simulated second
 DIRS = {1: (0, 1), 2: (0, -1), 3: (-1, 0), 4: (1, 0)}
 
 fails = 0
@@ -275,7 +276,8 @@ def run(setup, n, profile, rng):
     # Past BIG, the crowd has every map of group 0 to spread over.
     route = setup.route if n <= BIG else tuple(world.map(0, k).name for k in range(world.group_sizes[0]))
     print('N = %d, latency %s: %d boards and %d simulated players, %d s at walking pace, on %d maps'
-          % (n, profile, BOARDS, n - BOARDS, SECONDS, len(route)))
+          % (n, profile, BOARDS, n - BOARDS, SECONDS, len(route)), flush=True)
+    wall_started = time.monotonic()
     srv = MS.Server(maxp=16, world=world, view=True)
     walker = Walker(world, route, rng)
     crowded, spread = free_tiles(world, setup.crowded), free_tiles(world, route)
@@ -392,7 +394,23 @@ def run(setup, n, profile, rng):
     board_steps = 0
     server_time = 0.0
     frames = 60 * SECONDS
-    for f in range(frames + SETTLE):
+    total_frames = frames + SETTLE
+
+    def log_progress(completed_frames, phase):
+        active_players = sum(p.state is not None for p in srv.boards)
+        active_boards = sum(srv.boards[fb.b.pid].state is not None for fb in boards)
+        welcomed_boards = sum(fb.welcome is not None for fb in boards)
+        active_crowd = active_players - active_boards
+        elapsed_sim = completed_frames / 60.0
+        print('    [crowd] N=%d latency=%s phase=%s sim=%.0f/%.0fs frame=%d/%d '
+              'players=%d/%d (crowd=%d, boards=%d/%d active, %d/%d welcomed) wall=%.1fs'
+              % (n, profile, phase, elapsed_sim, total_frames / 60.0,
+                 completed_frames, total_frames, active_players, n, active_crowd,
+                 active_boards, BOARDS, welcomed_boards, BOARDS,
+                 time.monotonic() - wall_started), flush=True)
+
+    log_progress(0, 'ready')
+    for f in range(total_frames):
         moving = f < frames
         if moving:
             for i, b in enumerate(crowd):
@@ -421,6 +439,10 @@ def run(setup, n, profile, rng):
         server_time += time.process_time() - t
         for fb in boards:
             fb.drain()
+        completed_frames = f + 1
+        if completed_frames % PROGRESS_INTERVAL == 0 or completed_frames == total_frames:
+            phase = 'walking' if completed_frames <= frames else 'settling'
+            log_progress(completed_frames, phase)
         if f % SAMPLE:
             continue
         everyone = [p for p in srv.boards if p.state is not None]
