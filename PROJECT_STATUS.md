@@ -23,6 +23,37 @@ and inspect the native multi-core and optional wired-battle logs for periodic
 records before considering the new reporting path runtime-verified.
 
 
+### Emerald Cable Club trade and battle diagnostics (21 December 2026)
+
+A separate stacked branch adds two independent gameplay investigations:
+
+- `test/mgba/cable_trade.py` creates two fresh Emerald games and drives the
+  game's own `TryTradeLinkup`, link-player/trainer-card exchange, trade menu,
+  `TradeMons`, trade-evolution and full-save flows. It trades Hoenn-Dex
+  Clamperl holding Deep Sea Tooth/Scale to require Huntail/Gorebyss evolution,
+  then trades Treecko/Torchic holding Oran/Sitrus Berries to verify ordinary
+  held-item transfer. It seeds the game's four-slot
+  `gSelectedOrderFromParty` array because a fresh save leaves that array
+  zero-initialized. This test is a new, unverified diagnostic; it does not
+  count as completed trade parity until both trades, evolutions, party results
+  and save writes pass on the pinned CI build.
+- `test/mgba/overworld_sync.py --battle` now samples one emulated frame at a
+  time through wired battle startup, recording changes in both games'
+  main/link callbacks, task state, link status, error flag and battle flags.
+  It keeps a five-second heartbeat and a full snapshot at each observed
+  transition, rather than relying only on widely spaced samples. This improves
+  failure localization; it does not fix or pass the battle path.
+
+The trade test is exposed as `make mgba-emerald-trade` and runs in the
+emulator workflow as `continue-on-error`. Its log and screenshots are uploaded
+under `emerald-cable-trade-diagnostic-<run-id>`. The battle diagnostic remains
+non-blocking too. Do not promote either diagnostic to a required parity gate
+until the exact-run logs show successful end-to-end results.
+
+**First diagnostic CI run (21 December 2026).** Run [50768996021](https://github.com/HelaFaye/gbagate/actions/runs/50768996021) built the pinned headless mGBA, Emerald ROM and SkAIEmu successfully, but both non-blocking gameplay diagnostics exposed harness defects. The trade test stopped during party inspection because it referenced `GetMonData`, which is not an exported name in the pinned `pokeemerald.sym`; that symbol file exports the three-argument alias `GetMonData3` (and the two-argument `GetMonData2`) at the same entry point. The helper now uses `GetMonData3` in commit `ca27e14edff585a2b6f05d334e1d7dac294aa952`. The battle trace reached `Task_StartWiredCableClubBattle` on both games, then observed `CB2_LinkError` at sample frame 176 and `CB2_PrintErrorMessage` at frame 177, with 1161 cable transfers. The sampled link-error flag, error status and error queues remained zero; the trace does not identify the underlying timeout cause. After capturing the failure it also hit a Python `NameError` in its heartbeat formatter; commit `6360fbe3cd1befde4ae1edbfe9be54d2c7d0d6fa` replaces that undefined helper with the existing `g.c.name_of(g.c.callback2())` resolver. Both corrections require a rerun on the updated head. The green emulator job does not imply either diagnostic passed because both steps are `continue-on-error`.
+
+**Battle fixture correction (21 December 2026).** A follow-up comparison with Emerald's Cable Club implementation found that the battle harness's initial `OpenLink`/`CheckShouldAdvanceLinkState` setup exchanged player blocks but omitted `SaveLinkPlayers(2)`. The real `TryTradeLinkup` flow saves this roster before the Colosseum's battle transition. On battle reconnect, `Task_WaitForLinkPlayerConnection` calls `DoesLinkPlayerCountMatchSaved()` after the peer connects; with no saved roster the fresh-save fixture can reject an otherwise valid two-player reconnect and call `CB2_LinkError` without setting `gLinkErrorOccurred` or the error buffer. `overworld_sync.py --battle` now invokes the game's own `SaveLinkPlayers(2)` on both cores and asserts saved player counts and multiplayer IDs before starting the Cable Club battle task (commit `92900361b47dd3be4a98c2997966a5977199a2d3`). This is a code-path-supported harness correction, not yet a reproduced root-cause fix; the rerun must show whether both games reach `BattleMainCB2`.
+
 ### mGBA source and patch ownership (20 December 2026)
 
 All mGBA emulator/library source patches for this workstream belong in

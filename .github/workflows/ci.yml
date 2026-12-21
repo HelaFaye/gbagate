@@ -560,6 +560,40 @@ jobs:
           printf 'Emerald battle diagnostic outcome: %s\n' '${{ steps.emerald-battle-diagnostic.outcome }}' >> "$GITHUB_STEP_SUMMARY"
           echo "This remains a non-blocking wired-battle diagnostic, not a gameplay-parity gate." >> "$GITHUB_STEP_SUMMARY"
 
+      # Drive an actual two-player Emerald Cable Club trade through the
+      # game's native UI, trade animation, evolution and full-save path. This
+      # remains diagnostic until both games and their saves agree reliably.
+      - name: diagnose Emerald two-player Cable Club trade
+        id: emerald-cable-trade-diagnostic
+        continue-on-error: true
+        timeout-minutes: 20
+        shell: bash
+        env:
+          EMERALD_ROM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.gba
+          POKEEMERALD_SYM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.sym
+          GBAGATE_MGBA_TRACE: "1"
+        run: |
+          set -o pipefail
+          make mgba-emerald-trade 2>&1 | tee build/emerald-cable-trade-diagnostic.log
+
+      - name: upload Emerald Cable Club trade diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: emerald-cable-trade-diagnostic-${{ github.run_id }}
+          path: |
+            build/emerald-cable-trade-diagnostic.log
+            build/emerald-cable-trade/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: record Emerald Cable Club trade diagnostic outcome
+        if: always()
+        shell: bash
+        run: |
+          printf 'Emerald Cable Club trade diagnostic outcome: %s\n' '${{ steps.emerald-cable-trade-diagnostic.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+          echo "This remains a non-blocking gameplay-parity diagnostic until both returned parties and persistent saves are verified." >> "$GITHUB_STEP_SUMMARY"
+
       # This is the first CI run of the resident NovaBoot agent on actual
       # Emerald code: mGBA cores, the native payload, and the QEMU hybrid board.
       # No ROM or generated save is uploaded as an Actions artifact.

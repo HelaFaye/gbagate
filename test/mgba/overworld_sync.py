@@ -517,6 +517,18 @@ void entry(void) {
 }
 '''
 
+# The real Cable Club link-up saves its roster before the battle reconnects.
+# Task_WaitForLinkPlayerConnection checks that saved roster after OpenLink.
+SAVE_LINK_PLAYERS = '''
+typedef void (*fn)(void);
+typedef void (*save_fn)(unsigned char);
+void entry(void) {
+    ((save_fn)(SYM_SaveLinkPlayers | 1))(2);
+    *(volatile unsigned *)(SYM_gMain + 4) = SYM_CB2_Overworld | 1;
+    ((fn)(SYM_CB2_Overworld | 1))();
+}
+'''
+
 # What the Cable Club's Colosseum does once both players sit down
 # (cable_club.c): its own task, with the link service in gSpecialVar_0x8004.
 START_BATTLE = '''
@@ -535,9 +547,35 @@ SPECIES_NAMES = {277: 'Treecko', 280: 'Torchic'}
 
 
 def battle_mon(g, battler):
+    """(species, hp) of a battler, from gBattleMons. Only the link battle's
+    parent fills gBattleMons: the child runs controllers that apply what the
+    parent sends, and keeps its own Pokemon and its opponent's in
+    gPlayerParty and gEnemyParty (party_mon). Battler 0 is the parent's
+    Pokemon on both games; the child shows it on the opponent's side."""
     c = g.c
     b = c.sym['gBattleMons'] + BATTLE_MON * battler
     return c.r16(b), c.r16(b + 0x28)      # species, hp
+
+
+PARTY_MON = 100                           # sizeof(struct Pokemon)
+# The order of the four 12-byte substructures (Growth, Attacks, EVs, Misc),
+# by personality % 24 (pokeemerald src/pokemon.c, GetSubstruct).
+SUBSTRUCT_ORDERS = ('GAEM', 'GAME', 'GEAM', 'GEMA', 'GMAE', 'GMEA', 'AGEM', 'AGME',
+                    'AEGM', 'AEMG', 'AMGE', 'AMEG', 'EGAM', 'EGMA', 'EAGM', 'EAMG',
+                    'EMGA', 'EMAG', 'MGAE', 'MGEA', 'MAGE', 'MAEG', 'MEGA', 'MEAG')
+
+
+def party_mon(g, party, k=0):
+    """(species, hp) of party slot k ('gPlayerParty' or 'gEnemyParty'),
+    read without calling the game: the species from the box data, decrypted
+    as the game does (key personality ^ otId), the HP from the unencrypted
+    party fields."""
+    c = g.c
+    base = c.sym[party] + PARTY_MON * k
+    personality, ot_id = struct.unpack('<II', c.read(base, 8))
+    growth = SUBSTRUCT_ORDERS[personality % 24].index('G')
+    word = struct.unpack('<I', c.read(base + 0x20 + 12 * growth, 4))[0] ^ personality ^ ot_id
+    return word & 0xFFFF, c.r16(base + 0x56)
 
 
 def battle_task(g):
@@ -652,6 +690,19 @@ def battle(m, games, out):
             break
     check('... and exchanged their link player records',
           all(g.c.r8(m.sym['gReceivedRemoteLinkPlayers']) for g in (a, b)))
+
+    # TryTradeLinkup saves the linked player roster before entering the
+    # Colosseum. link4's lower-level OpenLink helper intentionally does not,
+    # so reproduce that game-owned state transition before testing battle's
+    # close/reopen sequence.
+    for g in (a, b):
+        g.c.call_once(SAVE_LINK_PLAYERS)
+    m.run(1)
+    saved_counts = [g.c.r8(g.c.sym['gSavedLinkPlayerCount']) for g in (a, b)]
+    saved_ids = [g.c.r8(g.c.sym['gSavedMultiplayerId']) for g in (a, b)]
+    check('both games saved the active two-player roster',
+          saved_counts == [2, 2] and saved_ids == [0, 1])
+
     for g in (a, b):                                        # as the Cable Club does next
         g.c.call_once(L4.CALL % 'StartSendingKeysToLink')
     previous = 0
@@ -691,26 +742,58 @@ def battle(m, games, out):
     for g in (a, b):
         link_snapshot('after-battle-task-injection', m, g)
     in_battle = False
-    # Sample the task and link error buffer from shortly after the transition
-    # through timeout. The game's error handler preserves the original status
-    # in sLinkErrorBuffer, then CloseLink() clears the live gLinkStatus.
-    for frame_sample in range(600):
-        m.run(5)
-        if all(g.c.callback2() == m.sym['BattleMainCB2'] | 1 for g in (a, b)):
+    # Record every material lifecycle transition rather than sampling only
+    # after batches of five frames. The first failure callback may be brief:
+    # capture it before CloseLink() clears the live status. A periodic summary
+    # remains as a heartbeat if the callback/task state becomes stuck.
+    previous = [None, None]
+    for frame_sample in range(3000):
+        m.run(1)
+        for g in (a, b):
+            c = g.c
+            callback2 = c.callback2()
+            link_callback = c.r32(c.sym['gLinkCallback'])
+            link_status = c.r32(c.sym['gLinkStatus'])
+            link_error = c.r8(c.sym['gLinkErrorOccurred'])
+            battle_flags = c.r32(c.sym['gBattleTypeFlags'])
+            remote_players = c.r8(c.sym['gReceivedRemoteLinkPlayers'])
+            task = battle_task(g)
+            task_state = None if task is None else (task[0], task[1])
+            signature = (callback2, link_callback, link_status, link_error,
+                         battle_flags, remote_players, task_state)
+            if signature != previous[g.i]:
+                print('    transition frame=%d player=%d callback=%s '
+                      'linkCallback=%s status=%08x error=%d battleFlags=%08x '
+                      'remotePlayers=%d battleTask=%s transfers=%d' %
+                      (frame_sample + 1, g.i, c.name_of(callback2),
+                       c.name_of(link_callback) if link_callback else 'none',
+                       link_status, link_error, battle_flags, remote_players,
+                       task_state, m.transfers()[0]))
+                link_snapshot('battle-transition-%d-core%d' %
+                              (frame_sample + 1, g.i), m, g)
+                previous[g.i] = signature
+        if all(g.c.callback2() == (m.sym['BattleMainCB2'] | 1) for g in (a, b)):
             in_battle = True
             break
-        if frame_sample in (0, 4, 9, 19, 39, 79, 159, 319, 599):
-            for g in (a, b):
-                link_snapshot('battle-progress-%d' % ((frame_sample + 1) * 5), m, g)
+        if frame_sample % 300 == 299:
+            print('    battle heartbeat frame=%d callbacks=%s transfers=%d' %
+                  (frame_sample + 1, [g.c.name_of(g.c.callback2()) for g in (a, b)],
+                   m.transfers()[0]))
     for g in (a, b):
         link_snapshot('battle-start-' + ('ok' if in_battle else 'timeout'), m, g)
     check('both games in the battle', in_battle)
     flags = [g.c.r32(m.sym['gBattleTypeFlags']) for g in (a, b)]
     check('... a link trainer battle on both (%s)' % [hex(f) for f in flags], all(f & 0x0A == 0x0A for f in flags))
     m.run(120)
-    ma, mb = battle_mon(a, 0), battle_mon(b, 0)
-    check('each fights the other\'s own Pokemon: %s vs %s' % (SPECIES_NAMES.get(ma[0]), SPECIES_NAMES.get(mb[0])),
-          battle_mon(a, 1)[0] == mb[0] and battle_mon(b, 1)[0] == ma[0] and {ma[0], mb[0]} == {277, 280})
+    # The parent (a) runs the battle: battler 0 its own Pokemon, battler 1 the
+    # child's. The child (b) holds the same two in its parties.
+    parent = (battle_mon(a, 0)[0], battle_mon(a, 1)[0])
+    a_own, a_enemy = party_mon(a, 'gPlayerParty')[0], party_mon(a, 'gEnemyParty')[0]
+    b_own, b_enemy = party_mon(b, 'gPlayerParty')[0], party_mon(b, 'gEnemyParty')[0]
+    check('each fights the other\'s own Pokemon: player 0 %s vs %s, player 1 %s vs %s (the parent\'s battlers %s)'
+          % (SPECIES_NAMES.get(a_own), SPECIES_NAMES.get(a_enemy), SPECIES_NAMES.get(b_own),
+             SPECIES_NAMES.get(b_enemy), [SPECIES_NAMES.get(x) for x in parent]),
+          parent == (277, 280) and (a_own, a_enemy) == (277, 280) and (b_own, b_enemy) == (280, 277))
     a.c.shot(os.path.join(out, 'overworld-battle-player0.png'))
     b.c.shot(os.path.join(out, 'overworld-battle-player1.png'))
 
@@ -720,8 +803,10 @@ def battle(m, games, out):
         if f % 20 < 3:
             keys[0] = keys[1] = E.A
         m.run(1, keys)
-        hp = (battle_mon(a, 0)[1], battle_mon(a, 1)[1])
-        hp_b = (battle_mon(b, 1)[1], battle_mon(b, 0)[1])   # the same two, as B sees them
+        # (player 0's Pokemon, player 1's), as each game holds them: from the
+        # parties, which both games update (battle_mon is the parent's only)
+        hp = (party_mon(a, 'gPlayerParty')[1], party_mon(a, 'gEnemyParty')[1])
+        hp_b = (party_mon(b, 'gEnemyParty')[1], party_mon(b, 'gPlayerParty')[1])
         if not seen_a or seen_a[-1] != hp:
             seen_a.append(hp)
         if not seen_b or seen_b[-1] != hp_b:

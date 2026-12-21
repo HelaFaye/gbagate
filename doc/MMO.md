@@ -81,7 +81,77 @@ GBA/adapter testing for timing and RF behavior. A feature is not "parity"
 merely because a menu opens, peers are discovered, or a protocol handshake
 succeeds: the complete activity and its persistent effects must be checked.
 
-**Current gap assessment (20 December 2026)**
+### Parallel Cable Club diagnostics (21 December 2026)
+
+The current feature-parity work now has separate diagnostics for trade and
+battle startup. They are deliberately not acceptance gates yet.
+
+`test/mgba/cable_trade.py` uses two fresh Emerald saves and the game's actual
+`TryTradeLinkup`, trainer-card exchange, trade menu, trade link protocol,
+trade animation, `TradeMons`, trade-evolution and full-save paths. Its first
+trade exchanges two Hoenn-Dex Clamperl: one holds Deep Sea Scale and the other
+Deep Sea Tooth, so Emerald must evolve the received Pokémon into Gorebyss and
+Huntail and consume the evolution items. A second trade exchanges Treecko and
+Torchic holding Oran and Sitrus Berries, checking that normal held items move
+with their Pokémon and remain held. The test also checks the exchanged party
+data and that each game's 128-KiB save flash changed after the save sequence.
+The `gSelectedOrderFromParty` array is explicitly initialized because it is
+zero on a fresh save but Cable Club link-up reads its first two entries when
+building Trainer Cards. The standalone target is
+`make mgba-emerald-trade`; CI runs it as a non-blocking diagnostic and
+preserves its log/screenshots. Passing this test on the exact pinned build is
+required before trade can be marked complete.
+
+The existing `test/mgba/overworld_sync.py --battle` diagnostic now samples
+each emulated frame during wired battle startup. It records both games'
+main callback, link callback/status, link error flag, battle flags, remote
+player state and Cable Club battle task state whenever one changes, plus a
+five-second heartbeat. This is intended to capture a transient failure
+callback before `CloseLink()` clears the live link status. It is diagnostic
+instrumentation only: until both games enter `BattleMainCB2`, exchange turns,
+finish with matching results and return to play, single-battle parity remains
+incomplete.
+
+These tests run independently of the native NovaBoot handoff regression.
+Neither a Cable Club handshake nor a successful in-memory trade animation
+alone establishes parity; the complete game flow and persistent effects must
+pass.
+
+**First exact-pin diagnostic result (21 December 2026).** CI run
+[50768996021](https://github.com/HelaFaye/gbagate/actions/runs/50768996021)
+built the pinned mGBA and Emerald targets, but `cable_trade.py` stopped
+before link-up: its injected party reader named `GetMonData`, which is not
+present in the pinned linker-symbol file. The file exports `GetMonData3`
+(the three-argument alias matching the helper signature) and `GetMonData2`;
+`cable_trade.py` now calls `GetMonData3` (commit
+`ca27e14edff585a2b6f05d334e1d7dac294aa952`). The same run's battle trace
+confirmed both `Task_StartWiredCableClubBattle` tasks were scheduled, then
+both games entered `CB2_LinkError` and `CB2_PrintErrorMessage` without
+reaching `BattleMainCB2`. The final transition snapshots show 1161 cable
+transfers, zero sampled `gLinkErrorOccurred`/error status/queue counts, and
+link status cleared; the root cause is still unknown. The diagnostic then
+raised a `NameError` because its periodic heartbeat referenced an undefined
+`callback_name`; commit `6360fbe3cd1befde4ae1edbfe9be54d2c7d0d6fa` changes
+that formatter to the resolver already used for transition snapshots. The
+updated diagnostics must be rerun; these failures are explicitly not feature
+parity evidence.
+
+**Battle setup follow-up (21 December 2026).** Source review found that the
+manual two-player link setup in `overworld_sync.py --battle` exchanged link
+player records but skipped the saved-roster operation that the game's real
+`TryTradeLinkup` path performs before entering the Colosseum. The battle
+reconnect runs `Task_WaitForLinkPlayerConnection`, which validates the new
+pair against `SaveLinkPlayers` data through `DoesLinkPlayerCountMatchSaved`;
+without that saved pair, the task can call `CB2_LinkError` even when the
+serial exchange itself works. The diagnostic now calls Emerald's own
+`SaveLinkPlayers(2)` on both cores and asserts the saved count and local
+multiplayer IDs before triggering the battle task (commit
+`92900361b47dd3be4a98c2997966a5977199a2d3`). This is a narrowly scoped
+fixture correction supported by the game code; it still needs a CI rerun and
+must not be reported as a battle pass until both games enter and complete the
+battle lifecycle.
+
+**Current gap assessment (21 December 2026)**
 
 - Demonstrated: two-player Emerald Wireless Union Room discovery and avatar
   rendering; four-player Multi-Play link-player exchange; four-player shared

@@ -142,6 +142,14 @@ mgba-emerald: mgba-shim
 	@$(MAKE) -s -C rom savetool
 	@python3 -I test/mgba/savetool_emerald.py "$(EMERALD_ROM)" rom/savetool.bin
 
+# A diagnostic for a full two-player Cable Club trade. This drives the
+# game's TryTradeLinkup, native trade menu, TradeMons, trade evolution and
+# full-save path. Keep separate from mgba-emerald until its parity gate passes.
+mgba-emerald-trade: mgba-shim
+	@test/mgba/fetch_symbols.sh
+	@python3 -u -I test/mgba/cable_trade.py "$(EMERALD_ROM)" $(BUILD)/emerald-cable-trade
+.PHONY: mgba-emerald-trade
+
 # The shared overworld through two emulated adapters: the hybrid touch
 # carrier image on qemu_esp32 (./qemu/accurate.sh build, then the hybrid
 # build as CI does it), model GBAs, qemu/mmo_server.py (doc/MMO.md).
