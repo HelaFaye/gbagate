@@ -139,7 +139,7 @@ static void bus_step(void) {
             struct GBA *g = gba(i);
             for (int k = 0; k < MAXC; k++) g->memory.io[(REG_SIOMULTI0 >> 1) + k] = g_words[k];
             g->sio.siocnt = (uint16_t)((g->sio.siocnt & ~(0x0080 | 0x0030 | 0x0040)) | (i << 4));
-            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << i;
+            if (g->sio.siocnt & 0x4000) g_irq_pending |= 1u << b->core[p];
         }
     }
 }
