@@ -197,8 +197,14 @@ def build(case, sim_path, tune):
     if panel is not None:
         for i, d in enumerate('xyz'):
             mesh.AddLine(d, [panel[0][i], panel[1][i]])
-    mesh.AddLine('x', np.arange(-MOD_W / 2, MOD_W / 2 + fine, fine))
-    mesh.AddLine('y', np.arange(GND_END - 1.0, MOD_L + fine, fine))
+    # a fixed fine grid around the antenna, the same in every case (in x, y and z: a
+    # coarse z above the antenna let other cases' mesh lines move its resonance by
+    # 150 MHz; see panel_meshonly_<mm>)
+    fine = tune.get('fine', fine)
+    pad = 4.0
+    mesh.AddLine('x', np.arange(-MOD_W / 2 - pad, MOD_W / 2 + pad + fine / 2, fine))
+    mesh.AddLine('y', np.arange(GND_END - pad, MOD_L + pad + fine / 2, fine))
+    mesh.AddLine('z', np.arange(Z_MOD - pad, Z_TOP + pad + fine / 2, fine))
     mesh.AddLine('z', np.linspace(Z_MOD, Z_TOP, 3))
     mesh.AddLine('z', np.linspace(0, CAR_T, 3))
     margin = tune.get('margin', 45.0)      # air around the structure, mm
@@ -255,6 +261,7 @@ def main(argv):
     ap.add_argument('--margin', type=float, default=45.0, help='air around the structure, mm')
     ap.add_argument('--end', type=float, default=1e-6, help='stop when the energy has fallen to this fraction')
     ap.add_argument('--nrts', type=int, default=400000, help='at most this many timesteps')
+    ap.add_argument('--fine', type=float, default=0.4, help='the fine grid around the antenna, mm')
     ap.add_argument('--post-only', action='store_true', help='measure finished runs in --out again, without simulating')
     ap.add_argument('--no-carrier', action='store_true', help=argparse.SUPPRESS)
     ap.add_argument('--no-pins', action='store_true', help=argparse.SUPPRESS)
@@ -265,7 +272,7 @@ def main(argv):
         raise SystemExit('unknown case(s) %s; known: %s, panel_side_<mm>, panel_small_<mm>' % (unknown, ', '.join(CASES)))
     os.makedirs(a.out, exist_ok=True)
     tune = {'ret': a.ret, 'short_dx': a.short_dx, 'lossless': a.lossless, 'margin': a.margin,
-            'no_carrier': a.no_carrier, 'no_pins': a.no_pins, 'end': a.end, 'nrts': a.nrts}
+            'no_carrier': a.no_carrier, 'no_pins': a.no_pins, 'end': a.end, 'nrts': a.nrts, 'fine': a.fine}
     if 'edge' in cases:
         cases = ['edge'] + [c for c in cases if c != 'edge']
     else:
