@@ -50,11 +50,11 @@ under `emerald-cable-trade-diagnostic-<run-id>`. The battle diagnostic remains
 non-blocking too. Do not promote either diagnostic to a required parity gate
 until the exact-run logs show successful end-to-end results.
 
-`make mgba-novaboot-cable-club` runs the same trade with NovaBoot's native
-agent resident in both games and checks the serial port's ownership around
-it: the agent's before the link, the game's through the trades and saves,
-the agent's again after the game closes its link (doc/MMO.md, 22 December
-2026). Also a non-blocking diagnostic in CI.
+`make mgba-novaboot-cable-club` runs the same trade, then the battle, with
+NovaBoot's native agent resident in both games and checks the serial port's
+owner around each: the agent's before the link, the game's through it, the
+agent's again after the game closes its link (doc/MMO.md, 22 December 2026).
+Also a non-blocking diagnostic in CI.
 
 **First diagnostic CI run (21 December 2026).** Run [50768996021](https://github.com/HelaFaye/gbagate/actions/runs/50768996021) built the pinned headless mGBA, Emerald ROM and SkAIEmu successfully, but both non-blocking gameplay diagnostics exposed harness defects. The trade test stopped during party inspection because it referenced `GetMonData`, which is not an exported name in the pinned `pokeemerald.sym`; that symbol file exports the three-argument alias `GetMonData3` (and the two-argument `GetMonData2`) at the same entry point. The helper now uses `GetMonData3` in commit `ca27e14edff585a2b6f05d334e1d7dac294aa952`. The battle trace reached `Task_StartWiredCableClubBattle` on both games, then observed `CB2_LinkError` at sample frame 176 and `CB2_PrintErrorMessage` at frame 177, with 1161 cable transfers. The sampled link-error flag, error status and error queues remained zero; the trace does not identify the underlying timeout cause. After capturing the failure it also hit a Python `NameError` in its heartbeat formatter; commit `6360fbe3cd1befde4ae1edbfe9be54d2c7d0d6fa` replaces that undefined helper with the existing `g.c.name_of(g.c.callback2())` resolver. Both corrections require a rerun on the updated head. The green emulator job does not imply either diagnostic passed because both steps are `continue-on-error`.
 
