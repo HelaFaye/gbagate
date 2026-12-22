@@ -1354,6 +1354,25 @@ the board; the native agent took 1,101 commands with no bad frame, no
 mailbox overflow and no word dropped. The two-board `novaboot_adapter.py`
 still uses the injected Task.
 
+**The Cable Club trade with the native agent (22 December 2026).** The
+order of work's first two items together, on the emulator, wired:
+`test/mgba/novaboot_cable_club.py` (`make mgba-novaboot-cable-club`) boots
+both games through the NovaBoot payload and runs `cable_trade.py`'s trade on
+a cable between them (both trades, the evolutions and the saves, checked as
+there). Around it: before the link each agent owns the port (its serial
+callback, Multi-Play, its flag); from the game's link-up through both trades
+and saves the game owns it (`SerialCB`, the agent's flag clear); then both
+players cancel in the trade menu, leave as the Cable Club room's exit script
+does (the game's `ExitLinkRoom`: the link closes and the game warps back, to
+where each stood), and each agent owns the port again and runs, its error
+counters clear. Two mutations each fail it (`test/mutants/novaboot_cable_club.json`):
+an agent that keeps claiming the port (the two games then never find each
+other at link-up: yielding is not optional), and one whose yield sticks
+after the link. CI runs it as a non-blocking diagnostic, as the trade
+itself. Not shown: the board relaying during the link (the cable here is
+between the games, so the agent has no transfers of its own before or
+after), RFU, a battle, a real GBA.
+
 The native multi-adapter regression is now available as
 `EMERALD_ROM=/path/to/emerald.gba make mgba-novaboot-native`. It boots the
 resident payload on every mGBA core, then exercises the board relay, server,

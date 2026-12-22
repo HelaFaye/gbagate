@@ -166,6 +166,14 @@ mgba-novaboot: mgba-shim
 # The same adapter regression, booting the resident C payload with the
 # multiboot stub on each mGBA core instead of injecting the Python Task.
 # Requires the user's ROM and a hybrid flash built by tools/build_hybrid.sh.
+# Emerald's own Cable Club trade with NovaBoot's native agent resident in
+# both games: the port moves to the game for the link and back after it.
+mgba-novaboot-cable-club: mgba-shim
+	@test/mgba/fetch_symbols.sh
+	@$(MAKE) -s -C rom/novaboot
+	@python3 -u -I test/mgba/novaboot_cable_club.py "$(EMERALD_ROM)" $(BUILD)/novaboot-cable-club
+.PHONY: mgba-novaboot-cable-club
+
 mgba-novaboot-native: mgba-shim
 	@test/mgba/fetch_symbols.sh
 	@$(MAKE) -s -C rom/novaboot
