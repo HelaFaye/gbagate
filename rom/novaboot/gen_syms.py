@@ -8,6 +8,7 @@ test/mgba/fetch_symbols.sh), into a C/assembler header.
 Only addresses, never bytes of the ROM: what the stub needs to know about the
 cartridge's code it reads from the cartridge itself (stub.c).
 """
+import os
 import sys
 
 NAMES = {
@@ -35,7 +36,12 @@ NAMES = {
     'NB_GPLAYER_AVATAR': 'gPlayerAvatar',
     'NB_MOVE_PLAYER_TO_MAP_COORDS': 'MovePlayerToMapCoords',
     'NB_MOVE_CAMERA_AND_REDRAW_MAP': 'MoveCameraAndRedrawMap',
+    'NB_GMAP_HEADER': 'gMapHeader',
+    'NB_MAPGRID_GET_METATILE_BEHAVIOR_AT': 'MapGridGetMetatileBehaviorAt',
 }
+# Metatile behaviours the guards compare with, by their place in pret's enum
+# (include/constants/metatile_behaviors.h, fetched beside the symbols).
+BEHAVIORS = {'NB_MB_COUNTER': 'MB_COUNTER'}
 
 
 def main(sym_path, out_path):
@@ -50,6 +56,21 @@ def main(sym_path, out_path):
         if n not in addr:
             raise SystemExit('gen_syms: %s is not in %s' % (n, sym_path))
         lines.append('#define %-24s 0x%08X  /* %s */' % (k, addr[n], n))
+    mb_path = os.path.join(os.path.dirname(sym_path), 'metatile_behaviors.h')
+    if not os.path.exists(mb_path):
+        raise SystemExit('gen_syms: %s not found: run test/mgba/fetch_symbols.sh' % mb_path)
+    text = open(mb_path).read()
+    names = []
+    for line in text[text.index('enum {') + 6:].splitlines():
+        line = line.split('//')[0].strip().rstrip(',')
+        if line == 'NUM_METATILE_BEHAVIORS' or line.startswith('}'):
+            break
+        if line:
+            names.append(line)
+    for k, n in BEHAVIORS.items():
+        if n not in names:
+            raise SystemExit('gen_syms: %s is not in %s' % (n, mb_path))
+        lines.append('#define %-24s %d  /* %s */' % (k, names.index(n), n))
     lines += ['#endif', '']
     open(out_path, 'w').write('\n'.join(lines))
 

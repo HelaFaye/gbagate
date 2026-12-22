@@ -83,6 +83,37 @@ REPORT_MAGIC = 0x5442424E
 MB = os.path.join(ROOT, 'build/novaboot/novaboot.mb')
 PROBE_ELF = os.path.join(ROOT, 'build/novaboot/probe.elf')
 WARP_CODE = HANDOFF_BASE + 0x100
+SAVE_DONE = HANDOFF_BASE + 0xF0
+SB1_FLAGS, SB1_FLAG_BYTES = 0x1270, 0x12C      # pret include/global.h, struct SaveBlock1
+SB1_VARS, SB1_VAR_BYTES = 0x139C, 0x200
+SB1_OBJECT_EVENTS = 0xA30
+FIGURE_LIDS = range(0x40, 0x50)                # src/mmo_relay.h MMO_LOCALID + player
+CONTEXT_RUNNING = 0                            # pret src/script.c
+SAVE_GAME = '''
+typedef unsigned char (*save_fn)(unsigned char);
+typedef void (*fn)(void);
+void entry(void) {
+    *(volatile unsigned *)DONE = ((save_fn)(SYM_TrySavingData | 1))(0) | 0x100;   /* SAVE_NORMAL */
+    *(volatile unsigned *)(SYM_gMain + 4) = SYM_CB2_Overworld | 1;
+    ((fn)(SYM_CB2_Overworld | 1))();
+}
+'''
+
+
+def saved_object_event_lids(data):
+    """The local ids of the object events in the newest save on flash: the
+    newest slot's sector holding SaveBlock1's start (id 1, pret
+    include/save.h), its object events at SaveBlock1 +0xA30."""
+    best = None
+    for i in range(len(data) // 0x1000):
+        sec = data[i * 0x1000:(i + 1) * 0x1000]
+        sid, sig, counter = struct.unpack_from('<H', sec, 0xFF4)[0], struct.unpack_from('<I', sec, 0xFF8)[0], \
+            struct.unpack_from('<I', sec, 0xFFC)[0]
+        if sig == 0x08012025 and sid == 1 and (best is None or counter > best[0]):
+            best = (counter, sec)
+    if best is None:
+        return None
+    return [best[1][SB1_OBJECT_EVENTS + 0x24 * k + 8] for k in range(16)]
 QUIET_EVENTS = HANDOFF_BASE + 0x20
 EMPTY_SCRIPTS = HANDOFF_BASE + 0x60
 
@@ -307,6 +338,73 @@ def main(rom, out, n):
         check('... and each game shows the other where they are',
               f01 is not None and f10 is not None and f01[:2] == q1[2:4] and f10[:2] == q0[2:4] and not f01[4] and not f10[4],
               (f01, q1[2:4], f10, q0[2:4]))
+        # The A button in front of a figure (rom/novaboot/guards.c). The figure
+        # has no template: without the guard the game would run what it reads
+        # from where the template's script pointer would be, as a script.
+        guard_addr = symbols['nb_guard_stats']
+        lc = games[lose].c
+        toward = E.RIGHT if (q0, q1)[win][2] > (q0, q1)[lose][2] else E.LEFT
+        keys = [0] * n
+        keys[lose] = toward
+        frame(m, games, srv, keys)             # a tap: the figure is solid, so a turn
+        for _ in range(20):
+            frame(m, games, srv, [0] * n)
+        here = games[lose].player()
+        want_facing = 4 if toward == E.RIGHT else 3
+        check('the loser faces the winner\'s figure, next to it (%s)' % (here[2:5],),
+              here[4] == want_facing and here[2:4] == start[lose][2:4], here)
+        sb = lc.r32(lc.sym['gSaveBlock1Ptr'])
+        flags0, vars0 = lc.read(sb + SB1_FLAGS, SB1_FLAG_BYTES), lc.read(sb + SB1_VARS, SB1_VAR_BYTES)
+        guard0 = struct.unpack('<3I', lc.read(guard_addr, 12))
+        keys = [0] * n
+        keys[lose] = E.A
+        frame(m, games, srv, keys)
+        ran = False
+        for _ in range(90):
+            frame(m, games, srv, [0] * n)
+            ran = ran or lc.r8(lc.sym['sGlobalScriptContextStatus']) == CONTEXT_RUNNING
+        guard1 = struct.unpack('<3I', lc.read(guard_addr, 12))
+        check('A in front of the figure: taken away by the guard (%d -> %d)' % (guard0[1], guard1[1]),
+              guard1[1] == guard0[1] + 1)
+        check('... no script ran, the player where it was, in the overworld',
+              not ran and games[lose].player()[2:4] == start[lose][2:4] and
+              lc.callback2() == (lc.sym['CB2_Overworld'] | 1),
+              (ran, games[lose].player()[2:4], lc.name_of(lc.callback2() & ~1)))
+        check('... the save block\'s flags and variables unchanged',
+              lc.read(sb + SB1_FLAGS, SB1_FLAG_BYTES) == flags0 and lc.read(sb + SB1_VARS, SB1_VAR_BYTES) == vars0)
+
+        # The save with the figure on screen (guards.c): the game copies its
+        # object events into the save block; the figure must not reach flash.
+        lc.w32(SAVE_DONE, 0)
+        dropped0 = struct.unpack('<10I', lc.read(stats_addr, 40))[4]
+        lc.call_once(SAVE_GAME, base=WARP_CODE, defines={'DONE': hex(SAVE_DONE)})
+        save_frames = 0
+        for save_frames in range(1, 901):
+            frame(m, games, srv, [0] * n)
+            if lc.r32(SAVE_DONE):
+                break
+        for _ in range(30):
+            frame(m, games, srv, [0] * n)
+        guard2 = struct.unpack('<3I', lc.read(guard_addr, 12))
+        flash = saved_object_event_lids(lc.savedata())
+        ram = [lc.r8(sb + SB1_OBJECT_EVENTS + 0x24 * k + 8) for k in range(16)]
+        check('the loser\'s game saves with the figure on screen (TrySavingData said %#x)' % lc.r32(SAVE_DONE),
+              lc.r32(SAVE_DONE) == 0x101 and games[lose].figure(win) is not None)
+        check('... no figure in the save on flash (local ids %s), the guard cleared %d'
+              % (flash, guard2[2] - guard1[2]),
+              flash is not None and not any(x in FIGURE_LIDS for x in flash) and guard2[2] > guard1[2])
+        check('... nor in the save block\'s copy; the figure still on screen',
+              not any(x in FIGURE_LIDS for x in ram) and games[lose].figure(win) is not None, ram)
+        # The save holds the game's main loop for its length, while the serial
+        # interrupt goes on filling the agent's RX ring, which only the main
+        # loop empties: the ring overflows. The board's words then are its
+        # idle words (it sends commands only against the agent's credits); the
+        # checks after the walk below (no bad frame, every figure right) show
+        # nothing was lost that mattered.
+        save_dropped = struct.unpack('<10I', lc.read(stats_addr, 40))[4] - dropped0
+        print('    the save held the main loop for about %d frames; %d words dropped from the RX ring meanwhile'
+              % (save_frames, save_dropped))
+
         press_until_moved(m, games, srv, n, {win: E.LEFT if win == 0 else E.RIGHT})
         for _ in range(60):
             frame(m, games, srv, [0] * n)
@@ -341,7 +439,9 @@ def main(rom, out, n):
         check('every transfer reached its native agent: one interrupt each, its GBA on the bus',
               all(x[1] == 0 and c[6] == x[0] & 0xFFFF for x, c in zip(cables, counts)),
               (cables, [c[6] for c in counts]))
-        check('no word lost to a full native RX ring', not any(c[4] for c in counts), counts)
+        dropped = [c[4] - (save_dropped if g.i == lose else 0) for c, g in zip(counts, games)]
+        check('no word lost to a full native RX ring, apart from during the save (%s)' % dropped,
+              not any(dropped), counts)
         check('no native agent mailbox overflowed', not any(c[2] for c in counts), counts)
         bad_detail = [struct.unpack('<11I', g.c.read(stats_addr + 40, 44)) for g in games]
         bad_names = {0: 'none', 1: 'invalid header', 2: '0xFFFF inside a frame', 3: 'checksum mismatch'}

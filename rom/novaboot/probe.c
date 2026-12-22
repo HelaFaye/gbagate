@@ -30,10 +30,13 @@ typedef void (*callback_t)(void);
 static volatile uint32_t s_orig_cb1;
 
 extern void nb_agent_frame(void);
+extern void nb_a_guard(void);
+extern void nb_save_guard(void);
 
 void nb_cb1(void) {
     nb_counts.cb1_runs++;
     nb_agent_frame();
+    nb_a_guard();                                      /* before the game's callback1 reads A (guards.c) */
     uint32_t orig = s_orig_cb1;
     if (orig) {
         ((callback_t)orig)();
@@ -44,6 +47,7 @@ void nb_irq(void) {
     nb_counts.irqs++;
     if (REG_IF & REG_IE & 1) {
         nb_counts.vblanks++;
+        nb_save_guard();                               /* each frame, wherever the game is (guards.c) */
     }
     if (CALLBACK2 != (NB_CB2_OVERWORLD | 1)) {
         return;                                        /* not in the overworld: leave it be */

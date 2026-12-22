@@ -1,0 +1,17 @@
+{
+  "command": "make -s -C rom/novaboot >/dev/null && python3 -u -I test/mgba/novaboot_native_adapter.py \"$EMERALD_ROM\" build/novaboot-native 2",
+  "mutants": [
+    {"name": "no A-button guard",
+     "file": "rom/novaboot/probe.c",
+     "old": "    nb_a_guard();                                      /* before the game's callback1 reads A (guards.c) */",
+     "new": ""},
+    {"name": "no save guard",
+     "file": "rom/novaboot/probe.c",
+     "old": "        nb_save_guard();                               /* each frame, wherever the game is (guards.c) */",
+     "new": ""},
+    {"name": "the A guard takes away nothing",
+     "file": "rom/novaboot/guards.c",
+     "old": "    *new_keys &= (u16)~A_BUTTON;\n",
+     "new": ""}
+  ]
+}
