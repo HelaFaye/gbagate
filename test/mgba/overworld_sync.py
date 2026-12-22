@@ -676,27 +676,39 @@ def battle(m, games, out):
     m.lib.m_bus_plug(0x3)                                   # a cable between players 0 and 1 only
     m.attach()                                              # ... player 0 the parent
     m.run(30)
+    battle_lifecycle(m, games, out)
+
+
+def battle_lifecycle(m, games, out, base=E.FREE_EWRAM, linked=None):
+    """From games 0 and 1 on one cable in the overworld, each with its one
+    Pokemon (player 0 Treecko, player 1 Torchic): the game's link, the Cable
+    Club battle, fought to its end, and back to the overworld. Injected
+    helpers are built at base; linked(m, games), if given, runs once the
+    link is up. Returns whether both games got back to the overworld."""
+    a, b = games[0], games[1]
     for g in (a, b):
-        g.c.call_once(L4.CALL % 'OpenLink')
+        g.c.call_once(L4.CALL % 'OpenLink', base=base)
     for _ in range(80):
         m.run(15)
         if all(L4.status(g.c)['count'] == 2 for g in (a, b)):
             break
     check('linked: both games count two players', all(L4.status(g.c)['count'] == 2 for g in (a, b)))
-    a.c.call_once(L4.CALL % 'CheckShouldAdvanceLinkState')
+    a.c.call_once(L4.CALL % 'CheckShouldAdvanceLinkState', base=base)
     for _ in range(160):
         m.run(15)
         if all(g.c.r8(m.sym['gReceivedRemoteLinkPlayers']) for g in (a, b)):
             break
     check('... and exchanged their link player records',
           all(g.c.r8(m.sym['gReceivedRemoteLinkPlayers']) for g in (a, b)))
+    if linked:
+        linked(m, games)
 
     # TryTradeLinkup saves the linked player roster before entering the
     # Colosseum. link4's lower-level OpenLink helper intentionally does not,
     # so reproduce that game-owned state transition before testing battle's
     # close/reopen sequence.
     for g in (a, b):
-        g.c.call_once(SAVE_LINK_PLAYERS)
+        g.c.call_once(SAVE_LINK_PLAYERS, base=base)
     m.run(1)
     saved_counts = [g.c.r8(g.c.sym['gSavedLinkPlayerCount']) for g in (a, b)]
     saved_ids = [g.c.r8(g.c.sym['gSavedMultiplayerId']) for g in (a, b)]
@@ -704,7 +716,7 @@ def battle(m, games, out):
           saved_counts == [2, 2] and saved_ids == [0, 1])
 
     for g in (a, b):                                        # as the Cable Club does next
-        g.c.call_once(L4.CALL % 'StartSendingKeysToLink')
+        g.c.call_once(L4.CALL % 'StartSendingKeysToLink', base=base)
     previous = 0
     for sample in (1, 4, 10, 30):
         m.run(sample - previous)
@@ -731,7 +743,7 @@ def battle(m, games, out):
               c.r32(callback_addr) == 0)
 
     for g in (a, b):
-        g.c.call_once(START_BATTLE)
+        g.c.call_once(START_BATTLE, base=base)
     m.run(1)  # give both one-shot helpers a main-loop opportunity
     for g in (a, b):
         task = battle_task(g)
@@ -799,7 +811,7 @@ def battle(m, games, out):
 
     seen_a, seen_b, agree, turns = [], [], True, 0
     for f in range(12000):                                  # both press A: FIGHT, the first move, the text
-        keys = [0] * N
+        keys = [0] * m.n
         if f % 20 < 3:
             keys[0] = keys[1] = E.A
         m.run(1, keys)
@@ -822,13 +834,14 @@ def battle(m, games, out):
     print('    player %d won: HP %s' % (winner, seen_a[-1]))
     back = False
     for _ in range(900):
-        m.run(5, [E.A if _ % 4 == 0 else 0] * N)
+        m.run(5, [E.A if _ % 4 == 0 else 0] * m.n)
         if all(g.c.callback2() == m.sym['CB2_Overworld'] | 1 for g in (a, b)):
             back = True
             break
     check('both back in the overworld afterwards', back)
     for g in (a, b):
         g.c.shot(os.path.join(out, 'overworld-after-battle-player%d.png' % g.i))
+    return back
 
 
 LAB_DOOR = (7, 16)                        # Littleroot Town's warp 2: Professor Birch's lab

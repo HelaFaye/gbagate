@@ -37,7 +37,9 @@ jobs:
           python3 - <<'PY'
           import ast
           from pathlib import Path
-          for name in ("test/mgba/emerald.py", "test/mgba/novaboot_native_adapter.py"):
+          for name in ("test/mgba/emerald.py", "test/mgba/novaboot_native_adapter.py",
+                       "test/mgba/novaboot_cable_club.py", "test/mgba/cable_trade.py",
+                       "test/mgba/overworld_sync.py"):
               ast.parse(Path(name).read_text(), filename=name)
               print(f"syntax OK: {name}")
           PY
@@ -652,6 +654,28 @@ jobs:
         shell: bash
         run: |
           printf 'Native NovaBoot regression outcome: %s\n' '${{ steps.native-novaboot.outcome }}' >> "$GITHUB_STEP_SUMMARY"
+
+      # The same Cable Club trade, then the battle, with NovaBoot's native
+      # agent resident in both games: the agent owns the idle port, the game's
+      # link takes it, and the agent owns it again once the link closes.
+      # Diagnostic, as the trade and battle above are.
+      - name: diagnose the Cable Club trade and battle with the native NovaBoot agent
+        id: novaboot-cable-club-diagnostic
+        continue-on-error: true
+        timeout-minutes: 30
+        shell: bash
+        env:
+          EMERALD_ROM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.gba
+          POKEEMERALD_SYM: ${{ github.workspace }}/build/pokeemerald/pokeemerald.sym
+        run: |
+          set -o pipefail
+          make mgba-novaboot-cable-club 2>&1 | tee build/novaboot-cable-club-diagnostic.log
+
+      - name: record native-agent Cable Club trade diagnostic outcome
+        if: always()
+        shell: bash
+        run: |
+          printf 'Native-agent Cable Club trade and battle diagnostic outcome: %s\n' '${{ steps.novaboot-cable-club-diagnostic.outcome }}' >> "$GITHUB_STEP_SUMMARY"
 
       - name: the shared overworld through two emulated adapters
         timeout-minutes: 10

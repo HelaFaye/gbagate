@@ -14,6 +14,9 @@ import emerald as E
 import link4 as L4
 import overworld_sync as OW
 
+# Where the injected helpers are built, and where READ_PARTIES leaves its
+# 40 bytes; a NovaBoot test moves both into the payload's handoff region.
+CODE_BASE = E.FREE_EWRAM
 OUT = E.FREE_EWRAM + 0x500
 MON_SIZE = 100
 MON_DATA_SPECIES = 11
@@ -134,7 +137,7 @@ def run_injected(g, limit=30):
 
 
 def read_parties(g, restore):
-    g.c.call_once(READ_PARTIES, defines={
+    g.c.call_once(READ_PARTIES, base=CODE_BASE, defines={
         "OUT": hex(OUT), "RESTORE": hex(restore),
         "MON_SIZE": MON_SIZE,
         "MON_DATA_SPECIES": MON_DATA_SPECIES,
@@ -149,7 +152,7 @@ def read_parties(g, restore):
 
 def add_mon(g, species, item):
     restore = g.c.callback2()
-    g.c.call_once(GIVE_MON, defines={
+    g.c.call_once(GIVE_MON, base=CODE_BASE, defines={
         "SPECIES": species, "ITEM": item, "RESTORE": hex(restore)
     })
     run_injected(g)
@@ -158,7 +161,7 @@ def add_mon(g, species, item):
 def setup_link(m, games):
     print("  -- TryTradeLinkup: real Cable Club link-up")
     for g in games:
-        g.c.call_once(TRY_TRADE_LINKUP)
+        g.c.call_once(TRY_TRADE_LINKUP, base=CODE_BASE)
     m.run(40)
 
     leader = next((g for g in games if L4.status(g.c).get("master")), games[0])
@@ -268,7 +271,20 @@ def main(rom, out):
     where = OW.warp_all(m, games, ((10, 18), (11, 18)))
     check("both players are in the Emerald overworld",
           all(p[:2] == OW.LITTLEROOT for p in where), str(where))
+    m.lib.m_bus_plug(0x3)
+    m.attach()
+    m.run(20)
+    trade_lifecycle(m, games, out)
+    print("emerald Cable Club trade  %s" %
+          ("all checks passed" if not fails else "FAILURES"))
+    return 1 if fails else 0
 
+
+def trade_lifecycle(m, games, out, linked=None):
+    """From two linked games in the overworld: the two parties, link-up,
+    trade menu, both trades with their evolution and saves, ending in the
+    trade menu. linked(m, games), if given, runs once the link is up.
+    Returns False once a step has failed and the rest was skipped."""
     # Two healthy party members each: the first is deliberately trade-evolving
     # and carries a distinct held berry; the second prevents a last-mon trade.
     # Clamperl is in Emerald's Hoenn Dex, so it is legal before the National
@@ -293,7 +309,7 @@ def main(rom, out):
             g.c.write(order_addr, bytes((1, 2, 0, 0)))
     check("fresh-save selected party order initialized", order_ok)
     if not order_ok:
-        return 1
+        return False
 
     before_parties = [read_parties(g, g.c.callback2()) for g in games]
     check("each trainer has two live trade candidates",
@@ -306,24 +322,23 @@ def main(rom, out):
           str([v[1] for v in before_parties]))
     if fails:
         print("  setup checks failed; refusing to start the trade")
-        return 1
+        return False
 
     flash_before = [g.c.savedata() for g in games]
-    m.lib.m_bus_plug(0x3)
-    m.attach()
-    m.run(20)
     if not setup_link(m, games):
         for g in games:
             g.c.shot(os.path.join(out, "cable-trade-linkup-player%d.png" % g.i))
-        return 1
+        return False
+    if linked:
+        linked(m, games)
 
     print("  -- enter Emerald's own trade menu")
     for g in games:
-        g.c.call_once(START_TRADE_MENU)
+        g.c.call_once(START_TRADE_MENU, base=CODE_BASE)
     if not trade_menu_ready(m, games):
         for g in games:
             g.c.shot(os.path.join(out, "cable-trade-menu-timeout-player%d.png" % g.i))
-        return 1
+        return False
 
     parties = [read_parties(g, g.c.callback2()) for g in games]
     check("each trade menu has the correct partner party and held items",
@@ -340,12 +355,12 @@ def main(rom, out):
     menu = m.sym.addr.get("CB2_TradeMenu", 0)
     if not link_trade or not menu:
         check("trade lifecycle symbols available", False)
-        return 1
+        return False
 
     if not complete_trade(m, games, 0, link_trade, menu, "Clamperl trade evolution"):
         for g in games:
             g.c.shot(os.path.join(out, "cable-trade-evolution-timeout-player%d.png" % g.i))
-        return 1
+        return False
     evolved = [read_parties(g, g.c.callback2()) for g in games]
     # The Deep Sea item moves with the traded Clamperl, then Emerald's own
     # EVO_TRADE_ITEM code consumes it while evolving the received Pokémon.
@@ -359,7 +374,7 @@ def main(rom, out):
     if not complete_trade(m, games, 1, link_trade, menu, "held-berry trade"):
         for g in games:
             g.c.shot(os.path.join(out, "cable-trade-held-item-timeout-player%d.png" % g.i))
-        return 1
+        return False
     results = [read_parties(g, g.c.callback2()) for g in games]
     check("player 0 receives Torchic holding the partner's Sitrus Berry",
           results[0][1][1] == (280, ITEM_SITRUS_BERRY), str(results[0][1]))
@@ -380,9 +395,7 @@ def main(rom, out):
     for g in games:
         g.c.shot(os.path.join(out, "cable-trade-return-player%d.png" % g.i))
 
-    print("emerald Cable Club trade  %s" %
-          ("all checks passed" if not fails else "FAILURES"))
-    return 1 if fails else 0
+    return True
 
 
 if __name__ == "__main__":

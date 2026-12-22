@@ -1,0 +1,17 @@
+{
+  "command": "make -s -C rom/novaboot >/dev/null && python3 -u -I test/mgba/novaboot_cable_club.py \"$EMERALD_ROM\" build/novaboot-cable-club",
+  "mutants": [
+    {
+      "name": "the agent never yields the port to the game's link",
+      "file": "rom/novaboot/agent.c",
+      "old": "    if (game_has_port()) {\n        if (SERIAL_CB == (u32)(uintptr_t)nb_serial_callback) {",
+      "new": "    if (0) {\n        if (SERIAL_CB == (u32)(uintptr_t)nb_serial_callback) {"
+    },
+    {
+      "name": "the agent's yield sticks: it never takes the port back",
+      "file": "rom/novaboot/agent.c",
+      "old": "static int game_has_port(void)\n{\n    return ",
+      "new": "static int game_has_port(void)\n{\n    static u8 yielded;\n    if (*(volatile u8 *)(uintptr_t)NB_S_LINK_OPEN != 0) {\n        yielded = 1;\n    }\n    return yielded || "
+    }
+  ]
+}
