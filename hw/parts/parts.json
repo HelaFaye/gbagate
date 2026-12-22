@@ -60,6 +60,7 @@
      "nominal": {"length_mm": 22.52, "width_mm": 18.0, "edge_rows": "2 x 9 at 2.54 mm", "antenna": "ceramic chip antenna at the end opposite the USB-C"},
      "nominal_source": "seller listings: 22.52 x 18 mm in text, 23 x 18 in the drawing; another project measured its unit at 23.67 x 18.50 (pocketforge-os/test-node-hw, ESP32-S3-SUPERMINI-PROVENANCE.md). No vendor drawing exists.",
      "measure": ["board length and width", "edge row spacing (centre to centre) and the first pin's distance from the USB end", "inner-row hole positions (doc/CARRIER.md: may be off the 2.54 mm grid)", "antenna position and length from the board end", "component height on top and bottom"],
+     "checklist": "doc/CARRIER.md, Measuring a Supermini",
      "status": "nominal"},
     {"id": "touch_panel_28", "role": "2.8\"/3.2\" ILI9341 or DIYables ST7789 touch module", "boards": ["touch"],
      "nominal": {"header": "1 x 14 at 2.54 mm on one short edge, 1 x 4 card header on the other"},

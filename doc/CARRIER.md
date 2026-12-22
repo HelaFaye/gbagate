@@ -324,9 +324,68 @@ link socket's footprint is Gekkio's (`GameBoy_LinkPort_MGB_Horizontal`, as on
 knob module and the micro SD breakout. No vendor drawing exists for any of
 them, and published sizes disagree (the Supermini: 22.52 x 18 mm in its
 listing's text, 23 x 18 in its drawing, 23.67 x 18.50 as measured by another
-project). parts.json lists what to measure on each before a layout uses it:
-for the Supermini, its outline, the row spacing, the inner-row holes, and
-where its antenna is.
+project). parts.json lists what to measure on each before a layout uses it;
+for the Supermini, the checklist below.
+
+### Measuring a Supermini
+
+Measure the board you will build with: Superminis from different sellers
+differ, and nothing here is verified until one is measured. Calipers
+(0.02 mm) and a loupe or a phone camera are enough. Work with the board
+flat, top side up, USB-C at the bottom, and take every position from the
+**bottom-left corner of the PCB** (x to the right, y up, in mm). Measure each
+length twice and record both; repeat on a second board if you have one.
+
+Identify the board first:
+
+- [ ] Seller, listing and order date
+- [ ] Silkscreen and revision on the back (e.g. `HW-747 V0.0.2`)
+- [ ] Chip marking: `ESP32-S3FH4R2` (quad PSRAM: GPIO 33-37 free, as the
+      pin map assumes). A different marking (octal PSRAM) changes the pin
+      map: stop and check "The Supermini's pins" above.
+- [ ] Antenna type: ceramic chip (colour, size, any marking) or PCB trace
+
+Outline and thickness:
+
+- [ ] PCB length (y) and width (x), at the board edge, not the USB shell
+- [ ] PCB thickness
+- [ ] How far the USB-C shell overhangs the bottom edge
+- [ ] Tallest part on top (usually the USB-C shell) and on the bottom, above
+      the PCB surface
+
+The edge rows (9 holes each side):
+
+- [ ] Centre of the first hole (nearest USB) in each row: x and y
+- [ ] Centre of the last hole in each row: y (pitch = span / 8; expect 2.54)
+- [ ] Row spacing, centre to centre (the left row's x to the right row's x)
+- [ ] Hole diameter, and whether the holes are castellated (cut through the
+      edge) or full holes
+- [ ] Which hole is which signal, against the silkscreen: GPIO 1-13, 43,
+      44, 5V, GND, 3V3 (compare with `port/esp32s3/board.h`)
+
+The inner rows (the through-holes on the underside):
+
+- [ ] Centre of every inner hole, and which GPIO it is (14-18, 21, 33, 34,
+      37, 38 on one side; 35, 36, 39-42, 45-48 on the other)
+- [ ] Whether they sit on the 2.54 mm grid of the edge rows: if not, the
+      carrier gives them their own pads (see "The Supermini's pins")
+
+The antenna and what is near it:
+
+- [ ] The antenna's outline: its near and far edge (y) and its sides (x)
+- [ ] Where the module's ground copper ends below it (the bare area's y),
+      top and bottom, by eye or by light through the board
+- [ ] Any matching parts next to it (the small passives between the chip
+      and the antenna): position
+- [ ] The nearest edge-row holes to the antenna: their y
+
+Record the results in `hw/parts/parts.json`, under the module's entry, as
+`measured` (each value with its unit), set its `status` to `measured`, and
+note the board's identity; a photo of each side with a ruler in frame helps
+the next reader. Then the module footprint and the antenna simulation
+(`hw/sim/antenna_placement.py`: `MOD_W`, `MOD_L`, `PIN_X`, `PIN_Y`,
+`GND_END`, and the antenna's place) take the measured values instead of the
+nominal ones.
 
 ## Firmware still to write
 
