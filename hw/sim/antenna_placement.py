@@ -262,6 +262,8 @@ def main(argv):
     ap.add_argument('--end', type=float, default=1e-6, help='stop when the energy has fallen to this fraction')
     ap.add_argument('--nrts', type=int, default=400000, help='at most this many timesteps')
     ap.add_argument('--fine', type=float, default=0.4, help='the fine grid around the antenna, mm')
+    ap.add_argument('--no-baseline', action='store_true',
+                    help="don't run 'edge' first (shifts then come from another run's baseline)")
     ap.add_argument('--post-only', action='store_true', help='measure finished runs in --out again, without simulating')
     ap.add_argument('--no-carrier', action='store_true', help=argparse.SUPPRESS)
     ap.add_argument('--no-pins', action='store_true', help=argparse.SUPPRESS)
@@ -275,16 +277,17 @@ def main(argv):
             'no_carrier': a.no_carrier, 'no_pins': a.no_pins, 'end': a.end, 'nrts': a.nrts, 'fine': a.fine}
     if 'edge' in cases:
         cases = ['edge'] + [c for c in cases if c != 'edge']
-    else:
+    elif not a.no_baseline:
         cases = ['edge'] + cases          # the baseline the shifts are measured from
     results = []
     for c in cases:
         r = run(c, a.out, tune, simulate=not a.post_only)
-        r['shift_MHz'] = round((r['f_res_GHz'] - results[0]['f_res_GHz']) * 1000, 1) if results else 0.0
+        base = results[0] if results and results[0]['case'] == 'edge' else (r if c == 'edge' else None)
+        r['shift_MHz'] = round((r['f_res_GHz'] - base['f_res_GHz']) * 1000, 1) if base else None
         results.append(r)
         print('%-14s resonance %.3f GHz (%+6.1f MHz, R %6.1f ohm): radiation efficiency %5.1f%% there, '
               '%5.1f%% at 2.44 GHz; Dmax %4.1f dBi  [%d cells]' % (
-                  c, r['f_res_GHz'], r['shift_MHz'], r['r_peak_ohm'], r['rad_eff_res_pct'],
+                  c, r['f_res_GHz'], r['shift_MHz'] if r['shift_MHz'] is not None else float('nan'), r['r_peak_ohm'], r['rad_eff_res_pct'],
                   r['rad_eff_2g44_pct'], r['dmax_res_dBi'], r['cells']), flush=True)
     with open(os.path.join(a.out, 'results.json'), 'w') as fh:
         json.dump({'antenna': dict(IFA, ret=a.ret, short_dx=a.short_dx), 'end_criteria': a.end,
