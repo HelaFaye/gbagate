@@ -104,5 +104,6 @@
   "openEMS": "openEMS-Project 71dec6f (openEMS v0.37.0-102-g37022fcd, CSXCAD v0.8.0-alpha1-17-gff72b26), headless, 4 threads",
   "command": "hw/sim/antenna_placement.py --out DIR, then --post-only (resonance and efficiency measured from the saved run)",
   "note": "stand-in antenna; module dimensions nominal (hw/parts/parts.json); ranks placements, not the Supermini's performance"
- }
+ },
+ "verdict": "invalid: grid artifacts (see 2026-12-22-panel-sweep.json, panel_meshonly_15)"
 }

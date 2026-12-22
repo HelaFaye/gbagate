@@ -402,8 +402,20 @@ radiation efficiency compares. The module's dimensions are nominal. These
 results rank placements; they are not the Supermini's performance, which
 only the bench can give.
 
+**These results are invalid; do not use them (found 22 December 2026).** A
+control run gave the panel-beside cases' resonance shift (+152.5 MHz) with
+the panel's mesh lines added and no panel at all
+(`panel_meshonly_15`). The shifts come from the simulation grid, which
+every case changes, not from the placements. A panel sweep at 5-30 mm, and a
+smaller plate, gave the same +130-150 MHz whatever the distance, as an
+artifact would. The table and the conclusions below are kept as the record
+of that run, not as findings. The model is being fixed (a fixed fine grid
+around the antenna in all three axes, shown to converge before any case is
+compared), and the comparison will be rerun.
+
 Run of 22 December 2026 (`hw/sim/results/2026-12-22.json`; openEMS-Project
-71dec6f, openEMS v0.37.0-102-g37022fcd; each case stopped at -60 dB):
+71dec6f, openEMS v0.37.0-102-g37022fcd; each case stopped at -60 dB),
+**invalid, see above**:
 
 | case | placement | resonance shift | radiation efficiency at 2.44 GHz |
 |---|---|---|---|
@@ -416,7 +428,7 @@ Run of 22 December 2026 (`hw/sim/results/2026-12-22.json`; openEMS-Project
 | panel_side_15 | edge, the panel 15 mm beside the module | +150 MHz | 93.7% |
 | panel_over | edge, the panel stacked over the module and its antenna | +248 MHz | 75.2% |
 
-What they say, within the stand-in's limits:
+What that run seemed to say (**invalid**: grid artifacts, see above):
 
 - **The carrier's ground and the panel tune the antenna, a lot.** Moving the
   carrier's edge 6 mm, or putting the panel beside the module, shifts the
@@ -438,7 +450,8 @@ What they say, within the stand-in's limits:
   which could explain this; it is not confirmed. A finer sweep of the
   panel's distance and side (5-30 mm) is the next simulation.
 
-So, for the touch carrier's layout: put the Supermini at a carrier edge with
+Until the rerun, the layout advice rests on Espressif's guidance alone, not on
+this simulation. Espressif's advice for the touch carrier's layout: put the Supermini at a carrier edge with
 its antenna end past the edge (or over a ground cut-out if it must sit
 inside the board, cut on both sides and below), put the panel module away
 from the antenna's end and not over the module, and keep 15 mm of clearance

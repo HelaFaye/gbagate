@@ -85,7 +85,7 @@ CASES = {
 
 PANEL = (50.0, 70.0)              # the panel module's metal, x by y (nominal: a 2.8" module)
 SMALL = (30.0, 40.0)              # a plate too small to resonate in the band (half-wave above 3.7 GHz)
-SIDE = re.compile(r'^panel_(side|small)_(\d+(?:\.\d+)?)$')
+SIDE = re.compile(r'^panel_(side|small|meshonly)_(\d+(?:\.\d+)?)$')
 
 
 def describe(case):
@@ -95,7 +95,9 @@ def describe(case):
         return CASES[case]
     m = SIDE.match(case)
     if m:
-        w, l = PANEL if m.group(1) == 'side' else SMALL
+        w, l = SMALL if m.group(1) == 'small' else PANEL
+        if m.group(1) == 'meshonly':
+            return 'edge, with the mesh lines of a %g x %g mm plate %s mm beside the module, and no plate (a control)' % (w, l, m.group(2))
         return 'edge, with a %g x %g mm metal plate %s mm beside the module' % (w, l, m.group(2))
     return None
 
@@ -114,7 +116,7 @@ def geometry(case):
     m = SIDE.match(case)
     if m:
         d = float(m.group(2))
-        w, l = PANEL if m.group(1) == 'side' else SMALL
+        w, l = SMALL if m.group(1) == 'small' else PANEL
         panel = ([MOD_W / 2 + d, MOD_L - l, z0], [MOD_W / 2 + d + w, MOD_L, z0 + 4.0])
     elif case == 'panel_end_10':
         panel = ([-25.0, MOD_L + 10.0, CAR_T + 3.0], [25.0, MOD_L + 10.0 + 70.0, CAR_T + 7.0])
@@ -178,7 +180,7 @@ def build(case, sim_path, tune):
         pec.AddBox([ifa['arm_to'] - ifa['ret'], y_ret, Z_TOP], [ifa['arm_to'], y_ret + w, Z_TOP], priority=10)  # return
     port = fdtd.AddLumpedPort(1, 50, [fx, y0, Z_TOP], [fx + w, y0 + port_len, Z_TOP], 'y', 1.0, priority=5)
 
-    if panel is not None:
+    if panel is not None and not case.startswith('panel_meshonly_'):
         pec.AddBox(panel[0], panel[1], priority=10)
 
     # mesh: the structure's edges, fine at the antenna, then the air box

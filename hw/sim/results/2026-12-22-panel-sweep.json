@@ -1,0 +1,114 @@
+{
+ "antenna": {
+  "feed_x": -4.0,
+  "short_dx": 1.0,
+  "h": 3.5,
+  "w": 0.8,
+  "arm_to": 8.4,
+  "ret": 4.0
+ },
+ "end_criteria": 1e-06,
+ "baseline": "edge",
+ "results": [
+  {
+   "case": "edge",
+   "what": "the module at the carrier edge (its antenna end flush with it): the carrier ground runs under the antenna",
+   "cells": 290321,
+   "f_res_GHz": 2.4025,
+   "r_peak_ohm": 738.0,
+   "rad_eff_res_pct": 92.4,
+   "dmax_res_dBi": 4.29,
+   "rad_eff_2g44_pct": 93.0,
+   "shift_MHz": 0.0
+  },
+  {
+   "case": "panel_side_5",
+   "what": "edge, with a 50 x 70 mm metal plate 5 mm beside the module",
+   "cells": 303030,
+   "f_res_GHz": 2.5475,
+   "r_peak_ohm": 381.0,
+   "rad_eff_res_pct": 95.5,
+   "dmax_res_dBi": 4.2,
+   "rad_eff_2g44_pct": 92.2,
+   "shift_MHz": 145.0
+  },
+  {
+   "case": "panel_side_10",
+   "what": "edge, with a 50 x 70 mm metal plate 10 mm beside the module",
+   "cells": 305916,
+   "f_res_GHz": 2.5525,
+   "r_peak_ohm": 344.4,
+   "rad_eff_res_pct": 96.2,
+   "dmax_res_dBi": 4.76,
+   "rad_eff_2g44_pct": 93.1,
+   "shift_MHz": 150.0
+  },
+  {
+   "case": "panel_side_20",
+   "what": "edge, with a 50 x 70 mm metal plate 20 mm beside the module",
+   "cells": 326118,
+   "f_res_GHz": 2.5525,
+   "r_peak_ohm": 309.5,
+   "rad_eff_res_pct": 96.8,
+   "dmax_res_dBi": 5.44,
+   "rad_eff_2g44_pct": 94.0,
+   "shift_MHz": 150.0
+  },
+  {
+   "case": "panel_side_30",
+   "what": "edge, with a 50 x 70 mm metal plate 30 mm beside the module",
+   "cells": 326118,
+   "f_res_GHz": 2.555,
+   "r_peak_ohm": 297.9,
+   "rad_eff_res_pct": 97.0,
+   "dmax_res_dBi": 5.8,
+   "rad_eff_2g44_pct": 94.0,
+   "shift_MHz": 152.5
+  },
+  {
+   "case": "panel_small_3",
+   "what": "edge, with a 30 x 40 mm metal plate 3 mm beside the module",
+   "cells": 277056,
+   "f_res_GHz": 2.5325,
+   "r_peak_ohm": 391.8,
+   "rad_eff_res_pct": 95.3,
+   "dmax_res_dBi": 4.33,
+   "rad_eff_2g44_pct": 93.3,
+   "shift_MHz": 130.0
+  },
+  {
+   "case": "panel_small_10",
+   "what": "edge, with a 30 x 40 mm metal plate 10 mm beside the module",
+   "cells": 294372,
+   "f_res_GHz": 2.5525,
+   "r_peak_ohm": 335.1,
+   "rad_eff_res_pct": 96.3,
+   "dmax_res_dBi": 4.75,
+   "rad_eff_2g44_pct": 93.7,
+   "shift_MHz": 150.0
+  },
+  {
+   "case": "panel_small_20",
+   "what": "edge, with a 30 x 40 mm metal plate 20 mm beside the module",
+   "cells": 311688,
+   "f_res_GHz": 2.5525,
+   "r_peak_ohm": 301.8,
+   "rad_eff_res_pct": 97.0,
+   "dmax_res_dBi": 5.76,
+   "rad_eff_2g44_pct": 94.3,
+   "shift_MHz": 150.0
+  },
+  {
+   "case": "panel_meshonly_15",
+   "what": "edge, with the mesh lines of a 50 x 70 mm plate 15 mm beside the module, and no plate (a control)",
+   "cells": 311688,
+   "f_res_GHz": 2.555,
+   "r_peak_ohm": 305.8,
+   "rad_eff_res_pct": 96.8,
+   "dmax_res_dBi": 5.16,
+   "rad_eff_2g44_pct": 94.0,
+   "shift_MHz": 152.5
+  }
+ ],
+ "verdict": "invalid: panel_meshonly_15 (mesh lines, no panel) shifts as much as the panels; the shifts are grid artifacts"
+}
