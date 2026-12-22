@@ -1,0 +1,112 @@
+{
+ "hw/lib/third_party/gekkio/Gekkio_Connector.pretty/GameBoy_LinkPort_MGB_Horizontal.kicad_mod": {
+  "bytes": 5129,
+  "sha256": "ab21f27288d6c49c49f0569f7418f2bb0acaca683c24d3ea45720d214487ed36",
+  "url": "https://raw.githubusercontent.com/Gekkio/gekkio-kicad-libs/043cfae686d2fdc044d74e0dc8e968f783c58ece/Gekkio_Connector.pretty/GameBoy_LinkPort_MGB_Horizontal.kicad_mod"
+ },
+ "hw/lib/third_party/kicad/Capacitor_SMD.3dshapes/C_0805_2012Metric.step": {
+  "bytes": 43618,
+  "sha256": "9a669c1a2f1ea25b88b401acef6efeaa80a067bd7da9db6993de719a7fbe155c",
+  "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/10.0.9/Capacitor_SMD.3dshapes/C_0805_2012Metric.step"
+ },
+ "hw/lib/third_party/kicad/Capacitor_SMD.3dshapes/C_1206_3216Metric.step": {
+  "bytes": 43450,
+  "sha256": "11e948c72c90e2b6322436b72745f40ff4e8ba0da64fb2a0df943dfa61e89c1a",
+  "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/10.0.9/Capacitor_SMD.3dshapes/C_1206_3216Metric.step"
+ },
+ "hw/lib/third_party/kicad/Capacitor_SMD.pretty/C_0805_2012Metric.kicad_mod": {
+  "bytes": 2030,
+  "sha256": "62775a51fe74ba7f1b572de327bdbd3fc92582721b2abcaa47787865590d89cb",
+  "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/10.0.9/Capacitor_SMD.pretty/C_0805_2012Metric.kicad_mod"
+ },
+ "hw/lib/third_party/kicad/Capacitor_SMD.pretty/C_1206_3216Metric.kicad_mod": {
+  "bytes": 1938,
+  "sha256": "b2e4a08e3aaf40bc587090190c0e3969e962d7ae962c172cce0581ae8327651c",
+  "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/10.0.9/Capacitor_SMD.pretty/C_1206_3216Metric.kicad_mod"
+ },
+ "hw/lib/third_party/kicad/Connector_JST.3dshapes/JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical.step": {
+  "bytes": 321539,
+  "sha256": "1d0765e02a2616f5c9b1964a97e519497f61884750f69aea3834ce71ed68380b",
+  "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/10.0.9/Connector_JST.3dshapes/JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical.step"
+ },
+ "hw/lib/third_party/kicad/Connector_JST.pretty/JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical.kicad_mod": {
+  "bytes": 6785,
+  "sha256": "309037087f8ba273d73af0dafbf960187899c77f72fbdd994bbbcf2b70621f09",
+  "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/10.0.9/Connector_JST.pretty/JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical.kicad_mod"
+ },
+ "hw/lib/third_party/kicad/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x04_P2.54mm_Vertical.step": {
+  "bytes": 90163,
+  "sha256": "0b6cc232aa72f09f14de4bc492e3ba9a06f711bfb0bc8197cb28fb6bea9b7be3",
+  "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/10.0.9/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x04_P2.54mm_Vertical.step"
+ },
+ "hw/lib/third_party/kicad/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x06_P2.54mm_Vertical.step": {
+  "bytes": 130279,
+  "sha256": "e2c12b7d840a927c9ecbbc30b30daffec4c4c3c2bb950dda98a971dc59fdc0f4",
+  "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/10.0.9/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x06_P2.54mm_Vertical.step"
+ },
+ "hw/lib/third_party/kicad/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x09_P2.54mm_Vertical.step": {
+  "bytes": 190161,
+  "sha256": "766970497adb6f84372369d0a38b912a2ab9b05ea32e5caf13ddecd88eef8603",
+  "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/10.0.9/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x09_P2.54mm_Vertical.step"
+ },
+ "hw/lib/third_party/kicad/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x14_P2.54mm_Vertical.step": {
+  "bytes": 290650,
+  "sha256": "8e565f2f4e43be0a8820194d8ed2365b945516a5104d6508286d8ee85c85189a",
+  "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/10.0.9/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x14_P2.54mm_Vertical.step"
+ },
+ "hw/lib/third_party/kicad/Connector_PinSocket_2.54mm.pretty/PinSocket_1x04_P2.54mm_Vertical.kicad_mod": {
+  "bytes": 3447,
+  "sha256": "37e3acd85646bce45def807b86e90d326baf05e7041f27910ee46e08d2e5918b",
+  "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/10.0.9/Connector_PinSocket_2.54mm.pretty/PinSocket_1x04_P2.54mm_Vertical.kicad_mod"
+ },
+ "hw/lib/third_party/kicad/Connector_PinSocket_2.54mm.pretty/PinSocket_1x06_P2.54mm_Vertical.kicad_mod": {
+  "bytes": 3716,
+  "sha256": "611f849d785b2a8e03a69d67c3ee71be0d4b072bc1f423fa9a7069b2667b8650",
+  "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/10.0.9/Connector_PinSocket_2.54mm.pretty/PinSocket_1x06_P2.54mm_Vertical.kicad_mod"
+ },
+ "hw/lib/third_party/kicad/Connector_PinSocket_2.54mm.pretty/PinSocket_1x09_P2.54mm_Vertical.kicad_mod": {
+  "bytes": 4104,
+  "sha256": "4420025d5f0f293897ebe75104f04e49087bcb7da932173b1f55b9b134c3c4f0",
+  "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/10.0.9/Connector_PinSocket_2.54mm.pretty/PinSocket_1x09_P2.54mm_Vertical.kicad_mod"
+ },
+ "hw/lib/third_party/kicad/Connector_PinSocket_2.54mm.pretty/PinSocket_1x14_P2.54mm_Vertical.kicad_mod": {
+  "bytes": 4753,
+  "sha256": "f89b468ec66215fbff42969d29d3b9a6e31880f9951db6cf3be860edbe184893",
+  "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/10.0.9/Connector_PinSocket_2.54mm.pretty/PinSocket_1x14_P2.54mm_Vertical.kicad_mod"
+ },
+ "hw/lib/third_party/kicad/MountingHole.pretty/MountingHole_3.2mm_M3.kicad_mod": {
+  "bytes": 1287,
+  "sha256": "b83ec84428449465df3b459f1bc24b285045c812102a2052b1b7ce0f67e018f2",
+  "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/10.0.9/MountingHole.pretty/MountingHole_3.2mm_M3.kicad_mod"
+ },
+ "hw/lib/third_party/kicad/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step": {
+  "bytes": 99639,
+  "sha256": "c9fe686b4d1b56927a41fa84a9bc1efb61d8a45a123a3db43bcaa05c2891d635",
+  "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/10.0.9/Package_TO_SOT_SMD.3dshapes/SOT-23-6.step"
+ },
+ "hw/lib/third_party/kicad/Package_TO_SOT_SMD.3dshapes/SOT-23.step": {
+  "bytes": 60296,
+  "sha256": "dd5d1711204e1d8d26cd11490923bd84340820baa69538c385a4300ec2539bc0",
+  "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/10.0.9/Package_TO_SOT_SMD.3dshapes/SOT-23.step"
+ },
+ "hw/lib/third_party/kicad/Package_TO_SOT_SMD.pretty/SOT-23-6.kicad_mod": {
+  "bytes": 4280,
+  "sha256": "f341c73aac9dcb553456f68bf3fee3d26eb14acf6d8a1cae82b50418fe1d71ca",
+  "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/10.0.9/Package_TO_SOT_SMD.pretty/SOT-23-6.kicad_mod"
+ },
+ "hw/lib/third_party/kicad/Package_TO_SOT_SMD.pretty/SOT-23.kicad_mod": {
+  "bytes": 4485,
+  "sha256": "0d88c86c1b6d8c1aae4aa8c09386264c089d4451a128b6ccd63ed253f4300b15",
+  "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/10.0.9/Package_TO_SOT_SMD.pretty/SOT-23.kicad_mod"
+ },
+ "hw/lib/third_party/kicad/Resistor_SMD.3dshapes/R_0805_2012Metric.step": {
+  "bytes": 40592,
+  "sha256": "ded342cdb394fb45395227beaaa75cc390613cf2581b29cd6d22c12abd6103b2",
+  "url": "https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/10.0.9/Resistor_SMD.3dshapes/R_0805_2012Metric.step"
+ },
+ "hw/lib/third_party/kicad/Resistor_SMD.pretty/R_0805_2012Metric.kicad_mod": {
+  "bytes": 1945,
+  "sha256": "f050b6a50cc7e6f86291fb7aa8f87b0d02255e21cfbddf291cdccc87e5889794",
+  "url": "https://gitlab.com/kicad/libraries/kicad-footprints/-/raw/10.0.9/Resistor_SMD.pretty/R_0805_2012Metric.kicad_mod"
+ }
+}

@@ -1,0 +1,25 @@
+{
+  "command": "python3 -I test/test_hw_parts.py",
+  "mutants": [
+    {"name": "the lock's checksum is not compared",
+     "file": "tools/hw_parts.py",
+     "old": "entry['url'] == url and entry['sha256'] == sha256(path)",
+     "new": "entry['url'] == url"},
+    {"name": "the pitch is not compared",
+     "file": "tools/hw_parts.py",
+     "old": "ok = ok and pitch is not None and math.isclose(pitch, e['pitch_mm'], abs_tol=TOL)",
+     "new": "ok = ok"},
+    {"name": "the pad count is not compared",
+     "file": "tools/hw_parts.py",
+     "old": "ok = n == e['pads']",
+     "new": "ok = True"},
+    {"name": "a model's STEP header is not read",
+     "file": "tools/hw_parts.py",
+     "old": "check(head.startswith(b'ISO-10303-21;'),",
+     "new": "check(True,"},
+    {"name": "a missing file is not reported",
+     "file": "tools/hw_parts.py",
+     "old": "            check(False, '%s: %s missing' % (p['id'], r))\n",
+     "new": ""}
+  ]
+}

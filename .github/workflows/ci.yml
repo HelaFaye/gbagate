@@ -93,6 +93,12 @@ jobs:
           test/mgba/fetch_symbols.sh
           make -C rom/novaboot
           make -C rom/novaboot clean && make -C rom/novaboot TOOLCHAIN=clang
+      # the carriers' third-party footprints and 3D models (hw/parts): each file
+      # as locked, each footprint's pads as expected; and the checker's own test
+      - name: check the carriers' footprints and 3D models
+        run: |
+          python3 tools/hw_parts.py verify
+          python3 -I test/test_hw_parts.py
       - run: make strict
       - run: make gblink-asan
 

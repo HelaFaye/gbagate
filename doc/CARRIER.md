@@ -298,6 +298,36 @@ What a UI made for touch would need, beyond this:
 The knob carrier's 240x320 panel needs steps 1 and 2. Its input is the
 encoder, which the UI already supports.
 
+## Footprints and 3D models
+
+`hw/parts/parts.json` lists the carriers' parts: for each, the footprint and
+3D model, where they come from, the library release, the license, and how far
+the part is verified. `tools/hw_parts.py fetch` downloads them at the pinned
+releases into `hw/lib/third_party` (attribution in its `README.md`) and
+records each file's SHA-256 in `hw/parts/lock.json`; `tools/hw_parts.py
+verify` checks, offline, that every file matches the lock, that each
+footprint's pads match what parts.json expects (count, pitch, span), and that
+each model is a STEP file and the one the footprint names. CI runs it in the
+host job, with `test/test_hw_parts.py` (the checker fails on a changed file,
+a pad moved or removed, a non-STEP model, a missing file;
+`test/mutants/hw_parts.json`).
+
+**Library parts (verified against the part's standard dimensions):** the
+2.54 mm sockets for the Supermini's edge rows (1x9), the panel (1x14 and 1x4),
+the link ports and the Battle Chip connector (1x6); JST-PH 6 for the Battle
+Chip cable; SOT-23 (AO3401), SOT-23-6 (SRV05-4); 0805 and 1206 passives; M3
+holes. All from the KiCad libraries 10.0.9, with their STEP models. The GBA
+link socket's footprint is Gekkio's (`GameBoy_LinkPort_MGB_Horizontal`, as on
+`hw/lib/GB-BRK-LINK-B`): no 3D model of the socket is published.
+
+**Modules (nominal, to be measured):** the Supermini, the panel modules, the
+knob module and the micro SD breakout. No vendor drawing exists for any of
+them, and published sizes disagree (the Supermini: 22.52 x 18 mm in its
+listing's text, 23 x 18 in its drawing, 23.67 x 18.50 as measured by another
+project). parts.json lists what to measure on each before a layout uses it:
+for the Supermini, its outline, the row spacing, the inner-row holes, and
+where its antenna is.
+
 ## Firmware still to write
 
 - Written for the touch carrier: the ILI9341 driver (ST7789 with
