@@ -1,22 +1,23 @@
-# openEMS for gbagate's antenna simulations (hw/sim/antenna_placement.py), pinned to the
-# build those runs were checked with: openEMS-Project 71dec6f (openEMS v0.37.0-102-g37022fcd,
-# CSXCAD v0.8.0-alpha1-17-gff72b26), the same commits its submodules pin. A local package,
-# not an AUR one: the AUR's openems (0.37.0) pulls in hdf5-openmpi and the VTK stack, and on
-# 22 December 2026 could not install against the repositories' protobuf transition.
+# openEMS with CSXCAD, fparser and the Python bindings, pinned to openEMS-Project 71dec6f
+# (openEMS v0.37.0-102-g37022fcd, CSXCAD v0.8.0-alpha1-17-gff72b26), the same commits its
+# submodules pin; the build gbagate's antenna simulations (hw/sim/antenna_placement.py) were
+# checked with. A local package in place of the AUR's openems (0.37.0), which pulls in
+# hdf5-openmpi and the VTK stack, and on 22 December 2026 could not install against the
+# repositories' protobuf transition. Same name: it replaces that one, and either is "openems".
 #
 #   makepkg            # builds the package, nothing installed
-#   sudo pacman -U openems-gbagate-*.pkg.tar.zst
-#   sudo pacman -R openems-gbagate          # removes it again
+#   sudo pacman -U openems-*.pkg.tar.zst
+#   sudo pacman -R openems                  # removes it again
 #
 # fparser, CSXCAD and openEMS are built one after another with CMake into a staging tree, as
 # openEMS-Project's update_openEMS.sh chains them; the Python packages are built offline
 # against the system's (no PyPI, no setuptools_scm). The HIP GPU backend is left out
 # (-DENABLE_HIP=OFF): CPU only, as the simulations ran.
 
-pkgname=openems-gbagate
+pkgname=openems
 pkgver=0.37.0.r102.g37022fc
 pkgrel=1
-pkgdesc="openEMS FDTD solver with CSXCAD, fparser and Python bindings, pinned for gbagate's simulations"
+pkgdesc="Free and open electromagnetic field solver (EC-FDTD), with CSXCAD, fparser and Python bindings"
 arch=('x86_64')
 url="https://www.openems.de"
 license=('GPL-3.0-or-later' 'LGPL-3.0-or-later')
@@ -24,8 +25,8 @@ depends=('boost-libs' 'hdf5' 'tinyxml' 'python' 'python-numpy' 'python-h5py')
 makedepends=('git' 'cmake' 'boost' 'cython' 'patchelf' 'python-build' 'python-installer'
              'python-setuptools' 'python-wheel')
 optdepends=('python-matplotlib: plots in the openEMS tutorials')
-provides=('openems' 'csxcad' 'python-openems' 'python-csxcad')
-conflicts=('openems' 'openems-git' 'csxcad' 'python-openems-git')
+provides=('csxcad' 'python-openems' 'python-csxcad')
+conflicts=('openems-git' 'csxcad' 'python-openems-git')
 options=('!lto')
 source=("fparser::git+https://github.com/thliebig/fparser.git#commit=4b9c845b449b520c4b8c5f23c74cd04820084f81"
         "CSXCAD::git+https://github.com/thliebig/CSXCAD.git#commit=ff72b2615a8105b61fc8c1ee031564a21ab06728"
