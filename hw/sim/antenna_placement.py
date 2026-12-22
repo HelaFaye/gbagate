@@ -27,8 +27,8 @@ display module's panel and frame as a metal body beside or over the module.
 
 What stands in. The Supermini's antenna is a ceramic chip whose inside is not
 published, so the antenna here is a folded inverted-F printed in the same
-place (the module's antenna end), resonating near 2.44 GHz in the baseline
-(the module at the carrier's edge, nothing near it). In the 3.5 mm the
+place (the module's antenna end), resonating near 2.4 GHz in the baseline
+(the module flush with the carrier's edge, the carrier's ground under it). In the 3.5 mm the
 module leaves it, it has a small radiation resistance and a high Q, far
 narrower than a matched chip antenna (about 100 MHz: Johanson 2450AT18A100,
 2400-2500 MHz at 9.5 dB return loss): so its resonance shifts are compared,
@@ -71,7 +71,7 @@ IFA = dict(feed_x=-4.0, short_dx=1.0, h=3.5, w=0.8, arm_to=8.4, ret=4.0)   # tun
 CAR_W, CAR_Y0 = 60.0, -67.0
 
 CASES = {
-    'edge':          'the module at the carrier edge (its antenna end flush with it), no ground under the antenna',
+    'edge':          'the module at the carrier edge (its antenna end flush with it): the carrier ground runs under the antenna',
     'overhang':      'the antenna end 6 mm past the carrier edge',
     'keepout':       'the carrier runs 15 mm past the module, its ground cut out under the antenna area (30 x 12 mm)',
     'ground_under':  'the carrier runs 15 mm past the module, its ground solid under the antenna',
@@ -194,7 +194,8 @@ def efficiency(sim_path, port, nf2ff, freq):
     """(radiation efficiency %, directivity dBi) at freq: radiated over accepted power."""
     port.CalcPort(sim_path, np.array([freq]))
     p_acc = float(np.real(port.P_acc[0]))
-    ff = nf2ff.CalcNF2FF(sim_path, freq, np.arange(0, 181, 5.0), np.arange(-180, 181, 5.0), verbose=0)
+    ff = nf2ff.CalcNF2FF(sim_path, freq, np.arange(0, 181, 5.0), np.arange(-180, 181, 5.0), verbose=0,
+                         read_cached=False)
     return round(100 * float(ff.Prad[0]) / p_acc, 1), round(10 * np.log10(float(ff.Dmax[0])), 2)
 
 

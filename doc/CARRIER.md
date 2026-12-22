@@ -387,6 +387,66 @@ the next reader. Then the module footprint and the antenna simulation
 `GND_END`, and the antenna's place) take the measured values instead of the
 nominal ones.
 
+## Antenna placement (simulation)
+
+`hw/sim/antenna_placement.py` (openEMS FDTD; how to run it in its header and
+in AGENTS.md) models the Supermini on its sockets over a 60 x 90 mm carrier:
+the module's ground and its 18 header pins, the carrier's ground plane, and,
+by case, the display panel's metal. The antenna is a stand-in: a folded
+inverted-F in the module's antenna area, because the Supermini's ceramic chip
+antenna has no published model. It is much narrower-band than a matched chip
+antenna, so what it gives is how each placement moves the antenna's
+resonance (to be read against the roughly 100 MHz a chip antenna covers:
+Johanson 2450AT18A100, 2400-2500 MHz at 9.5 dB return loss) and how the
+radiation efficiency compares. The module's dimensions are nominal. These
+results rank placements; they are not the Supermini's performance, which
+only the bench can give.
+
+Run of 22 December 2026 (`hw/sim/results/2026-12-22.json`; openEMS-Project
+71dec6f, openEMS v0.37.0-102-g37022fcd; each case stopped at -60 dB):
+
+| case | placement | resonance shift | radiation efficiency at 2.44 GHz |
+|---|---|---|---|
+| edge (baseline) | module flush with the carrier edge, the carrier ground under the antenna | 0 (2.402 GHz) | 93.0% |
+| ground_under | the carrier runs 15 mm on, its ground solid under the antenna | 0 MHz | 90.0% |
+| keepout | the carrier runs 15 mm on, its ground cut out under the antenna (30 x 12 mm) | +20 MHz | 96.5% |
+| overhang | the antenna end 6 mm past the carrier edge | +108 MHz | 97.8% |
+| panel_end_10 | keepout, and the panel starting 10 mm beyond the antenna end | +15 MHz | 94.1% |
+| panel_side_3 | edge, the panel 3 mm beside the module | +130 MHz | 92.7% |
+| panel_side_15 | edge, the panel 15 mm beside the module | +150 MHz | 93.7% |
+| panel_over | edge, the panel stacked over the module and its antenna | +248 MHz | 75.2% |
+
+What they say, within the stand-in's limits:
+
+- **The carrier's ground and the panel tune the antenna, a lot.** Moving the
+  carrier's edge 6 mm, or putting the panel beside the module, shifts the
+  resonance by more than a chip antenna's whole band. The Supermini's
+  matching is fixed on the module and was tuned for an environment nobody
+  publishes, so a placement can leave it mismatched: the first bench check
+  of a carrier is Wi-Fi signal strength against a bare Supermini at the same
+  spot (see below).
+- **Never put the panel over the antenna.** The largest shift (+248 MHz) and
+  the only real efficiency loss (75%).
+- **Ground under the antenna is the worst board choice** for efficiency
+  (90-93%); a cut-out (96.5%) or the antenna past the edge (97.8%) is better.
+  That agrees with Espressif's guidance for its modules
+  (esp-hardware-design-guidelines, ESP32-S3, PCB layout design): the antenna
+  outside the base board, or the board cut away on both sides of and below
+  it; keep 15 mm clear of metal in all directions.
+- **Unexpected:** the panel 15 mm to the side shifts the resonance more
+  than at 3 mm. A large metal plate beside the antenna can resonate with it,
+  which could explain this; it is not confirmed. A finer sweep of the
+  panel's distance and side (5-30 mm) is the next simulation.
+
+So, for the touch carrier's layout: put the Supermini at a carrier edge with
+its antenna end past the edge (or over a ground cut-out if it must sit
+inside the board, cut on both sides and below), put the panel module away
+from the antenna's end and not over the module, and keep 15 mm of clearance
+around the antenna. Then measure: with the carrier assembled, compare RSSI
+from a fixed access point, over several minutes at a few orientations,
+against a bare Supermini at the same spot. Then do the same with the panel
+in place.
+
 ## Firmware still to write
 
 - Written for the touch carrier: the ILI9341 driver (ST7789 with

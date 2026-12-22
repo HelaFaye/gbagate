@@ -1,0 +1,108 @@
+{
+ "antenna": {
+  "feed_x": -4.0,
+  "short_dx": 1.0,
+  "h": 3.5,
+  "w": 0.8,
+  "arm_to": 8.4,
+  "ret": 4.0
+ },
+ "end_criteria": 1e-06,
+ "baseline": "edge",
+ "results": [
+  {
+   "case": "edge",
+   "what": "the module at the carrier edge (its antenna end flush with it): the carrier ground runs under the antenna",
+   "cells": 290321,
+   "f_res_GHz": 2.4025,
+   "r_peak_ohm": 738.1,
+   "rad_eff_res_pct": 92.4,
+   "dmax_res_dBi": 4.29,
+   "rad_eff_2g44_pct": 93.0,
+   "shift_MHz": 0.0
+  },
+  {
+   "case": "overhang",
+   "what": "the antenna end 6 mm past the carrier edge",
+   "cells": 290321,
+   "f_res_GHz": 2.51,
+   "r_peak_ohm": 395.4,
+   "rad_eff_res_pct": 98.3,
+   "dmax_res_dBi": 3.96,
+   "rad_eff_2g44_pct": 97.8,
+   "shift_MHz": 107.5
+  },
+  {
+   "case": "keepout",
+   "what": "the carrier runs 15 mm past the module, its ground cut out under the antenna area (30 x 12 mm)",
+   "cells": 310206,
+   "f_res_GHz": 2.4225,
+   "r_peak_ohm": 480.4,
+   "rad_eff_res_pct": 96.2,
+   "dmax_res_dBi": 5.79,
+   "rad_eff_2g44_pct": 96.5,
+   "shift_MHz": 20.0
+  },
+  {
+   "case": "ground_under",
+   "what": "the carrier runs 15 mm past the module, its ground solid under the antenna",
+   "cells": 310206,
+   "f_res_GHz": 2.4025,
+   "r_peak_ohm": 994.7,
+   "rad_eff_res_pct": 88.6,
+   "dmax_res_dBi": 6.34,
+   "rad_eff_2g44_pct": 90.0,
+   "shift_MHz": 0.0
+  },
+  {
+   "case": "panel_side_3",
+   "what": "edge, with the display panel (metal, 50 x 70 mm) 3 mm to the side of the module",
+   "cells": 291486,
+   "f_res_GHz": 2.5325,
+   "r_peak_ohm": 408.5,
+   "rad_eff_res_pct": 94.9,
+   "dmax_res_dBi": 3.94,
+   "rad_eff_2g44_pct": 92.7,
+   "shift_MHz": 130.0
+  },
+  {
+   "case": "panel_side_15",
+   "what": "edge, with the panel 15 mm to the side",
+   "cells": 311688,
+   "f_res_GHz": 2.5525,
+   "r_peak_ohm": 322.2,
+   "rad_eff_res_pct": 96.6,
+   "dmax_res_dBi": 5.15,
+   "rad_eff_2g44_pct": 93.7,
+   "shift_MHz": 150.0
+  },
+  {
+   "case": "panel_end_10",
+   "what": "the carrier runs past the module with a keepout, and the panel starts 10 mm beyond the antenna end",
+   "cells": 340844,
+   "f_res_GHz": 2.4175,
+   "r_peak_ohm": 669.4,
+   "rad_eff_res_pct": 93.4,
+   "dmax_res_dBi": 6.95,
+   "rad_eff_2g44_pct": 94.1,
+   "shift_MHz": 15.0
+  },
+  {
+   "case": "panel_over",
+   "what": "edge, with the panel stacked over the module, antenna included",
+   "cells": 284544,
+   "f_res_GHz": 2.65,
+   "r_peak_ohm": 694.8,
+   "rad_eff_res_pct": 88.5,
+   "dmax_res_dBi": 5.99,
+   "rad_eff_2g44_pct": 75.2,
+   "shift_MHz": 247.5
+  }
+ ],
+ "run": {
+  "date": "2026-12-22",
+  "openEMS": "openEMS-Project 71dec6f (openEMS v0.37.0-102-g37022fcd, CSXCAD v0.8.0-alpha1-17-gff72b26), headless, 4 threads",
+  "command": "hw/sim/antenna_placement.py --out DIR, then --post-only (resonance and efficiency measured from the saved run)",
+  "note": "stand-in antenna; module dimensions nominal (hw/parts/parts.json); ranks placements, not the Supermini's performance"
+ }
+}
