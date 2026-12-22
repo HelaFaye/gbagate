@@ -417,9 +417,49 @@ compared), and the comparison will be rerun.
 With a fixed 0.4 mm grid around the antenna in x, y and z, the same in every
 case, the baseline resonates at 2.413 GHz and the mesh-only control at 2.415
 GHz: +2.5 MHz, where the old grid gave +152.5 MHz. Both runs stopped at the
-900,000-step limit at about -56 dB, short of -60. A baseline on a 0.25 mm grid
-(does the resonance stay put as the grid shrinks?) and the rerun of every
-placement are next.
+900,000-step limit at about -56 dB, short of -60. On a 0.25 mm grid the
+baseline resonates at 2.420 GHz: halving the cells moves it 7 MHz, small
+against a chip antenna's 100 MHz, so the 0.4 mm grid ranks placements that
+differ by more than about 10 MHz. Efficiency is less settled (87.8% on the
+finer grid against 91.9%): differences of a few points are within it.
+
+**The placements on the converged grid (22 December 2026,
+`hw/sim/results/2026-12-22-converged.json`).** Every case on the fixed 0.4 mm
+grid, each stopped at the 900,000-step limit near -56 dB; run partly in the
+container and partly on a Ryzen 7 7730U with the same openEMS build (the two
+checked against each other):
+
+| case | placement | resonance | shift | radiation efficiency at 2.44 GHz |
+|---|---|---|---|---|
+| edge (baseline) | module flush with the carrier edge, the carrier ground under the antenna | 2.413 GHz | 0 | 92.4% |
+| ground_under | the carrier runs 15 mm on, its ground solid under the antenna | 2.413 GHz | 0 | 89.4% |
+| keepout | the carrier runs 15 mm on, its ground cut out under the antenna (30 x 12 mm) | 2.430 GHz | +17 MHz | 96.0% |
+| overhang | the antenna end 6 mm past the carrier edge | 2.513 GHz | +100 MHz | 97.3% |
+| panel_end_10 | keepout, and the panel starting 10 mm beyond the antenna end | 2.425 GHz | +12 MHz | 93.1% |
+| panel_side_3 | edge, the panel 3 mm beside the module | 2.405 GHz | -8 MHz | 90.1% |
+| panel_side_15 | edge, the panel 15 mm beside the module | 2.413 GHz | 0 | 91.9% |
+| panel_over | edge, the panel stacked over the module and its antenna | 2.430 GHz | +17 MHz | 78.5% |
+
+What they say, within the stand-in's limits (the shifts are this antenna's,
+not the chip's; read them against each other and against ~100 MHz):
+
+- **Never put the panel over the antenna.** The only large efficiency loss
+  (78.5%, against 89-97% for every other placement).
+- **Ground under the antenna is the least efficient board choice** (89.4-92.4%,
+  edge and ground_under); a cut-out under it (96.0%) or the antenna past the
+  edge (97.3%) is better. That agrees with Espressif's guidance for its modules
+  (esp-hardware-design-guidelines, ESP32-S3, PCB layout design): the antenna
+  outside the base board, or the board cut away on both sides of and below it.
+- **Where the carrier's ground stops tunes the antenna most.** Moving it from
+  under the antenna to 6 mm short of it (overhang) shifts the resonance by
+  100 MHz, a chip antenna's whole band; the cut-out by 17 MHz. The
+  Supermini's matching is fixed on the module and was tuned for an
+  environment nobody publishes, so which of these it suits is the bench's to
+  say: the first check of a carrier is Wi-Fi signal strength against a bare
+  Supermini at the same spot.
+- **The panel beside or past the end barely matters:** -8 MHz at 3 mm, 0 at
+  15 mm, +12 MHz 10 mm past the antenna end, with efficiency within 2 points
+  of the baseline. (The invalid run's +130-150 MHz here was the grid.)
 
 Run of 22 December 2026 (`hw/sim/results/2026-12-22.json`; openEMS-Project
 71dec6f, openEMS v0.37.0-102-g37022fcd; each case stopped at -60 dB),
@@ -458,12 +498,13 @@ What that run seemed to say (**invalid**: grid artifacts, see above):
   which could explain this; it is not confirmed. A finer sweep of the
   panel's distance and side (5-30 mm) is the next simulation.
 
-Until the rerun, the layout advice rests on Espressif's guidance alone, not on
-this simulation. Espressif's advice for the touch carrier's layout: put the Supermini at a carrier edge with
-its antenna end past the edge (or over a ground cut-out if it must sit
-inside the board, cut on both sides and below), put the panel module away
-from the antenna's end and not over the module, and keep 15 mm of clearance
-around the antenna. Then measure: with the carrier assembled, compare RSSI
+For the touch carrier's layout, the converged run and Espressif's guidance
+agree: put the Supermini at a carrier edge with its antenna end past the edge
+(or over a ground cut-out if it must sit inside the board, cut on both sides
+and below), never put the panel module over the module, and keep 15 mm of
+clearance around the antenna (Espressif's figure; the simulation found the
+panel beside it harmless from 3 mm, which a bench check should confirm
+before the layout relies on it). Then measure: with the carrier assembled, compare RSSI
 from a fixed access point, over several minutes at a few orientations,
 against a bare Supermini at the same spot. Then do the same with the panel
 in place.

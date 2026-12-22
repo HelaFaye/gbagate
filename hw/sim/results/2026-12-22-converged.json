@@ -1,0 +1,98 @@
+{
+ "date": "2026-12-22",
+ "grid": "fixed fine grid 0.4 mm around the antenna in x, y and z (7ae6477); converged: the mesh-only control +2.5 MHz, a 0.25 mm grid +7 MHz",
+ "run": "antenna_placement.py at 124b5f7/98ffcd4 (--no-baseline for the cases not run with edge), --nrts 900000; every case stopped at the step limit near -56 dB",
+ "openEMS": "openEMS-Project 71dec6f (openEMS v0.37.0-102-g37022fc), in the container and on a Ryzen 7 7730U laptop (EndeavourOS); same binaries checked against each other with a half-wave dipole (identical to six digits)",
+ "source": "resonance and efficiencies as printed in each run's log; shifts against edge (2.413 GHz)",
+ "note": "stand-in antenna, nominal module dimensions: ranks placements, not the Supermini's performance",
+ "results": [
+  {
+   "case": "edge",
+   "ran_on": "container",
+   "cells": 645380,
+   "f_res_GHz": 2.413,
+   "shift_MHz": 0.0,
+   "r_peak_ohm": 880.5,
+   "rad_eff_res_pct": 91.9,
+   "rad_eff_2g44_pct": 92.4,
+   "dmax_res_dBi": 4.3
+  },
+  {
+   "case": "overhang",
+   "ran_on": "container",
+   "cells": 652395,
+   "f_res_GHz": 2.513,
+   "shift_MHz": 100.0,
+   "r_peak_ohm": 478.9,
+   "rad_eff_res_pct": 97.9,
+   "rad_eff_2g44_pct": 97.3,
+   "dmax_res_dBi": 3.9
+  },
+  {
+   "case": "keepout",
+   "ran_on": "container",
+   "cells": 638304,
+   "f_res_GHz": 2.43,
+   "shift_MHz": 17.0,
+   "r_peak_ohm": 578.9,
+   "rad_eff_res_pct": 95.9,
+   "rad_eff_2g44_pct": 96.0,
+   "dmax_res_dBi": 5.9
+  },
+  {
+   "case": "ground_under",
+   "ran_on": "laptop, build-folder openEMS",
+   "cells": 666425,
+   "f_res_GHz": 2.413,
+   "shift_MHz": 0.0,
+   "r_peak_ohm": 1158.5,
+   "rad_eff_res_pct": 88.4,
+   "rad_eff_2g44_pct": 89.4,
+   "dmax_res_dBi": 6.3
+  },
+  {
+   "case": "panel_side_3",
+   "ran_on": "laptop, build-folder openEMS",
+   "cells": 668856,
+   "f_res_GHz": 2.405,
+   "shift_MHz": -8.0,
+   "r_peak_ohm": 1044.8,
+   "rad_eff_res_pct": 89.6,
+   "rad_eff_2g44_pct": 90.1,
+   "dmax_res_dBi": 2.8
+  },
+  {
+   "case": "panel_side_15",
+   "ran_on": "laptop, system package openEMS",
+   "cells": 679644,
+   "f_res_GHz": 2.413,
+   "shift_MHz": 0.0,
+   "r_peak_ohm": 896.8,
+   "rad_eff_res_pct": 91.3,
+   "rad_eff_2g44_pct": 91.9,
+   "dmax_res_dBi": 4.2
+  },
+  {
+   "case": "panel_end_10",
+   "ran_on": "laptop, build-folder openEMS",
+   "cells": 740037,
+   "f_res_GHz": 2.425,
+   "shift_MHz": 12.0,
+   "r_peak_ohm": 814.8,
+   "rad_eff_res_pct": 92.7,
+   "rad_eff_2g44_pct": 93.1,
+   "dmax_res_dBi": 7.0
+  },
+  {
+   "case": "panel_over",
+   "ran_on": "laptop, build-folder openEMS",
+   "cells": 626698,
+   "f_res_GHz": 2.43,
+   "shift_MHz": 17.0,
+   "r_peak_ohm": 2144.0,
+   "rad_eff_res_pct": 78.3,
+   "rad_eff_2g44_pct": 78.5,
+   "dmax_res_dBi": 3.6
+  }
+ ]
+}
