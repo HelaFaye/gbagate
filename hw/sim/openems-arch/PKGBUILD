@@ -16,7 +16,7 @@
 
 pkgname=openems
 pkgver=0.37.0.r102.g37022fc
-pkgrel=1
+pkgrel=2
 pkgdesc="Free and open electromagnetic field solver (EC-FDTD), with CSXCAD, fparser and Python bindings"
 arch=('x86_64')
 url="https://www.openems.de"
@@ -34,6 +34,14 @@ source=("fparser::git+https://github.com/thliebig/fparser.git#commit=4b9c845b449
 sha256sums=('SKIP' 'SKIP' 'SKIP')
 
 build() {
+  # Speed: drop the two hardening flags that cost the FDTD loops, keep the rest (FORTIFY,
+  # stack-clash and CET protection, RELRO). _GLIBCXX_ASSERTIONS bounds-checks every
+  # std::vector access, which the engine's update loops are made of; frame pointers take a
+  # register in them. CMake's Release flags already add -O3 after makepkg's -O2.
+  CXXFLAGS="${CXXFLAGS//-Wp,-D_GLIBCXX_ASSERTIONS/}"
+  CFLAGS="${CFLAGS//-fno-omit-frame-pointer/}"; CFLAGS="${CFLAGS//-mno-omit-leaf-frame-pointer/}"
+  CXXFLAGS="${CXXFLAGS//-fno-omit-frame-pointer/}"; CXXFLAGS="${CXXFLAGS//-mno-omit-leaf-frame-pointer/}"
+  export CFLAGS CXXFLAGS
   local stage="$srcdir/stage"
   local cm=(-DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DENABLE_RPATH=OFF)
