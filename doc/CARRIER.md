@@ -413,6 +413,14 @@ of that run, not as findings. The model is being fixed (a fixed fine grid
 around the antenna in all three axes, shown to converge before any case is
 compared), and the comparison will be rerun.
 
+**Grid fixed (22 December 2026, `hw/sim/results/2026-12-22-grid-check.json`).**
+With a fixed 0.4 mm grid around the antenna in x, y and z, the same in every
+case, the baseline resonates at 2.413 GHz and the mesh-only control at 2.415
+GHz: +2.5 MHz, where the old grid gave +152.5 MHz. Both runs stopped at the
+900,000-step limit at about -56 dB, short of -60. A baseline on a 0.25 mm grid
+(does the resonance stay put as the grid shrinks?) and the rerun of every
+placement are next.
+
 Run of 22 December 2026 (`hw/sim/results/2026-12-22.json`; openEMS-Project
 71dec6f, openEMS v0.37.0-102-g37022fcd; each case stopped at -60 dB),
 **invalid, see above**:

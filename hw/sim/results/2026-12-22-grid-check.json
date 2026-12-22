@@ -1,0 +1,38 @@
+{
+ "antenna": {
+  "feed_x": -4.0,
+  "short_dx": 1.0,
+  "h": 3.5,
+  "w": 0.8,
+  "arm_to": 8.4,
+  "ret": 4.0
+ },
+ "end_criteria": 1e-06,
+ "baseline": "edge",
+ "results": [
+  {
+   "case": "edge",
+   "what": "the module at the carrier edge (its antenna end flush with it): the carrier ground runs under the antenna",
+   "cells": 645380,
+   "f_res_GHz": 2.4125,
+   "r_peak_ohm": 880.5,
+   "rad_eff_res_pct": 91.9,
+   "dmax_res_dBi": 4.35,
+   "rad_eff_2g44_pct": 92.4,
+   "shift_MHz": 0.0
+  },
+  {
+   "case": "panel_meshonly_15",
+   "what": "edge, with the mesh lines of a 50 x 70 mm plate 15 mm beside the module, and no plate (a control)",
+   "cells": 679644,
+   "f_res_GHz": 2.415,
+   "r_peak_ohm": 867.9,
+   "rad_eff_res_pct": 91.7,
+   "dmax_res_dBi": 4.32,
+   "rad_eff_2g44_pct": 92.1,
+   "shift_MHz": 2.5
+  }
+ ],
+ "grid": "fixed fine grid 0.4 mm around the antenna (7ae6477); 900000 steps, stopped at about -56 dB (the step limit)",
+ "verdict": "the grid-only control shifts the resonance +2.5 MHz (was +152.5 MHz on the old grid): the artifact is gone; the 0.25 mm grid check is next"
+}
