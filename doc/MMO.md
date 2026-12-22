@@ -1316,6 +1316,44 @@ ownership moves to Emerald while `sLinkOpen` is set and back to the agent
 when it clears. The mutation spec covers loss of the callback and a wrong
 serial callback installation.
 
+**Step 2, the guards (22 December 2026).** `rom/novaboot/guards.c`, after
+gen3-poke-multiplayer's FrontObjectClass, callback1 trampoline and
+ScrubSaveStaging (a6248f3; rewritten, credited in the file):
+- *The A button.* From the main-loop hook, before the game's `callback1`
+  reads the keys: in a frame A is newly pressed, the game's own search for
+  what the player faces is repeated (the first active object event on the
+  tile in front at a compatible elevation, else across a counter); if it is
+  a figure (local id 0x40-0x4F) or another object event of this map with no
+  template, A is taken out of that frame's keys.
+- *The save.* From the IRQ on each VBlank, wherever the game is: a figure in
+  the save block's copy of the object events (`gSaveBlock1Ptr->objectEvents`)
+  is cleared as the game's `ClearObjectEvent` clears a slot.
+`novaboot_native_adapter.py` checks both with the two native payloads: after
+the tile race the loser faces the winner's figure and presses A, and the
+guard takes it, no script runs, and the save block's flags and variables are
+unchanged; then that game saves with the figure on screen, and neither the
+save on flash nor the save block's copy holds a figure, while the figure
+stays on screen. Each of three mutations (no A guard, no save guard, the
+guard not clearing A from `newKeys`) fails it (`test/mutants/novaboot_guards.json`),
+and their failures show both hazards are real: without the A guard a script
+runs; without the save guard local id 0x40 is in the save on flash.
+
+The save also showed this: it holds the game's main loop for its length (281
+frames on mGBA) while the serial interrupt goes on filling the agent's RX
+ring, which only the main loop empties, so the ring overflows (3,223 words
+dropped). The board's words then are idle words (it sends commands only
+against the agent's credits), and no bad frame follows and every figure is
+right after; the test counts the save's drops apart from the rest, which
+must be none. A save on a real GBA lasts as long or longer.
+
+The crowd test runs on the native agent too: `make mgba-novaboot-crowd
+NATIVE=1` (`novaboot_crowd.py --native`, booting the payload as the native
+regression does). At 60 players with the 2 s stall: 32 in view, 85 slots
+changing hands, 0.2% late (worst 2 tiles), 113 updates folded, no overflow at
+the board; the native agent took 1,101 commands with no bad frame, no
+mailbox overflow and no word dropped. The two-board `novaboot_adapter.py`
+still uses the injected Task.
+
 The native multi-adapter regression is now available as
 `EMERALD_ROM=/path/to/emerald.gba make mgba-novaboot-native`. It boots the
 resident payload on every mGBA core, then exercises the board relay, server,
@@ -1364,11 +1402,11 @@ What it found:
 - **lld and GNU ld lay out the image differently**: with lld the footer
   landed on the handoff and `.bss` (the payload's stack) was left out of the
   image; both fixed in the linker scripts, and both builds pass the test.
-- **Pressing A at a figure** (from their source, not yet seen here): a
-  figure has no script template, and the game runs whatever it then reads
-  as a script; they measured random dialogue and a warp, and such a script
-  can set flags in the save. Our figures are spawned the same way: their
-  guard (the A key taken away in front of a figure) comes with step 2.
+- **Pressing A at a figure** (from their source): a figure has no script
+  template, and the game runs whatever it then reads as a script; they
+  measured random dialogue and a warp, and such a script can set flags in
+  the save. Our figures are spawned the same way. Guarded since step 2's
+  guards (below).
 
 Not shown: the entry on a real GBA, with START + SELECT held or the
 cartridge inserted while the stub waits (mGBA cannot load a multiboot

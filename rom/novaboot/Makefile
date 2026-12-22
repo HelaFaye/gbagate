@@ -41,8 +41,8 @@ $(OUT)/nb_syms.h: gen_syms.py $(SYM) | $(OUT)
 	@python3 gen_syms.py $(SYM) $@
 
 # ---- the resident payload ------------------------------------------------
-$(OUT)/probe.elf: probe.S probe.c agent.c payload.ld nb_layout.h $(OUT)/nb_syms.h
-	$(CC) $(THUMBF) $(LDX) -T payload.ld -Wl,-Map,$(OUT)/probe.map -o $@ probe.S probe.c agent.c $(LIBGCC)
+$(OUT)/probe.elf: probe.S probe.c agent.c guards.c payload.ld nb_layout.h $(OUT)/nb_syms.h
+	$(CC) $(THUMBF) $(LDX) -T payload.ld -Wl,-Map,$(OUT)/probe.map -o $@ probe.S probe.c agent.c guards.c $(LIBGCC)
 
 $(OUT)/probe.bin: $(OUT)/probe.elf
 	$(OBJCOPY) -O binary $< $@

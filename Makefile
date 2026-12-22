@@ -173,9 +173,11 @@ mgba-novaboot-native: mgba-shim
 
 # A crowd of 60 on Emerald's maps, seen by one Emerald through its emulated
 # adapter, the server telling it by view (doc/MMO.md, "A crowd on the maps").
+# NATIVE=1: the agent is NovaBoot's resident payload, not the injected Task.
 mgba-novaboot-crowd: mgba-shim
 	@test/mgba/fetch_symbols.sh
-	@python3 -I test/mgba/novaboot_crowd.py "$(EMERALD_ROM)" $(BUILD)/novaboot-crowd
+	@$(if $(NATIVE),$(MAKE) -s -C rom/novaboot)
+	@python3 -I test/mgba/novaboot_crowd.py "$(EMERALD_ROM)" $(BUILD)/novaboot-crowd$(if $(NATIVE),-native) $(if $(NATIVE),--native)
 
 # After a change to rom/agent.c or agent_proto.h: rebuild the image and the
 # C array the firmware embeds (lint checks the two are current).

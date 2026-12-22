@@ -53,6 +53,9 @@ import mmo_adapter as MA       # noqa: E402
 import mmo_net as N            # noqa: E402
 import mmo_server as MS        # noqa: E402
 import novaboot_adapter as NA  # noqa: E402
+import novaboot_native_adapter as NNA  # noqa: E402
+import emerald_save as ES      # noqa: E402
+import struct                  # noqa: E402
 import novaboot_scale as NS    # noqa: E402
 import overworld_sync as OS    # noqa: E402
 import test_mmo_crowd as TC    # noqa: E402
@@ -67,6 +70,11 @@ STALL_AT, STALL = WINDOW // 2, 120   # the link from the server held back, then 
 RECOVER = 4 * SETTLED          # frames after a stall not counted as late
 STEP = 16
 PER_FRAME = int(os.environ.get('GBAGATE_XFERS_PER_FRAME', NA.PER_FRAME))
+# --native: the agent is NovaBoot's resident payload (rom/novaboot), booted as
+# novaboot_native_adapter.py boots it, instead of the injected Task; the map
+# is quieted without writing into the payload's EWRAM.
+NATIVE = '--native' in sys.argv
+FRAME = NNA.frame if NATIVE else (lambda m, games, srv, keys: NA.frame(m, games, srv, keys))
 
 fails = 0
 
@@ -133,7 +141,7 @@ def run_size(m, g, board, srv, crowd, me, n):
             del me.send
             stalled = len(N.Reader().feed(b''.join(held_back)))
             me.send(b''.join(held_back))
-        NA.frame(m, [g], srv, [0])
+        FRAME(m, [g], srv, [0])
         held = {slot: (pid, st) for pid, (slot, st) in me.held.items()}
         for slot, (pid, _st) in held.items():
             if since.get(slot, (None,))[0] != pid:
@@ -160,7 +168,7 @@ def run_size(m, g, board, srv, crowd, me, n):
     in_view = len(srv.nearby(me))
     crowd.stop()                                 # everyone leaves: every slot freed by MN_GONE
     for _ in range(120):
-        NA.frame(m, [g], srv, [0])
+        FRAME(m, [g], srv, [0])
     left = sum(1 for slot in range(MS.VIEW_SLOTS) if g.figure(slot) is not None)
     row = {'stalled': stalled, 'left': left, 'still_held': len(me.held), 'n': n, 'worst_lag': worst, 'late_pct': 100.0 * late / samples if samples else 0.0,
            'not_drawn': not_drawn, 'extra': extra, 'held': len(held), 'in_view': in_view, 'churn': churn,
@@ -178,17 +186,28 @@ def main(rom, out, sizes):
     os.makedirs(out, exist_ok=True)
     print('a crowd on Emerald\'s maps through one emulated adapter, by view, %d link transfers a frame' % PER_FRAME)
     world = W.World(rom)
-    states, _ = L4.make_states(rom, out)
-    m = E.Multi(rom, 1)
-    m.core(0).load_state(states[0])
-    g = OS.Game(m, 0)
-    m.run(10)
-    where = OS.warp_all(m, [g], OS.SPOTS[:1])
+    if NATIVE:
+        print('  the agent: NovaBoot\'s resident payload (%s)' % NNA.MB)
+        symbols = NNA.payload_symbols(NNA.PROBE_ELF)
+        m = E.Multi(rom, 1)
+        g = OS.Game(m, 0)
+        NNA.boot_native_payload(m, [g], ES.continue_save(rom, out), open(NNA.MB, 'rb').read(),
+                                symbols['nb_agent_stats'])
+        where = NNA.warp_native_all(m, [g], OS.SPOTS[:1])
+        NNA.keep_quiet_native([g])
+    else:
+        states, _ = L4.make_states(rom, out)
+        m = E.Multi(rom, 1)
+        m.core(0).load_state(states[0])
+        g = OS.Game(m, 0)
+        m.run(10)
+        where = OS.warp_all(m, [g], OS.SPOTS[:1])
     check('the player in Littleroot Town (%s)' % (where,), where[0][:2] == OS.LITTLEROOT)
     home = g.player()
-    code = A.build(m.sym)
-    A.install(g.c, code)
-    NA.hook(g)
+    if not NATIVE:
+        code = A.build(m.sym)
+        A.install(g.c, code)
+        NA.hook(g)
 
     board, rows = None, []
     srv = MS.Server(world=world, view=True)
@@ -207,10 +226,10 @@ def main(rom, out, sizes):
         check('the relay joined the server, as slot %d' % MS.VIEW_SELF, srv.boards[0].welcomed)
         board.transfer(0)
         board.resent = 0
-        NA.frame(m, [g], srv, [0])
+        FRAME(m, [g], srv, [0])
         m.ext_clock(True)
         for _ in range(60):
-            NA.frame(m, [g], srv, [0])
+            FRAME(m, [g], srv, [0])
         me = srv.boards[0]
         check('the server has the GBA\'s player where the game has it',
               me.state is not None and (me.state.map(), me.state.x, me.state.y) == (home[:2], home[2], home[3]),
@@ -237,7 +256,13 @@ def main(rom, out, sizes):
                   row['in_view'] > MS.VIEW_SLOTS and row['held'] == MS.VIEW_SLOTS)
             check('N=%d: no bad frame and no overflow at the board' % n,
                   row.get('bad', 1) == 0 and row.get('overflows', 1) == 0, (row.get('bad'), row.get('overflows')))
-        k = A.counts(g.c)
+        if NATIVE:
+            st = struct.unpack('<10I', g.c.read(symbols['nb_agent_stats'], 40))
+            k = {'bad': st[3], 'overflow': st[2], 'rx_dropped': st[4], 'commands': st[1]}
+            check('no word lost to a full native RX ring, no mailbox overflow (%s)' % k,
+                  k['rx_dropped'] == 0 and k['overflow'] == 0)
+        else:
+            k = A.counts(g.c)
         check('no bad frame reached the agent', k['bad'] == 0, k)
         check('none reached the server', srv.bad_frames() == 0, srv.bad_frames())
         check('the crowd\'s moves: none refused by the map', not any(r in srv.crowd_refused for r in MS.REFUSED),
@@ -268,5 +293,6 @@ if __name__ == '__main__':
     if not rom or not os.path.exists(rom):
         print('novaboot_crowd  skipped: no ROM')
         sys.exit(77)
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(E.ROOT, 'build/novaboot-crowd')
-    sys.exit(main(rom, out, tuple(int(a) for a in sys.argv[3:]) or SIZES))
+    out = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith('--') else \
+        os.path.join(E.ROOT, 'build/novaboot-crowd')
+    sys.exit(main(rom, out, tuple(int(a) for a in sys.argv[3:] if not a.startswith('--')) or SIZES))
