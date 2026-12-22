@@ -234,7 +234,8 @@ def run(case, out, tune, simulate=True):
     fdtd, port, nf2ff, mesh = build(case, sim_path, tune)
     cells = int(np.prod([len(mesh.GetLines(d)) for d in 'xyz']))
     if simulate:
-        fdtd.Run(sim_path, cleanup=True, verbose=0)
+        run_kw = {k: tune[k] for k in ('numThreads', 'engine') if tune.get(k)}
+        fdtd.Run(sim_path, cleanup=True, verbose=0, **run_kw)
     f = np.linspace(F0 - FC, F0 + FC, 801)
     port.CalcPort(sim_path, f)
     zin = port.uf_tot / port.if_tot
@@ -262,6 +263,8 @@ def main(argv):
     ap.add_argument('--end', type=float, default=1e-6, help='stop when the energy has fallen to this fraction')
     ap.add_argument('--nrts', type=int, default=400000, help='at most this many timesteps')
     ap.add_argument('--fine', type=float, default=0.4, help='the fine grid around the antenna, mm')
+    ap.add_argument('--threads', type=int, default=0, help="openEMS's numThreads (0: all)")
+    ap.add_argument('--engine', default='', help="openEMS's engine (fastest, basic, multithreaded, cpu, gpu)")
     ap.add_argument('--no-baseline', action='store_true',
                     help="don't run 'edge' first (shifts then come from another run's baseline)")
     ap.add_argument('--post-only', action='store_true', help='measure finished runs in --out again, without simulating')
@@ -274,7 +277,8 @@ def main(argv):
         raise SystemExit('unknown case(s) %s; known: %s, panel_side_<mm>, panel_small_<mm>' % (unknown, ', '.join(CASES)))
     os.makedirs(a.out, exist_ok=True)
     tune = {'ret': a.ret, 'short_dx': a.short_dx, 'lossless': a.lossless, 'margin': a.margin,
-            'no_carrier': a.no_carrier, 'no_pins': a.no_pins, 'end': a.end, 'nrts': a.nrts, 'fine': a.fine}
+            'no_carrier': a.no_carrier, 'no_pins': a.no_pins, 'end': a.end, 'nrts': a.nrts, 'fine': a.fine,
+            'numThreads': a.threads, 'engine': a.engine}
     if 'edge' in cases:
         cases = ['edge'] + [c for c in cases if c != 'edge']
     elif not a.no_baseline:
