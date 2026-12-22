@@ -39,6 +39,7 @@ dimensions of the module are nominal (hw/parts/parts.json: to be measured).
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -82,6 +83,23 @@ CASES = {
 }
 
 
+PANEL = (50.0, 70.0)              # the panel module's metal, x by y (nominal: a 2.8" module)
+SMALL = (30.0, 40.0)              # a plate too small to resonate in the band (half-wave above 3.7 GHz)
+SIDE = re.compile(r'^panel_(side|small)_(\d+(?:\.\d+)?)$')
+
+
+def describe(case):
+    """What a case is: a named one, or panel_side_<mm> / panel_small_<mm> (the
+    panel, or the small plate, that far beside the module, on the edge carrier)."""
+    if case in CASES:
+        return CASES[case]
+    m = SIDE.match(case)
+    if m:
+        w, l = PANEL if m.group(1) == 'side' else SMALL
+        return 'edge, with a %g x %g mm metal plate %s mm beside the module' % (w, l, m.group(2))
+    return None
+
+
 def geometry(case):
     """(carrier edge y, ground cut-out or None, carrier ground covers under the antenna, panel box or None)."""
     edge, cut, panel = MOD_L, None, None
@@ -93,10 +111,11 @@ def geometry(case):
     elif case == 'ground_under':
         edge = MOD_L + 15.0
     z0 = Z_TOP + 3.0                      # a panel module on its own socket: its metal starts about here
-    if case == 'panel_side_3':
-        panel = ([MOD_W / 2 + 3.0, MOD_L - 70.0, z0], [MOD_W / 2 + 53.0, MOD_L, z0 + 4.0])
-    elif case == 'panel_side_15':
-        panel = ([MOD_W / 2 + 15.0, MOD_L - 70.0, z0], [MOD_W / 2 + 65.0, MOD_L, z0 + 4.0])
+    m = SIDE.match(case)
+    if m:
+        d = float(m.group(2))
+        w, l = PANEL if m.group(1) == 'side' else SMALL
+        panel = ([MOD_W / 2 + d, MOD_L - l, z0], [MOD_W / 2 + d + w, MOD_L, z0 + 4.0])
     elif case == 'panel_end_10':
         panel = ([-25.0, MOD_L + 10.0, CAR_T + 3.0], [25.0, MOD_L + 10.0 + 70.0, CAR_T + 7.0])
     elif case == 'panel_over':
@@ -217,7 +236,7 @@ def run(case, out, tune, simulate=True):
     i_res = int(np.argmax(np.where(band, zin.real, -np.inf)))
     eff_res, dmax_res = efficiency(sim_path, port, nf2ff, f[i_res])
     eff_wifi, _ = efficiency(sim_path, port, nf2ff, F_WIFI)
-    return {'case': case, 'what': CASES[case], 'cells': cells,
+    return {'case': case, 'what': describe(case), 'cells': cells,
             'f_res_GHz': round(float(f[i_res]) / 1e9, 4), 'r_peak_ohm': round(float(zin.real[i_res]), 1),
             'rad_eff_res_pct': eff_res, 'dmax_res_dBi': dmax_res, 'rad_eff_2g44_pct': eff_wifi}
 
@@ -239,9 +258,9 @@ def main(argv):
     ap.add_argument('--no-pins', action='store_true', help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     cases = a.cases or list(CASES)
-    unknown = [c for c in cases if c not in CASES]
+    unknown = [c for c in cases if describe(c) is None]
     if unknown:
-        raise SystemExit('unknown case(s) %s; known: %s' % (unknown, ', '.join(CASES)))
+        raise SystemExit('unknown case(s) %s; known: %s, panel_side_<mm>, panel_small_<mm>' % (unknown, ', '.join(CASES)))
     os.makedirs(a.out, exist_ok=True)
     tune = {'ret': a.ret, 'short_dx': a.short_dx, 'lossless': a.lossless, 'margin': a.margin,
             'no_carrier': a.no_carrier, 'no_pins': a.no_pins, 'end': a.end, 'nrts': a.nrts}
