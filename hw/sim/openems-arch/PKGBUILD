@@ -1,0 +1,89 @@
+# openEMS for gbagate's antenna simulations (hw/sim/antenna_placement.py), pinned to the
+# build those runs were checked with: openEMS-Project 71dec6f (openEMS v0.37.0-102-g37022fcd,
+# CSXCAD v0.8.0-alpha1-17-gff72b26), the same commits its submodules pin. A local package,
+# not an AUR one: the AUR's openems (0.37.0) pulls in hdf5-openmpi and the VTK stack, and on
+# 22 December 2026 could not install against the repositories' protobuf transition.
+#
+#   makepkg            # builds the package, nothing installed
+#   sudo pacman -U openems-gbagate-*.pkg.tar.zst
+#   sudo pacman -R openems-gbagate          # removes it again
+#
+# fparser, CSXCAD and openEMS are built one after another with CMake into a staging tree, as
+# openEMS-Project's update_openEMS.sh chains them; the Python packages are built offline
+# against the system's (no PyPI, no setuptools_scm). The HIP GPU backend is left out
+# (-DENABLE_HIP=OFF): CPU only, as the simulations ran.
+
+pkgname=openems-gbagate
+pkgver=0.37.0.r102.g37022fc
+pkgrel=1
+pkgdesc="openEMS FDTD solver with CSXCAD, fparser and Python bindings, pinned for gbagate's simulations"
+arch=('x86_64')
+url="https://www.openems.de"
+license=('GPL-3.0-or-later' 'LGPL-3.0-or-later')
+depends=('boost-libs' 'hdf5' 'tinyxml' 'python' 'python-numpy' 'python-h5py')
+makedepends=('git' 'cmake' 'boost' 'cython' 'patchelf' 'python-build' 'python-installer'
+             'python-setuptools' 'python-wheel')
+optdepends=('python-matplotlib: plots in the openEMS tutorials')
+provides=('openems' 'csxcad' 'python-openems' 'python-csxcad')
+conflicts=('openems' 'openems-git' 'csxcad' 'python-openems-git')
+options=('!lto')
+source=("fparser::git+https://github.com/thliebig/fparser.git#commit=4b9c845b449b520c4b8c5f23c74cd04820084f81"
+        "CSXCAD::git+https://github.com/thliebig/CSXCAD.git#commit=ff72b2615a8105b61fc8c1ee031564a21ab06728"
+        "openEMS::git+https://github.com/thliebig/openEMS.git#commit=37022fcd1aaaf4a431a2b852f6855eb4e07a9ea6")
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+build() {
+  local stage="$srcdir/stage"
+  local cm=(-DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DENABLE_RPATH=OFF)
+
+  cmake -S fparser -B build-fparser "${cm[@]}"
+  cmake --build build-fparser
+  DESTDIR="$stage" cmake --install build-fparser
+
+  cmake -S CSXCAD -B build-CSXCAD "${cm[@]}" -DFPARSER_ROOT_DIR="$stage/usr"
+  cmake --build build-CSXCAD
+  DESTDIR="$stage" cmake --install build-CSXCAD
+
+  cmake -S openEMS -B build-openEMS "${cm[@]}" -DFPARSER_ROOT_DIR="$stage/usr" \
+        -DCSXCAD_ROOT_DIR="$stage/usr" -DENABLE_HIP=OFF
+  cmake --build build-openEMS
+  DESTDIR="$stage" cmake --install build-openEMS
+
+  # The Python packages: headers and libraries from the staging tree (not an rpath to it:
+  # the libraries end up in /usr/lib), no PyPI, the version without setuptools_scm
+  export CSXCAD_INSTALL_PATH_IGNORE=1 OPENEMS_INSTALL_PATH_IGNORE=1
+  export CSXCAD_NOSCM=1 OPENEMS_NOSCM=1
+  export CFLAGS="$CFLAGS -I$stage/usr/include" CXXFLAGS="$CXXFLAGS -I$stage/usr/include"
+  export LDFLAGS="$LDFLAGS -L$stage/usr/lib"
+  (cd CSXCAD/python && python -m build --wheel --no-isolation --outdir "$srcdir/wheels")
+  python -m installer --destdir="$stage" "$srcdir"/wheels/[Cc][Ss][Xx][Cc][Aa][Dd]-*.whl
+  # openEMS's Cython modules cimport CSXCAD's, and its setup checks CSXCAD is installed
+  local site
+  site=$(python -c 'import sysconfig; print(sysconfig.get_path("platlib"))')
+  export PYTHONPATH="$stage$site"
+  export LD_LIBRARY_PATH="$stage/usr/lib"
+  (cd openEMS/python && python -m build --wheel --no-isolation --outdir "$srcdir/wheels")
+}
+
+check() {
+  # The built package imports, from the staging tree
+  local site
+  site=$(python -c 'import sysconfig; print(sysconfig.get_path("platlib"))')
+  local tmp="$srcdir/check-site"
+  rm -rf "$tmp"
+  python -m installer --destdir="$tmp" "$srcdir"/wheels/[Oo]pen[Ee][Mm][Ss]-*.whl
+  PYTHONPATH="$tmp$site:$srcdir/stage$site" LD_LIBRARY_PATH="$srcdir/stage/usr/lib" \
+    python -c 'import CSXCAD, openEMS; print("CSXCAD", CSXCAD.__version__, "openEMS", openEMS.__version__)'
+}
+
+package() {
+  # not cp -a: ownership is the package's (root), and inside some sandboxes chown fails
+  cp -dr --no-preserve=ownership "$srcdir/stage/." "$pkgdir/"
+  python -m installer --destdir="$pkgdir" "$srcdir"/wheels/[Oo]pen[Ee][Mm][Ss]-*.whl
+  # setup.py gives the extension modules a runpath of /usr/local/lib on every POSIX system:
+  # the libraries are in /usr/lib, and a runpath there would put /usr/local ahead of them
+  find "$pkgdir/usr/lib" -path '*/site-packages/*' -name '*.so' -exec patchelf --remove-rpath {} +
+  install -Dm644 CSXCAD/COPYING "$pkgdir/usr/share/licenses/$pkgname/CSXCAD-COPYING"
+  install -Dm644 openEMS/COPYING "$pkgdir/usr/share/licenses/$pkgname/openEMS-COPYING"
+}
