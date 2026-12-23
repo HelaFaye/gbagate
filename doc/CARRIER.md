@@ -492,6 +492,13 @@ the bottom.
 - The Battle Chip connector (J4 or J5) at the right; the passives under the
   screen.
 
+The 3D models (`tools/hw_models.py`, `hw/lib/gbagate/README.md`) are in colour,
+one file per colour. The Supermini's follows two published KiCad footprints of the
+HW-747 (MIT: 9veedz/esp32s3supermini, Olyveon/esp32s3sminiTHT), which agree on
+its edge rows (15.24 mm apart, centred) and give it 23.5 x 18 mm with the USB-C
+1.2 mm past its end, its underside holes and battery pads; the draft takes that
+length. The parts on its top are placed nominally until it is measured.
+
 The script's own checks pass (the mouths and headers on their edges and rows,
 the holes, sockets and Supermini clear of each other, nothing else in the
 ground cut-out, the USB-C under the screen and its card slot); KiCad 10.0.9's

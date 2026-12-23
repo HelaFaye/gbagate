@@ -51,9 +51,9 @@ SCREEN_SLOT = (33.0, 60.0, 18.0, 2.2)   # its card slot under it: X span, depth,
 HOLE_CRT = 3.45                     # an M3 hole's courtyard radius (KiCad's MountingHole_3.2mm_M3)
 SOCKET_H, SPACER = 8.5, 2.5         # the carrier's 2.54 mm female headers; a module's male-header spacer
 SOCKET_CRT = 1.77                   # a 2.54 mm socket's courtyard from its pins' line (KiCad's footprint)
-SM_L, SM_W = 22.52, 18.0            # the Supermini (another unit measured 23.67 x 18.50)
+SM_L, SM_W = 23.5, 18.0             # the Supermini: published footprints (9veedz, Olyveon; tools/hw_models.py)
 SM_ROW_DX, SM_PITCH, SM_PINS = 15.24, 2.54, 9
-SM_FIRST_PIN = 1.27                 # first hole from the USB end
+SM_FIRST_PIN = (23.5 - 8 * 2.54) / 2  # first hole from the USB end: the rows centred on the board
 SM_ANT = 5.0                        # the antenna area at the far end
 SM_X = SCREEN_HOLES[0][0] + HOLE_CRT + 0.25   # its left edge: right of the top-left hole's courtyard
 SM_Y = 0.3                          # its USB end from the top edge: its first holes keep 0.5 mm copper to edge,
@@ -91,6 +91,13 @@ def text(board, s, x, y, layer, size=1.2):
     t.SetLayer(layer)
     t.SetTextSize(pcbnew.VECTOR2I(MM(size), MM(size)))
     board.Add(t)
+
+
+def add_models(fp, base, offset=(0, 0, 0), rot=(0, 0, 0)):
+    """Give a footprint a model made of several single-colour files, <base>_<part>.step."""
+    for f in sorted(os.listdir(OWN_MODELS)):
+        if f.startswith(base + '_') and f.endswith('.step'):
+            add_model(fp, os.path.join(OWN_MODELS, f), offset, rot)
 
 
 def add_model(fp, path, offset=(0, 0, 0), rot=(0, 0, 0)):
@@ -190,7 +197,7 @@ def supermini(board):
     fp.Reference().SetPosition(pcbnew.VECTOR2I(MM(cx), MM(y0 + 8.0)))
     # the model runs from the USB end towards +y (up); here the antenna points down the board, so
     # it is turned 180 degrees about its first hole on the right-hand row (the left row's, turned)
-    add_model(fp, os.path.join(OWN_MODELS, 'ESP32-S3_SuperMini_Flat_NOMINAL.step'),
+    add_models(fp, 'ESP32-S3_SuperMini_Flat_NOMINAL',
               (cx + SM_ROW_DX / 2, -(SM_Y + SM_FIRST_PIN), 0), (0, 0, 180))
     return fp
 
@@ -249,7 +256,8 @@ def main(argv):
 
     # the screen module on its 1x14 at the left short edge (pin 1, VCC, at the top); its model rides on it
     place(fps, 'J6', HDR_X, HDR_Y0)
-    add_model(fps.get('J6'), os.path.join(OWN_MODELS, 'TouchPanel_2.8in_NOMINAL.step'), (0, 0, SOCKET_H))
+    if fps.get('J6') is not None:
+        add_models(fps['J6'], 'TouchPanel_2.8in_NOMINAL', (0, 0, SOCKET_H))
     rect(board, 0, 0, SCREEN_W, SCREEN_H, pcbnew.F_Fab)
     text(board, 'MSP2807 ABOVE (LCDWIKI DRAWING V1.0)', SCREEN_W / 2 + 8, 34.0, pcbnew.F_Fab, 1.0)
     sx0, sx1, sdepth, _ = SCREEN_SLOT

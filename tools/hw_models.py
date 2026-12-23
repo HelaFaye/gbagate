@@ -4,11 +4,12 @@ from the NOMINAL dimensions in hw/parts/parts.json and the drafts. With CadQuery
 
     python3 tools/hw_models.py [OUT_DIR]        # default hw/lib/gbagate/gbagate.3dshapes
 
-Every model here is a placeholder envelope, not a drawing of the part: outlines, heights
-and positions are nominal (sellers' listings, typical parts) until the part is measured
-(doc/CARRIER.md, "Measuring a Supermini"; parts.json "measure"). Change the numbers below
-when a measurement arrives and run this again. Each STEP's header date is fixed so a
-rerun with the same numbers writes the same file.
+Each model says where its numbers come from: drawings, published footprints and models,
+sellers' photos, or NOMINAL guesses until the part is measured (doc/CARRIER.md; parts.json
+"measure"). Change the numbers when a measurement arrives and run this again. A model in
+several colours is several files, one colour each (<name>_<part>.step): with several in one
+file the colours came out in a different order each run. Each STEP's header date is fixed, so
+a rerun with the same numbers writes the same files.
 
 Coordinates, as KiCad places a footprint's model: x right, y up (towards the footprint's
 -y), z up from the board's top, in mm; origin at the footprint's origin (pin 1).
@@ -22,42 +23,122 @@ import cadquery as cq
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'hw', 'lib', 'gbagate', 'gbagate.3dshapes')
 
-# ---- ESP32-S3 SuperMini (parts.json esp32s3_supermini: nominal) ----------------------
+# Colours, one file each (see Coloured)
+C = dict(pcb_blue=(0.10, 0.22, 0.52), pcb_red=(0.70, 0.10, 0.10), pcb_green=(0.08, 0.40, 0.18),
+         black=(0.08, 0.08, 0.08), metal=(0.74, 0.74, 0.77), gold=(0.85, 0.66, 0.20),
+         white=(0.92, 0.92, 0.90), tan=(0.72, 0.60, 0.42), glass=(0.03, 0.03, 0.05))
+
+
+def box(x0, x1, y0, y1, z0, z1):
+    return cq.Workplane('XY').box(x1 - x0, y1 - y0, z1 - z0, centered=False).translate((x0, y0, z0))
+
+
+def cyl(x, y, z0, z1, d):
+    return cq.Workplane('XY').circle(d / 2).extrude(z1 - z0).translate((x, y, z0))
+
+
+def union(parts):
+    m = None
+    for p in parts:
+        m = p if m is None else m.union(p)
+    return m
+
+
+# ---- ESP32-S3 SuperMini, HW-747 (parts.json esp32s3_supermini) -------------------------
+# The holes from two published KiCad footprints that agree on the edge rows (MIT:
+# github.com/9veedz/esp32s3supermini at 3fb5b0c, github.com/Olyveon/esp32s3sminiTHT at 2830f65):
+# rows 15.24 mm apart, nine holes each at 2.54 mm centred on the board (TX, RX, GPIO 1-7 on one;
+# 5V, GND, 3V3, GPIO 13-8 on the other); 9veedz's outline 18 x 23.5 mm with the USB-C shell 1.2 mm
+# past its end (another unit measured 23.67 x 18.50); 9veedz's twenty underside holes in three
+# columns at about 1.8 mm, approximate (placed by hand: x varies 5.4-5.6), and the B+/B- battery
+# pads near the USB end. The parts on top (USB-C, ESP32-S3FH4R2, crystal, regulator, LEDs, BOOT
+# and RESET buttons, ceramic antenna) at NOMINAL places and sizes; the board's colour as in
+# listings. Everything here is in the footprints' frame (USB at -y, antenna at +y) and moved to
+# the model's: origin at the 5V hole, the 5V row at x 0, the TX row at x 15.24, the antenna at +y.
 SM = dict(
-    L=22.52, W=18.0, T=1.0,           # PCB (listing text; another unit measured 23.67 x 18.50)
-    row_dx=15.24, pitch=2.54, pins=9, first=1.27,   # edge rows; first hole from the USB end
+    W=18.0, L=23.5, T=1.0, usb_over=1.2,              # PCB; the USB shell past its end (9veedz)
+    rows=(7.62, 15.24), pitch=2.54, first=-10.16,      # footprint x of the 5V row; the first hole's y
+    drill=1.0, pad=1.6,
+    inner=((5.4, 8.2), (5.5, 6.3), (5.5, 4.5), (5.5, 2.7), (5.6, 0.9), (5.6, -0.9), (5.6, -2.7), (5.6, -4.5),
+           (3.0, 0.9), (3.0, -0.9), (3.0, -2.7), (3.0, -4.6),
+           (-5.8, 8.1), (-5.8, 6.3), (-5.7, 4.5), (-5.7, 2.7), (-5.75, 0.9), (-5.65, -0.9), (-5.65, -2.7), (-5.7, -4.4)),
+    batt=((1.7, -9.8), (-1.8, -9.8)), batt_drill=1.5,
     spacer=2.5, pin_below=6.0, pin_above=1.5, pin=0.64,   # the male headers soldered to it
-    usb=(8.94, 7.35, 3.26), usb_over=0.6,           # USB-C shell: width, length, height; past the end
-    chip=(7.0, 7.0, 0.9), chip_y=11.0,              # ESP32-S3FH4R2, QFN56
-    ant=(3.2, 1.6, 1.1), ant_in=1.5,                # ceramic chip antenna, from the far end
+    usb=(8.94, 7.35, 3.26),                               # USB-C receptacle: width, length, height
+    # NOMINAL: (footprint x, y, size x, size y, height, colour)
+    parts=[(0.0, 1.3, 7.0, 7.0, 0.9, 'black'),          # ESP32-S3FH4R2, QFN56
+           (0.0, 10.2, 5.0, 2.0, 1.2, 'white'),         # ceramic chip antenna
+           (3.6, -3.4, 3.2, 2.5, 0.8, 'metal'),         # 40 MHz crystal
+           (-3.8, -3.4, 1.6, 2.9, 1.1, 'black'),        # 3.3 V regulator, SOT-23-5
+           (0.0, 7.2, 2.0, 2.0, 0.84, 'white'),         # WS2812 RGB LED (GPIO 48)
+           (-4.0, -6.3, 0.8, 1.6, 0.5, 'white'),        # power LED
+           (-4.0, 7.2, 3.0, 2.0, 1.4, 'black'),         # BOOT button
+           (4.0, 7.2, 3.0, 2.0, 1.4, 'black'),          # RESET button
+           (2.5, 5.0, 1.0, 0.5, 0.35, 'tan'), (-2.5, 5.0, 1.0, 0.5, 0.35, 'tan'),
+           (4.6, 2.0, 0.5, 1.0, 0.35, 'tan'), (-4.6, 2.0, 0.5, 1.0, 0.35, 'tan'),
+           (4.6, -0.5, 0.5, 1.0, 0.35, 'tan'), (-4.6, -0.5, 0.5, 1.0, 0.35, 'tan'),
+           (1.8, -5.6, 1.0, 0.5, 0.35, 'tan'), (-1.8, -5.6, 1.0, 0.5, 0.35, 'tan')],
 )
 
 
+def sm_xy(fx, fy):
+    """A point of the footprints' frame in the model's."""
+    return SM['rows'][0] - fx, fy - SM['first']
+
+
 def supermini(spacer=None):
-    """The module on its male headers, as it sits in the carrier's sockets: origin at the left
-    row's first hole (nearest USB), z = 0 at the headers' spacer bottom (the sockets' top).
-    spacer=0: soldered flat on the carrier, its pins through both boards."""
+    """The module, as {part: (solid, colour)}: on its male headers (z = 0 at the spacers' bottom,
+    the sockets' top), or soldered flat (spacer=0: its pins through both boards)."""
     s = dict(SM, spacer=SM['spacer'] if spacer is None else spacer)
-    x0 = -(s['W'] - s['row_dx']) / 2               # the PCB's left edge from pin 1
-    y0 = -s['first']                                # its USB end
-    zb = s['spacer']                                # the PCB's underside
-    m = cq.Workplane('XY').box(s['W'], s['L'], s['T'], centered=False).translate((x0, y0, zb))
-    for dx in (0.0, s['row_dx']):
-        if s['spacer'] > 0:
-            m = m.union(cq.Workplane('XY').box(2.54, s['pitch'] * s['pins'], s['spacer'], centered=False)
-                        .translate((dx - 1.27, -1.27, 0)))
-        for k in range(s['pins']):
-            m = m.union(cq.Workplane('XY').box(s['pin'], s['pin'], s['pin_below'] + s['spacer'] + s['T'] + s['pin_above'])
-                        .translate((dx, k * s['pitch'], (s['spacer'] + s['T'] + s['pin_above'] - s['pin_below']) / 2)))
-    top = zb + s['T']
-    cx = x0 + s['W'] / 2
+    zb = s['spacer']
+    zt = zb + s['T']
+    W, L = s['W'], s['L']
+    x0, y0 = sm_xy(W / 2, -L / 2)                     # the outline in the model's frame
+    x1, y1 = sm_xy(-W / 2, L / 2)
+    pcb = box(x0, x1, y0, y1, zb, zt)
+    rows = [(fx, s['first'] + k * s['pitch']) for fx in (s['rows'][0], -s['rows'][0]) for k in range(9)]
+    holes = [sm_xy(*h) for h in rows]
+    inner = [sm_xy(*h) for h in s['inner']]
+    batt = [sm_xy(*h) for h in s['batt']]
+    for x, y in holes + inner:
+        pcb = pcb.cut(cyl(x, y, zb - 1, zt + 1, s['drill']))
+    for x, y in batt:
+        pcb = pcb.cut(cyl(x, y, zb - 1, zt + 1, s['batt_drill']))
+    # copper: rings round the edge holes on both faces, round the underside holes and battery pads below
+    rings = []
+    for x, y in holes:
+        for z in (zt, zb - 0.035):
+            rings.append(cyl(x, y, z, z + 0.035, s['pad']).cut(cyl(x, y, z - 1, z + 1, s['drill'])))
+    for (x, y), d in [(h, s['drill']) for h in inner] + [(h, s['batt_drill']) for h in batt]:
+        rings.append(cyl(x, y, zb - 0.035, zb, d + 0.5).cut(cyl(x, y, zb - 1, zb + 1, d)))
+    gold = union(rings)
+    black, metal, white, tan = [], [], [], []
+    # the headers (socketed) or the pins alone (flat)
+    for x, y in holes:
+        gold = gold.union(box(x - s['pin'] / 2, x + s['pin'] / 2, y - s['pin'] / 2, y + s['pin'] / 2,
+                              -s['pin_below'], zt + s['pin_above']))
+    if zb > 0:
+        for fx in (s['rows'][0], -s['rows'][0]):
+            x, ya = sm_xy(fx, s['first'])
+            black.append(box(x - 1.27, x + 1.27, ya - 1.27, ya - 1.27 + 9 * s['pitch'], 0, zb))
+    # USB-C: a rounded shell, open at its end, a tongue inside
     uw, ul, uh = s['usb']
-    m = m.union(cq.Workplane('XY').box(uw, ul, uh).translate((cx, y0 - s['usb_over'] + ul / 2, top + uh / 2)))
-    cw, cl, ch = s['chip']
-    m = m.union(cq.Workplane('XY').box(cw, cl, ch).translate((cx, y0 + s['chip_y'], top + ch / 2)))
-    aw, al, ah = s['ant']
-    m = m.union(cq.Workplane('XY').box(aw, al, ah).translate((cx, y0 + s['L'] - s['ant_in'], top + ah / 2)))
-    return m
+    ux, uy0 = sm_xy(0.0, -L / 2 - s['usb_over'])
+    shell = (cq.Workplane('XZ').rect(uw, uh).extrude(-ul).edges('|Y').fillet(uh / 2 - 0.01)
+             .translate((ux, uy0, zt + uh / 2)))
+    mouth = (cq.Workplane('XZ').rect(uw - 0.6, uh - 0.6).extrude(-(ul - 1.0)).edges('|Y').fillet(uh / 2 - 0.31)
+             .translate((ux, uy0 - 0.01, zt + uh / 2)))
+    metal.append(shell.cut(mouth))
+    black.append(box(ux - 3.3, ux + 3.3, uy0 + 0.8, uy0 + ul - 1.0, zt + uh / 2 - 0.35, zt + uh / 2 + 0.35))
+    groups = {'black': black, 'metal': metal, 'white': white, 'tan': tan}
+    for fx, fy, sx, sy, h, col in s['parts']:
+        x, y = sm_xy(fx, fy)
+        groups[col].append(box(x - sx / 2, x + sx / 2, y - sy / 2, y + sy / 2, zt, zt + h))
+    out = {'pcb': (pcb, C['pcb_blue']), 'gold': (gold, C['gold'])}
+    for col, items in groups.items():
+        if items:
+            out[col] = (union(items), C[col])
+    return out
 
 
 # ---- the 2.8" MSP2807 (ILI9341, resistive touch, SD slot): parts.json touch_panel_28 -----
@@ -70,22 +151,24 @@ PANEL = dict(
     hdr=14, sd=4, pitch=2.54,
     hdr_x=2.0,                                # the 14-pin row from the left edge (drawing: 2.00)
     sd_hdr_x=83.0,                            # the 4-pin card header's row (drawing: 3.00 from that edge)
-    holes=((6.92, 3.0), (83.0, 3.0), (6.92, 47.0), (83.0, 47.0)), hole_d=3.2,   # drawing: 4x 3.20,
-    #                                           44.00 and 76.08 apart, 3.00 from the edges they are near
-    lcd=(10.4, 79.6, 4.0),                    # the LCD's X span (drawing: 69.20 long, 6.40 from the card
-    #                                           header's edge) and its height over the PCB (5.60 total - 1.60)
+    holes=((6.92, 3.0), (83.0, 3.0), (6.92, 47.0), (83.0, 47.0)), hole_d=3.2, hole_pad=4.7,   # drawing
+    lcd=(10.4, 79.6, 4.0),                    # the LCD's X span (drawing: 69.20, 6.40 from the card header's
+    #                                           edge) and its height over the PCB (5.60 total - 1.60)
+    active=(19.1, 76.7, 3.4, 46.6),           # the active area, X and Y (drawing: 57.60 x 43.20, 9.30 and
+    #                                           3.40 in from the LCD's edges)
     spacer=2.5, pin_below=6.0,                # its male headers (assumed: a 2.54 mm header's spacer)
     sd_slot=(33.0, 60.0, 18.0, 2.2),          # the card slot under the PCB: X span, depth from the top edge,
     #                                           height. ESTIMATED from the datasheet photo (a full-size SD slot,
     #                                           centred near X 46.7: drawing 39.33 from the card header's
     #                                           edge); height the drawing's 2.20 max for parts on the back
+    ics=((16.0, 12.0, 5.0, 4.4, 1.1), (24.0, 30.0, 6.5, 3.5, 1.6)),   # NOMINAL: XPT2046 (TSSOP-16), regulator
 )
 
 
 def panel():
-    """The module on its male headers: origin at the 14-pin header's pin 1 (VCC), the header
-    running in -y (down the footprint's column), the panel to the right; z = 0 at the spacer
-    bottom (the socket's top)."""
+    """The module on its male headers, as {part: (solid, colour)}: origin at the 14-pin header's
+    pin 1 (VCC), the header running in -y (down the footprint's column), the panel to the right;
+    z = 0 at the spacer bottom (the socket's top)."""
     p = PANEL
     span = p['pitch'] * (p['hdr'] - 1)
     top = (p['W'] - span) / 2                       # pin 1's Y (drawing: 8.49)
@@ -93,29 +176,36 @@ def panel():
     def at(X, Y):                                   # board X, Y -> model x, y
         return X - p['hdr_x'], top - Y
     zb = p['spacer']
+    zt = zb + p['T']
     x0, y1 = at(0.0, 0.0)
-    pcb = cq.Workplane('XY').box(p['L'], p['W'], p['T'], centered=False).translate((x0, y1 - p['W'], zb))
+    pcb = box(x0, x0 + p['L'], y1 - p['W'], y1, zb, zt)
+    gold = []
     for X, Y in p['holes']:
         hx, hy = at(X, Y)
-        pcb = pcb.cut(cq.Workplane('XY').circle(p['hole_d'] / 2).extrude(p['T'] + 1).translate((hx, hy, zb - 0.5)))
-    m = pcb
+        pcb = pcb.cut(cyl(hx, hy, zb - 1, zt + 1, p['hole_d']))
+        for z in (zt, zb - 0.035):
+            gold.append(cyl(hx, hy, z, z + 0.035, p['hole_pad']).cut(cyl(hx, hy, z - 1, z + 1, p['hole_d'])))
     lx0, lx1, lh = p['lcd']
-    m = m.union(cq.Workplane('XY').box(lx1 - lx0, p['W'], lh, centered=False)
-                .translate((at(lx0, 0)[0], y1 - p['W'], zb + p['T'])))
+    frame = box(at(lx0, 0)[0], at(lx1, 0)[0], y1 - p['W'], y1, zt, zt + lh)
+    ax0, ax1, ay0, ay1 = p['active']
+    glass = box(at(ax0, 0)[0], at(ax1, 0)[0], at(0, ay1)[1], at(0, ay0)[1], zt + lh, zt + lh + 0.05)
+    black, metal = [], []
 
     def header(n, X, Ytop):
         hx, hy = at(X, Ytop)
-        h = cq.Workplane('XY').box(2.54, 2.54 * n, p['spacer'], centered=False).translate((hx - 1.27, hy - 2.54 * n + 1.27, 0))
+        black.append(box(hx - 1.27, hx + 1.27, hy - 2.54 * n + 1.27, hy + 1.27, 0, zb))
         for k in range(n):
-            h = h.union(cq.Workplane('XY').box(0.64, 0.64, p['pin_below'] + p['spacer'] + p['T'] + 1.0)
-                        .translate((hx, hy - k * 2.54, (p['spacer'] + p['T'] + 1.0 - p['pin_below']) / 2)))
-        return h
-    m = m.union(header(p['hdr'], p['hdr_x'], top))
-    m = m.union(header(p['sd'], p['sd_hdr_x'], (p['W'] - p['pitch'] * (p['sd'] - 1)) / 2))
+            gold.append(box(hx - 0.32, hx + 0.32, hy - k * 2.54 - 0.32, hy - k * 2.54 + 0.32,
+                            -p['pin_below'], zt + 1.0))
+    header(p['hdr'], p['hdr_x'], top)
+    header(p['sd'], p['sd_hdr_x'], (p['W'] - p['pitch'] * (p['sd'] - 1)) / 2)
     sx0, sx1, sd, sh = p['sd_slot']
-    m = m.union(cq.Workplane('XY').box(sx1 - sx0, sd, sh, centered=False)
-                .translate((at(sx0, 0)[0], y1 - sd, zb - sh)))
-    return m
+    metal.append(box(at(sx0, 0)[0], at(sx1, 0)[0], y1 - sd, y1, zb - sh, zb))
+    for X, Y, sx, sy, h in p['ics']:
+        cx, cy = at(X, Y)
+        black.append(box(cx - sx / 2, cx + sx / 2, cy - sy / 2, cy + sy / 2, zb - h, zb))
+    return {'pcb': (pcb, C['pcb_red']), 'lcd': (frame, C['white']), 'glass': (glass, C['glass']),
+            'black': (union(black), C['black']), 'metal': (union(metal), C['metal']), 'gold': (union(gold), C['gold'])}
 
 
 # ---- the GBA link socket: GB-Link's model, refined -------------------------------------
@@ -255,39 +345,30 @@ def link_port_part(name):
     return lambda: Coloured([(name, link_port_parts()[name], LINK_COLOURS[name])])
 
 
-def link_port_solid():
-    """The socket as one solid, in Gekkio's MGB footprint's frame (GB-BRK-LINK-B): GB-Link's
-    footprint turned so its pins land on Gekkio's (their pin 3 on Gekkio's pin 3, 2 on 2)."""
-    parts = list(link_port_parts().values())
-    m = parts[0]
-    for p in parts[1:]:
-        m = m.union(p)
-    return m.rotate((0, 0, 0), (0, 0, 1), -90)
-
-
 # ---- GB-BRK-LINK-B, the link socket breakout (hw/lib/GB-BRK-LINK-B) ------------------
 BRK = dict(W=30.0, H=35.0, T=1.6, hdr=(5.0, 10.85), port=(25.4, 15.2), spacer=2.5, pin_below=6.0,
            holes=((5, 5), (25, 5), (5, 30), (25, 30)), hole_d=3.2)
 
 
 def breakout():
-    """The breakout on its 1x6 male header, plugged into the carrier's socket: origin at the
-    header's pin 1, the header running down the footprint (model -y); the board outline, holes,
-    header and port positions from its .kicad_pcb (outline 30 x 35 mm; pin 1 at 5, 10.85; the
-    port's pad 1 at 25.4, 15.2, its mouth at +x); the male header (spacer, pin length) assumed."""
+    """The breakout on its 1x6 male header, plugged into the carrier's socket, as {part: (solid,
+    colour)}: origin at the header's pin 1, the header running down the footprint (model -y); the
+    board outline, holes, header and port positions from its .kicad_pcb (outline 30 x 35 mm; pin 1
+    at 5, 10.85; the port's pad 1 at 25.4, 15.2, its mouth at +x); the male header (spacer, pin
+    length) assumed; the port GB-Link's socket refined, turned onto Gekkio's footprint."""
     b = BRK
     hx, hy = b['hdr']
     zb = b['spacer']
-    m = cq.Workplane('XY').box(b['W'], b['H'], b['T'], centered=False).translate((-hx, hy - b['H'], zb))
+    pcb = box(-hx, -hx + b['W'], hy - b['H'], hy, zb, zb + b['T'])
     for ux, uy in b['holes']:
-        m = m.cut(cq.Workplane('XY').circle(b['hole_d'] / 2).extrude(b['T'] + 1).translate((ux - hx, hy - uy, zb - 0.5)))
-    m = m.union(cq.Workplane('XY').box(2.54, 2.54 * 6, b['spacer'], centered=False).translate((-1.27, -2.54 * 5 - 1.27, 0)))
-    for k in range(6):
-        m = m.union(cq.Workplane('XY').box(0.64, 0.64, b['pin_below'] + b['spacer'] + b['T'] + 1.0)
-                    .translate((0, -k * 2.54, (b['spacer'] + b['T'] + 1.0 - b['pin_below']) / 2)))
+        pcb = pcb.cut(cyl(ux - hx, hy - uy, zb - 1, zb + b['T'] + 1, b['hole_d']))
+    black = [box(-1.27, 1.27, -2.54 * 5 - 1.27, 1.27, 0, zb)]
+    gold = [box(-0.32, 0.32, -k * 2.54 - 0.32, -k * 2.54 + 0.32, -b['pin_below'], zb + b['T'] + 1.0) for k in range(6)]
     px, py = b['port']
-    m = m.union(link_port_solid().translate((px - hx, hy - py, zb + b['T'])))
-    return m
+    shift = (px - hx, hy - py, zb + b['T'])
+    port = {n: w.rotate((0, 0, 0), (0, 0, 1), -90).translate(shift) for n, w in link_port_parts().items()}
+    return {'pcb': (pcb, C['pcb_green']), 'black': (union(black + [port['body']]), C['black']),
+            'gold': (union(gold + [port['gold']]), C['gold']), 'shell': (port['shell'], LINK_COLOURS['shell'])}
 
 
 MODELS = {
@@ -301,22 +382,26 @@ MODELS = {
 }
 
 
+def write_step(shape, path):
+    shape.write(path)
+    text = open(path).read()
+    text = re.sub(r"(FILE_NAME\('[^']*',)'[^']*'", r"\1'2026-12-23T00:00:00'", text, count=1)
+    open(path, 'w').write(text)
+
+
 def main(argv):
+    """Write every model: one file per colour, <name>_<part>.step, where a model has parts."""
     out = argv[0] if argv else OUT
     os.makedirs(out, exist_ok=True)
     for name, make in MODELS.items():
-        path = os.path.join(out, name + '.step')
         shape = make()
-        if isinstance(shape, Coloured):            # coloured parts: KiCad shows the colours
-            shape.write(path)
-            bb = shape.bbox()
-        else:
-            cq.exporters.export(shape, path)
-            bb = shape.val().BoundingBox()
-        text = open(path).read()
-        text = re.sub(r"(FILE_NAME\('[^']*',)'[^']*'", r"\1'2026-12-23T00:00:00'", text, count=1)
-        open(path, 'w').write(text)
-        print('%s.step: %.2f x %.2f x %.2f mm (z %.2f..%.2f)' % (name, bb.xlen, bb.ylen, bb.zlen, bb.zmin, bb.zmax))
+        files = ({'%s_%s' % (name, part): Coloured([(part, w, col)]) for part, (w, col) in shape.items()}
+                 if isinstance(shape, dict) else {name: shape})
+        for fname, c in files.items():
+            write_step(c, os.path.join(out, fname + '.step'))
+        bb = cq.Compound.makeCompound([w.val() for c in files.values() for _, w, _ in c.parts]).BoundingBox()
+        print('%s: %d file(s), %.2f x %.2f x %.2f mm (z %.2f..%.2f)'
+              % (name, len(files), bb.xlen, bb.ylen, bb.zlen, bb.zmin, bb.zmax))
     return 0
 
 

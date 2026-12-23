@@ -3,9 +3,19 @@
 Written by `tools/hw_models.py` (CadQuery); rerun it after changing its numbers.
 Each file repeats byte for byte from the same numbers.
 
-- `ESP32-S3_SuperMini*_NOMINAL.step`, `TouchPanel_2.8in_NOMINAL.step`,
-  `GB-BRK-LINK-B_Plugged_NOMINAL.step`: drawn here from nominal dimensions
-  (`hw/parts/parts.json`); replaced by measured ones when the parts are measured.
+A model in several colours is several files, one colour each
+(`<name>_<part>.step`); a footprint takes them all.
+
+- `ESP32-S3_SuperMini[_Flat]_NOMINAL_*.step`: the HW-747 Supermini (blue board,
+  copper, USB-C, chip, antenna, LEDs, buttons; on its headers, or soldered flat).
+  Its holes, outline and battery pads follow two published footprints (MIT:
+  github.com/9veedz/esp32s3supermini, github.com/Olyveon/esp32s3sminiTHT); the
+  parts on top are placed nominally.
+- `TouchPanel_2.8in_NOMINAL_*.step`: the MSP2807 (red board, LCD and its active
+  area, headers, card slot, the chips on its back), from LCDWiki's outline
+  drawing and Akizuki's datasheet; its card slot and chips estimated.
+- `GB-BRK-LINK-B_Plugged_NOMINAL_*.step`: GB-BRK-LINK-B on its header, its
+  socket the refined GB-Link model below.
 - `gba_linkport_touched_{shell,body,gold}.step`: GB-Link's GBA link port model,
   touched up. A derived work of `libraries/gba_linkport Libraries/gba_linkport-Body.step`
   in GB-Link/GB-Link-USB-DIY at 863308130fbf8d8bdd4a45ba7dfd8e4bc11b35b8 (by
