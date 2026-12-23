@@ -425,35 +425,43 @@ no nets. The arrangement asked for (23 December 2026): the 2.8" **MSP2807**
 screen module, USB-C and the SD card slot along the top, one GBA link port at
 the bottom.
 
-- **The board is the MSP2807's outline, 86 x 50 mm** (the one figure LCDWiki
-  and Akizuki's datasheet agree on; both sites are outside this environment's
-  network allowlist, so its holes and header positions here are NOMINAL). The
-  module plugs into a 1x14 socket at its left short edge, 11 mm above the
-  carrier (8.5 mm socket + its headers' 2.5 mm spacer).
-- **Its own SD slot is at its right short end**, not along the top, so the
-  carrier has its own micro SD socket (Hirose DM3AT) 0.8 mm in from the top
-  edge, its card entering there; the screen's slot is unused.
-- **The Supermini is soldered flat at the top-left, under the screen,**
-  USB-C on the top edge (its shell 0.3 mm past it), its antenna end pointing
-  down over a cut-out in the carrier's ground (only the pour is kept out: the
-  module's own pins cross it). Simulated as case `stacked` (queued for the
-  laptop); this board also has the screen's 1x14 socket beside the antenna,
-  which that case does not model.
+- **The board is the MSP2807's outline, 86 x 50 mm.** Its geometry is from
+  LCDWiki's outline drawing (`MSP2807_Size.pdf`, LCM OUTLINE V1.0) and the
+  photo of its back in Akizuki's datasheet (`msp2807.pdf`), read 23 December
+  2026 (`hw/parts/parts.json`, `touch_panel_28`): four 3.2 mm holes, 44.00 x
+  76.08 mm apart; the 14-pin row 2.00 mm from one short edge, the 4-pin card
+  header 3.00 mm from the other; LCD 69.20 mm long, 5.60 mm over the PCB's back.
+  The drawing names the driver ILI9341V, Akizuki's datasheet ILI9341.
+- **Its card slot is along the top.** The slot is under the screen's PCB and
+  opens on a long edge. With the 14-pin header at the left (VCC at the top) it
+  is the top edge, and the 4-pin card header comes to the right edge with
+  SD_CS at the top. The slot's size and height are estimated from the photo
+  (a full-size SD slot, about 27 x 18 mm, under 2.2 mm).
+- The screen plugs into a 1x14 at the left and a 1x4 at the right, 11 mm above
+  the carrier (8.5 mm sockets + its headers' 2.5 mm spacer). M3 holes at its
+  four holes take standoffs between the two boards.
+- **The Supermini is soldered flat at the top-left, under the screen,** right
+  of the top-left hole, USB-C on the top edge (its shell 0.3 mm past it), its
+  antenna end pointing down over a cut-out in the carrier's ground (only the
+  pour is kept out: the module's own pins cross it). Case `stacked` (queued)
+  models the portrait arrangement; it needs this one before it runs: the
+  86 x 50 board, the module 10.6 mm from the left edge, and the screen's 1x14
+  beside the antenna.
 - **One GBA link socket** on the carrier itself, its mouth on the bottom edge.
-- The Battle Chip connector (J4 or J5) at the right edge; the passives under
-  the screen; M3 holes at the screen module's corners (NOMINAL).
+- The Battle Chip connector (J4 or J5) at the right; the passives under the
+  screen.
 
-The script's own checks pass (both mouths on their edges, the holes, sockets
-and Supermini clear of each other, nothing else in the ground cut-out, the
-USB-C under the screen); KiCad 10.0.9's design rules report only a label over
-a pad and the placeholder Supermini's missing library. Earlier arrangements
-(a 116 x 92 mm board with three breakouts, then a portrait one) are in the
-history of this file and `draft_layout.py`.
+The script's own checks pass (the mouths and headers on their edges and rows,
+the holes, sockets and Supermini clear of each other, nothing else in the
+ground cut-out, the USB-C under the screen and its card slot); KiCad 10.0.9's
+design rules report only the placeholder Supermini's missing library.
+Earlier arrangements (116 x 92 mm with three breakouts, a portrait one, a
+carrier-mounted micro SD socket) are in the history of this file and
+`draft_layout.py`.
 
-**Next, for the layout:** the MSP2807's holes and header positions (its
-drawing, or a measured module); the Supermini's footprint from its
-measurements; the `stacked` case run, and again with the screen's 1x14 beside
-the antenna; routing.
+**Next, for the layout:** the Supermini's footprint from its measurements; the
+screen's card slot and height checked on the module bought; the `stacked` case
+updated to this arrangement and run; routing.
 
 ## Antenna placement (simulation)
 
