@@ -24,6 +24,10 @@
     {"name": "SC driven straight from the GPIO (no series resistor)",
      "file": "hw/carrier-touch/carrier_touch.py",
      "old": "    mcu('LINK_SC_MCU', 'GPIO4')\n",
-     "new": "    mcu('LINK_SC', 'GPIO4')\n"}
+     "new": "    mcu('LINK_SC', 'GPIO4')\n"},
+    {"name": "the link socket's shell left floating",
+     "file": "hw/carrier-touch/carrier_touch.py",
+     "old": "        b.connect('GND', j, 'SH')          # the socket's shell\n",
+     "new": ""}
   ]
 }

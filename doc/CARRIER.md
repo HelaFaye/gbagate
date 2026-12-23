@@ -391,7 +391,7 @@ nominal ones.
 
 `hw/carrier-touch/carrier_touch.py` is the touch carrier's circuit as code: the
 parts above, their footprints from `hw/parts`, and the nets, written as a KiCad
-netlist (`hw/carrier-touch/carrier-touch.net`, 29 parts, 26 nets) for the PCB
+netlist (`hw/carrier-touch/carrier-touch.net`, 25 parts, 26 nets) for the PCB
 editor's netlist import (`hw/carrier-touch/fp-lib-table` points the project at
 `hw/lib/third_party`). `test/test_carrier_netlist.py` checks it against
 `port/esp32s3/board.h` as the firmware build sees it (`-DBOARD_CARRIER_TOUCH`):
@@ -399,14 +399,20 @@ every pin the firmware uses reaches its GPIO on the net its job needs, nothing
 else is on the Supermini, and BOOT, the strapping pins, USB, the RGB LED and
 UART0 stay free; and against this document: the link chain, series resistors,
 pull-downs and open VDD, the panel's 5V, open SDO, backlight FET and pull-ups.
-`test/mutants/carrier_netlist.json`: 6 of 6 caught.
+`test/mutants/carrier_netlist.json`: 7 of 7 caught.
+
+The first version fits **one GBA link socket** (`LINK_PORTS = 1`, 23 December
+2026), on the carrier itself (Gekkio's MGB footprint, its shell on ground) rather
+than on a GB-BRK-LINK-B breakout. The firmware keeps its three-port chain
+(`BOARD_LINK_PORTS 3`): SI2 and SI3 keep their 100 k pull-downs, so it reads the
+ports that are not there as absent. The netlist takes up to three.
 
 The Supermini is one part whose pads are named by what they carry (`GPIO4`,
 `5V`, ...). Which hole carries which signal belongs to its footprint
 (`gbagate:ESP32-S3_SuperMini_Socketed`), to be made from a measured board, so
 no unmeasured pinout is in the netlist. In KiCad 10.0.9
 (`hw/carrier-touch/load_netlist.py`, with KiCad's own `pcbnew`), the netlist
-loads: 28 footprints and 91 pads on their nets, U1 pending; the design rules
+loads (with the three ports it had then): 28 footprints and 91 pads on their nets, U1 pending; the design rules
 then report only what an unplaced, unrouted board has (overlaps, no outline,
 65 unconnected items). The AO3401's and SRV05-4's pin numbers are to be checked
 against their makers' datasheets before parts are ordered.

@@ -19,6 +19,13 @@ replaced by `new`, the command runs, and the file is put back byte for byte,
 whatever happens (Ctrl-C included). A mutant is "caught" when the command
 fails. First the command runs unmutated and must pass. A command given after
 `--` replaces the spec's. Exit status: 0 if every mutant was caught.
+
+Python's bytecode cache is kept out of it: a .pyc is reused when its source's
+size and modification second match, so a mutant of the same length written in
+the same second as the run before it would run the previous code (two
+same-length mutants of hw/carrier-touch/carrier_touch.py survived that way).
+The mutated file's cached bytecode is removed before each run, and the
+command runs with PYTHONDONTWRITEBYTECODE=1.
 """
 import json
 import os
@@ -29,8 +36,22 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def run(cmd):
-    p = subprocess.run(cmd, shell=True, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
+    p = subprocess.run(cmd, shell=True, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       text=True)
     return p.returncode, p.stdout
+
+
+def drop_bytecode(path):
+    """Remove the cached bytecode of a Python source file, if any."""
+    if not path.endswith('.py'):
+        return
+    cache = os.path.join(os.path.dirname(path), '__pycache__')
+    stem = os.path.splitext(os.path.basename(path))[0] + '.'
+    if os.path.isdir(cache):
+        for name in os.listdir(cache):
+            if name.startswith(stem) and name.endswith('.pyc'):
+                os.remove(os.path.join(cache, name))
 
 
 def tail(out, n=4):
@@ -60,9 +81,11 @@ def main(argv):
             continue
         try:
             open(path, 'w').write(text.replace(m['old'], m['new'], 1))
+            drop_bytecode(path)
             rc, out = run(cmd)
         finally:
             open(path, 'wb').write(orig)
+            drop_bytecode(path)
         if rc != 0:
             print('%-40s  caught' % m['name'])
             print(tail(out, 2))

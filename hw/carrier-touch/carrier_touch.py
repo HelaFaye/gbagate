@@ -37,6 +37,9 @@ SUPERMINI_PADS = (['GPIO%d' % n for n in list(range(1, 14)) + [43, 44]] + ['5V',
                   ['GPIO%d' % n for n in (14, 15, 16, 17, 18, 21, 33, 34, 37, 38,
                                           35, 36, 39, 40, 41, 42, 45, 46, 47, 48)])
 
+LINK_PORTS = 1      # link sockets fitted: one in the first version (asked 23 December 2026); the
+#                     firmware's chain takes up to three (board.h BOARD_LINK_PORTS), and SI2/SI3 keep
+#                     their pull-downs so it reads the missing ports as absent
 LINK_PIN = {'VDD': 1, 'SO': 2, 'SI': 3, 'SD': 4, 'SC': 5, 'GND': 6}   # a link breakout's header
 CHIP_PIN = {'3V3': 1, 'GND': 2, 'SDA': 3, 'SCL': 4, 'INT': 5, '5V': 6}  # the Battle Chip board's
 PANEL_PIN = {name: i + 1 for i, name in enumerate(                     # the touch panel module's
@@ -101,7 +104,7 @@ def build():
     mcu('LINK_SO3', 'GPIO14')          # SI3
     b.resistor('R4', '100k', 'LINK_SO2', 'GND', 'pull-down, SI2: an empty port 2 reads absent')
     b.resistor('R5', '100k', 'LINK_SO3', 'GND', 'pull-down, SI3: an empty port 3 reads absent')
-    for k in (1, 2, 3):
+    for k in range(1, LINK_PORTS + 1):
         j, d = 'J%d' % k, 'D%d' % k
         b.part(j, 'link port %d' % k, FP['link_port_connector'], 'GBA link socket, port %d' % k)
         b.connect('LINK_SC', j, LINK_PIN['SC'])

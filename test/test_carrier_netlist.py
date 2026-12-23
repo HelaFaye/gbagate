@@ -99,20 +99,26 @@ def main():
         return sorted(r for r in b.parts if r.startswith(prefix) and {on(r, 1), on(r, 2)} == {a, c})
 
     L = CT.LINK_PIN
-    check('SC and SD: the same nets on all three ports', all(
-        on('J%d' % k, L['SC']) == 'LINK_SC' and on('J%d' % k, L['SD']) == 'LINK_SD' for k in (1, 2, 3)))
+    ports = CT.LINK_PORTS
+    check('1 to 3 link ports fitted (%d)' % ports, 1 <= ports <= 3)
+    check('the ports fitted are J1..J%d, no more' % ports,
+          sorted(r for r in b.parts if r[0] == 'J' and b.parts[r][1] == CT.FP['link_port_connector']) ==
+          ['J%d' % k for k in range(1, ports + 1)])
+    check('SC and SD: the same nets on every port', all(
+        on('J%d' % k, L['SC']) == 'LINK_SC' and on('J%d' % k, L['SD']) == 'LINK_SD' for k in range(1, ports + 1)))
     for mcu, port in (('LINK_SC_MCU', 'LINK_SC'), ('LINK_SD_MCU', 'LINK_SD'), ('LINK_SO_MCU', 'LINK_SO0')):
         rs = parts_between(mcu, port, 'R')
         check('%s reaches %s through a series resistor' % (mcu, port),
               len(rs) == 1 and b.parts[rs[0]][0] == '100', rs)
         check('... and only through it', len(b.nets[mcu]) == 2, b.nets[mcu])
     check("port 1's SI is the board's SO", on('J1', L['SI']) == 'LINK_SO0')
-    for k in (1, 2, 3):
+    for k in range(1, ports + 1):
         check('port %d: its SO is SO%d, the next one\'s SI and SI%d back to the board' % (k, k, k),
               on('J%d' % k, L['SO']) == 'LINK_SO%d' % k and
-              (k == 3 or on('J%d' % (k + 1), L['SI']) == 'LINK_SO%d' % k))
+              (k == ports or on('J%d' % (k + 1), L['SI']) == 'LINK_SO%d' % k))
         check('port %d: VDD open, as Nintendo\'s cables leave it' % k, on('J%d' % k, L['VDD']) is None)
-        check('port %d: GND' % k, on('J%d' % k, L['GND']) == 'GND')
+        check('port %d: GND, and the shell on it' % k,
+              on('J%d' % k, L['GND']) == 'GND' and on('J%d' % k, 'SH') == 'GND')
     for k in (2, 3):
         rs = parts_between('LINK_SO%d' % k, 'GND', 'R')
         check('SI%d pulled down (100 k): an empty port reads absent' % k,
