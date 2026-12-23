@@ -45,28 +45,29 @@ def union(parts):
 
 
 # ---- ESP32-S3 SuperMini, HW-747 (parts.json esp32s3_supermini) -------------------------
-# From photos of the user's own board (top and bottom, 23 December 2026; read at 32 px/mm from
-# the 2.54 mm pitch, so to about 0.2 mm) and two published KiCad footprints that agree with them
-# on the edge rows (MIT: github.com/9veedz/esp32s3supermini at 3fb5b0c, github.com/Olyveon/
+# Places from the board's own design render (DeepBlue Embedded's ESP32-S3 Super Mini page, saved
+# by the user 23 December 2026: a straight-down render of its PCB, read at 30 px/mm from the 2.54 mm
+# pitch, to about 0.1 mm), checked against photos of the user's own board (the same layout; the
+# photos' perspective put parts about 1.3 mm towards the USB end); parts and sizes from the
+# board's schematic (same page, dated 2024-10-08); the holes as in two published footprints that
+# agree with both (MIT: github.com/9veedz/esp32s3supermini at 3fb5b0c, github.com/Olyveon/
 # esp32s3sminiTHT at 2830f65):
-#   - a black board 22.52 x 18 mm (the photo: about 22.6 long), the USB-C about 1.4 mm past its end
-#     (its four legs through oval slots near that end);
-#   - the edge rows 15.24 mm apart, nine holes each at 2.54 mm centred on the board: TX, RX,
-#     GPIO 1-7 on the left, 5V, GND, 3V3, GPIO 13-8 on the right (seen from the top, USB up); each
-#     pin castellated: a hole, a half-hole in the edge, a gold pad between;
+#   - a black board 22.8 x 18 mm (the end holes 1.25 mm from the ends: render and photo), the USB-C
+#     (16-pin) 2.4 mm past its end, its legs through oval slots near that end;
+#   - the edge rows 15.24 mm apart, nine holes each at 2.54 mm: TX, RX, GPIO 1-7 on the left,
+#     5V, GND, 3V3, GPIO 13-8 on the right (from the top, USB up); each pin castellated: a hole, a
+#     half-hole in the edge, a gold pad between;
 #   - on the underside the twenty inner GPIOs are solid pads in three columns (9veedz's places,
-#     approximate) and B+/B- are square pads near the USB end;
-#   - on top: BOOT and RESET buttons either side below the USB-C, the 40 MHz crystal between them,
-#     two SOT-23 parts below (the schematic DeepBlue Embedded describes, dated 2024-10-08: an
-#     ME6217C33 3.3 V regulator and a TP4054 Li-ion charger, for B+/B-; which is which not yet
-#     read), the ESP32-S3 turned 45 degrees in the middle, the WS2812 by GPIO 10,
-#     the red ceramic antenna (silver ends) at the far end off-centre towards the TX row, a round
-#     pad by GPIO 8, small passives (a few, not every one).
-# Places read off the photo; heights typical of the parts. Everything is in the footprints' frame
-# (USB at -y, the TX row at -x) and moved to the model's: origin at the 5V hole, the 5V row at
-# x 0, the TX row at x 15.24, the antenna end at +y.
+#     approximate) and B+/B- square pads near the USB end;
+#   - on top: RESET (right) and BOOT (left) dome switches, 3 x 2 x 0.6 mm, with the 2016 40 MHz
+#     crystal between them below the USB-C; two SOT-23-5s (ME6217C33 3.3 V regulator, TP4054
+#     charger) either side below; the ESP32-S3FH4R2 turned 45 degrees; the WS2812 (GPIO 48) by
+#     GPIO 10; the BAT60 diode (SOD-323) by GPIO 3; the ANT-C3 ceramic antenna (red, silver ends)
+#     across the far end off-centre towards the TX row; 0402 LEDs and 0201/0402 passives (most).
+# Everything is in the footprints' frame (USB at -y, the TX row at -x) and moved to the model's:
+# origin at the 5V hole, the 5V row at x 0, the TX row at x 15.24, the antenna end at +y.
 SM = dict(
-    W=18.0, L=22.52, T=1.0, usb_over=1.4,             # PCB; the USB shell past its end (photo)
+    W=18.0, L=22.82, T=1.0, usb_over=2.4,             # PCB; the USB shell past its end (render)
     rows=(7.62, 15.24), pitch=2.54,
     drill=1.0, pad=(1.5, 1.6),                        # a pin's pad: width, from its hole to the edge
     inner=((5.4, 8.2), (5.5, 6.3), (5.5, 4.5), (5.5, 2.7), (5.6, 0.9), (5.6, -0.9), (5.6, -2.7), (5.6, -4.5),
@@ -75,22 +76,28 @@ SM = dict(
     inner_pad=1.2, batt=((1.7, -9.7), (-1.8, -9.7)), batt_pad=1.7,
     usb_slots=((4.4, -10.4), (-4.4, -10.4), (4.4, -6.5), (-4.4, -6.5)),
     spacer=2.5, pin_below=6.0, pin_above=1.5, pin=0.64,   # the male headers, when socketed
-    usb=(8.94, 7.6, 3.26),                                # USB-C receptacle: width, length, height
-    chip=(-0.6, 2.4, 7.0, 0.9, 45.0),                     # ESP32-S3FH4R2: centre, side, height, turned
-    antenna=(-3.3, 9.9, 6.6, 1.7, 1.0, 1.0),              # centre, length, width, height, silver ends
+    usb=(8.94, 8.3, 3.26),                                # USB-C receptacle: width, length, height
+    chip=(0.0, 3.8, 7.0, 0.9, 45.0),                      # ESP32-S3FH4R2 (QFN56): centre, side, height, turned
+    antenna=(-2.2, 10.35, 6.5, 2.0, 1.0, 1.0),            # ANT-C3: centre, length (across), width, height, ends
     # (footprint x, y, size x, size y, height, colour)
-    parts=[(-5.25, -4.3, 2.9, 2.0, 1.5, 'black'),        # BOOT
-           (4.0, -4.3, 2.9, 2.0, 1.5, 'black'),         # RESET
-           (-1.6, -4.75, 2.5, 2.0, 0.7, 'metal'),        # 40 MHz crystal
-           (-5.9, -1.6, 2.9, 1.6, 1.1, 'black'),        # SOT-23-5: ME6217C33 3.3 V regulator or TP4054 charger
-           (4.7, -1.8, 2.9, 1.6, 1.1, 'black'),         # SOT-23-5: the other of the two
-           (5.2, 5.1, 2.0, 2.0, 0.84, 'white'),         # WS2812 (GPIO 48)
-           (-6.6, -10.2, 0.8, 1.6, 0.5, 'white'),       # LED
-           (-2.0, -1.5, 1.6, 0.8, 0.5, 'tan'), (1.0, -1.5, 1.6, 0.8, 0.5, 'tan'),
-           (-5.0, 3.7, 1.0, 1.6, 0.6, 'tan'), (3.8, 4.6, 1.0, 0.5, 0.35, 'tan'),
-           (4.9, 2.3, 1.0, 0.5, 0.35, 'tan'), (4.9, 3.1, 1.0, 0.5, 0.35, 'tan'),
-           (-4.3, 5.4, 0.5, 1.0, 0.35, 'tan'), (-3.4, 6.3, 0.5, 1.0, 0.35, 'tan'), (2.5, 6.1, 1.0, 0.5, 0.35, 'tan')],
-    dot=(4.4, 9.5, 0.9),                                  # the round pad by GPIO 8
+    parts=[(4.4, -3.1, 3.0, 2.0, 0.6, 'black'),         # RESET, dome switch 3 x 2 x 0.6
+           (-4.45, -3.1, 3.0, 2.0, 0.6, 'black'),       # BOOT
+           (-0.9, -3.1, 1.6, 2.0, 0.5, 'metal'),        # 40 MHz crystal, 2016
+           (-4.7, -0.1, 1.6, 2.9, 1.1, 'black'),        # SOT-23-5 (ME6217C33 or TP4054)
+           (5.0, -0.45, 1.6, 2.9, 1.1, 'black'),        # SOT-23-5 (the other)
+           (5.65, 6.15, 2.0, 2.0, 0.84, 'white'),       # WS2812 (GPIO 48)
+           (-6.15, 3.4, 1.25, 1.7, 0.9, 'black'),       # BAT60 diode, SOD-323
+           (6.0, -10.4, 1.0, 0.5, 0.35, 'black'),       # by BAT
+           (-6.2, -10.4, 1.0, 0.5, 0.35, 'black'),      # by 48: LED1
+           (-5.7, -8.2, 0.5, 1.0, 0.35, 'tan'), (-5.7, -7.2, 0.5, 1.0, 0.35, 'tan'),
+           (-5.7, -6.4, 0.5, 1.0, 0.35, 'tan'), (-5.7, -5.7, 0.5, 1.0, 0.35, 'tan'),
+           (2.8, -1.3, 0.5, 1.0, 0.35, 'tan'), (2.8, -0.5, 0.5, 1.0, 0.35, 'tan'),
+           (1.3, -2.3, 0.5, 1.0, 0.35, 'tan'), (-1.9, -1.6, 0.5, 1.0, 0.35, 'tan'),
+           (-2.9, -1.6, 0.5, 1.0, 0.35, 'tan'), (-2.9, -0.7, 0.5, 1.0, 0.35, 'tan'),
+           (4.1, 6.6, 1.0, 0.5, 0.35, 'tan'), (2.6, 7.3, 1.0, 0.5, 0.35, 'tan'),
+           (-3.9, 6.3, 1.0, 0.5, 0.35, 'tan'), (-3.9, 7.1, 1.0, 0.5, 0.35, 'tan'),
+           (-5.7, 6.0, 1.0, 0.5, 0.35, 'black'), (-5.7, 7.6, 1.0, 0.5, 0.35, 'black')],
+    dot=(6.8, 11.0, 0.8),                                 # the round pad by GPIO 8
 )
 
 

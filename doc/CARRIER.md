@@ -493,17 +493,17 @@ the bottom.
   screen.
 
 The 3D models (`tools/hw_models.py`, `hw/lib/gbagate/README.md`) are in colour,
-one file per colour. The Supermini's follows photos of the user's own HW-747
-(top and bottom, 23 December 2026, read to about 0.2 mm from the pin pitch) and
-two published KiCad footprints that agree with them on the edge rows (MIT:
-9veedz/esp32s3supermini, Olyveon/esp32s3sminiTHT): a black board about
-22.6 x 18 mm, castellated edge rows (a hole and a half-hole per pin), the
-USB-C about 1.4 mm past its end, the ESP32-S3 turned 45 degrees, BOOT and RESET
-either side of the crystal below the USB-C, the WS2812 by GPIO 10, and the red
-ceramic antenna, about 6.6 x 1.7 mm, at the far end **off-centre towards the TX
-row** (the antenna simulations centre their stand-in on the module: a case to
-rerun once the board is measured). Underneath, the inner GPIOs are solid pads,
-not holes, and B+/B- square pads.
+one file per colour. The Supermini's places come from the board's own design
+render (DeepBlue Embedded's ESP32-S3 Super Mini page, a straight-down render read
+to about 0.1 mm from the pin pitch), checked against photos of the user's own
+HW-747 (the same layout), with parts from its schematic (dated 2024-10-08): a
+black board 22.8 x 18 mm, castellated edge rows, the USB-C 2.4 mm past its end,
+BOOT and RESET dome switches (3 x 2 x 0.6 mm) either side of the 2016 40 MHz
+crystal, the ME6217C33 regulator and TP4054 charger (SOT-23-5), the
+ESP32-S3FH4R2 turned 45 degrees, the WS2812 (GPIO 48), a BAT60 diode, and the
+ANT-C3 ceramic antenna across the far end **off-centre towards the TX row** (the
+antenna simulations centre their stand-in on the module: a case to rerun).
+Underneath, the inner GPIOs are solid pads, not holes, and B+/B- square pads.
 
 The script's own checks pass (the mouths and headers on their edges and rows,
 the holes, sockets and Supermini clear of each other, nothing else in the
