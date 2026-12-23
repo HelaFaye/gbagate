@@ -12,8 +12,9 @@ Each file repeats byte for byte from the same numbers.
   fairy0715), under its MIT licence: Copyright (c) 2023 agtbaskara, Copyright (c)
   2026 fairy0715; the licence's text is in `../third_party/gblink_diy/LICENSE`.
   Changed only by taking material away and colouring what is left: cut, the
-  front lip to the sheet's inside, the opening around the tongue and the tongue's
-  setback (Andrew May's "GBA link port" drawing, 2001), C-shaped latch slots,
-  dimples and three rear contact slots (sellers' photos); the rest split into a
+  opening (the sheet's whole inside) around the tongue and the tongue's setback
+  (Andrew May's "GBA link port" drawing, 2001), C-shaped latch slots, dimples,
+  three rear contact slots and the shell's last 0.8 mm at the back (sellers'
+  photos); the rest split into a
   0.4 mm shell following their outline, the plastic body and block, and gold
   (contacts, the blades in the rear slots, pins). See `tools/hw_models.py`.

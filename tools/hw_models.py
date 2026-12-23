@@ -130,10 +130,11 @@ def panel():
 #   - the shell is sheet metal, as thick as their legs (0.4 mm), over a black plastic body: the
 #     split follows their own outline, 0.4 mm in; the plastic block at the back standing on the
 #     board, and the pins, as in their model;
-#   - at the front the sheet's edge shows: a shallow recess to the sheet's inside, then the
-#     opening (9 x 5 mm, square on the board side, chamfered on the ridge side, its 3 x 1 mm key
-#     notch under the ridge) around the tongue (6 x 1.5 mm, their material), the tongue's front
-#     set back;
+#   - the opening is the sheet's whole inside (their outline 0.4 mm in: 9.6 x 5.4 mm, the ridge's
+#     channel above it), with no plastic frame: only the sheet's thin edge shows at the front, as
+#     in the photos; Andrew May's 9 x 5 mm opening with its 3 mm notch agrees within half a
+#     millimetre. The tongue (6 x 1.5 mm, their material) stands in it, its front set back;
+#   - at the back the plastic stands out of the shell, as in the rear photo;
 #   - each side wall has a C-shaped latch slot (leaving the spring tab) and a round dimple;
 #   - the back shows three contact blades in slots in the plastic.
 # The recess's and opening's depths, the tongue's setback, the slots and the dimples are
@@ -145,7 +146,8 @@ LINK = dict(cx=2.0, front=7.2, back=-0.9, base=0.8, side=(-3.2, 7.2),   # their 
             sheet=0.4,                                                  # their legs' thickness
             mouth_w=9.0, mouth_h=5.0, chamfer=1.5, notch_w=3.0, notch_h=1.0,   # Andrew May's drawing
             tongue_w=6.0, tongue_t=1.5,                                         # Andrew May's drawing
-            floor=0.6, lip=0.8, mouth_depth=6.0, tongue_in=1.2, contact=(1.0, 0.08),   # ESTIMATED
+            floor=0.6, mouth_depth=6.0, tongue_in=1.2, contact=(1.0, 0.08),            # ESTIMATED
+            shell_back=0.8,                                                     # ESTIMATED: plastic out of the back
             latch=(2.2, 1.8, 1.2, 0.3), dimple=(0.9, 0.15, 3.0),               # ESTIMATED
             rear_slot=(1.2, 2.2, 0.6, 0.1))                                     # ESTIMATED: w, h, depth, gold floor
 LINK_COLOURS = {'shell': (0.58, 0.58, 0.60), 'body': (0.08, 0.08, 0.08), 'gold': (0.85, 0.66, 0.20)}
@@ -175,10 +177,10 @@ def link_port_parts():
     inner = front.outerWire().offset2D(-l['sheet'], 'intersection')[0]
     inside = cq.Workplane('XY').add(cq.Solid.extrudeLinear(cq.Face.makeFromWires(inner), cq.Vector(0, -(length + 2), 0))
                                     .translate(cq.Vector(0, 1.2 - 0.25, 0)))
-    # the cuts
+    # the cuts: the opening (the sheet's inside) around the tongue, the tongue's setback
     tongue = [(-tw, -tt), (tw, -tt), (tw, tt), (-tw, tt)]
-    cut = prism(pts, l['mouth_depth']).cut(prism(tongue, l['mouth_depth'])).union(prism(tongue, l['tongue_in']))
-    cut = cut.union(inside.intersect(box(-20, 20, fy - l['lip'], fy + 1, -20, 20)))         # the lip
+    mouth = inside.intersect(box(-20, 20, fy - l['mouth_depth'], fy + 1, -20, 20))
+    cut = mouth.cut(prism(tongue, l['mouth_depth'])).union(prism(tongue, l['tongue_in']))
     ll, lh, lf, lw = l['latch']
     yl0, yl1 = fy - lf - ll, fy - lf
     for x0, x1 in ((l['side'][0] - 0.05, l['side'][0] + l['sheet'] + 0.05), (l['side'][1] - l['sheet'] - 0.05, l['side'][1] + 0.05)):
@@ -199,7 +201,8 @@ def link_port_parts():
     bx0, bx1, byf = l['block']
     pins = box(bx0, bx1, by - 0.1, byf, -5, 0)
     plastic = solid.intersect(inside.union(box(bx0, bx1, by - 0.1, byf, 0, l['base'] + 0.01))).cut(pins)
-    shell = solid.cut(inside).cut(box(bx0, bx1, by - 0.1, byf, -5, l['base'] + 0.01))
+    shell = solid.cut(inside).cut(box(bx0, bx1, by - 0.1, byf, -5, l['base'] + 0.01)) \
+        .cut(box(-20, 20, by - 0.1, by + l['shell_back'], l['base'] + 0.01, 20))     # the plastic out of the back
     cw, cd = l['contact']
     clen = l['mouth_depth'] - l['tongue_in'] - 0.6
     areas = None

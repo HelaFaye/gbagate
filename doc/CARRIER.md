@@ -342,9 +342,11 @@ from it: the opening around the tongue from Andrew May's "GBA link port" drawing
 (2001, in Reiner Ziegler's archive: `github.com/gb-archive/reinerziegler`,
 `GBA/GBAlinkport.pdf`: 9 x 5 mm, the 3 mm key notch under the ridge, the 6 x 1.5 mm
 tongue left standing), the tongue's front set back; from sellers' photos (shared
-23 December 2026, read allowing for their perspective) a front lip showing the
-sheet's edge, C-shaped latch slots and dimples in the side walls, and three
-contact slots at the back; what is left is split into a 0.4 mm sheet-metal shell
+23 December 2026, read allowing for their perspective) the opening as the
+sheet's whole inside (their outline 0.4 mm in, 9.6 x 5.4 mm: only the sheet's
+thin edge shows at the front; Andrew May's 9 x 5 mm agrees within half a
+millimetre), C-shaped latch slots and dimples in the side walls, three contact
+slots at the back, and the plastic standing out of the shell there; what is left is split into a 0.4 mm sheet-metal shell
 following their outline (their legs' thickness), the plastic body and the block
 holding the pins, and gold (the contacts, the rear blades, the pins). The depths,
 the tongue's setback, the slots and the dimples are estimated.
