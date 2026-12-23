@@ -494,10 +494,11 @@ the bottom.
 
 The 3D models (`tools/hw_models.py`, `hw/lib/gbagate/README.md`) are in colour,
 one file per colour. The Supermini's places come from the board's own design
-render (DeepBlue Embedded's ESP32-S3 Super Mini page, a straight-down render read
-to about 0.1 mm from the pin pitch), checked against photos of the user's own
+render (DeepBlue Embedded's ESP32-S3 Super Mini page: a straight-down render,
+scaled 29.94 px/mm along and 30.41 px/mm across, its outlines measured by colour
+and the model overlaid on it to check), checked against photos of the user's own
 HW-747 (the same layout), with parts from its schematic (dated 2024-10-08): a
-black board 22.8 x 18 mm, castellated edge rows, the USB-C 2.4 mm past its end,
+black board 23.5 x 18 mm, castellated edge rows, the USB-C at least 2.1 mm past its end,
 BOOT and RESET dome switches (3 x 2 x 0.6 mm) either side of the 2016 40 MHz
 crystal, the ME6217C33 regulator and TP4054 charger (SOT-23-5), the
 ESP32-S3FH4R2 turned 45 degrees, the WS2812 (GPIO 48), a BAT60 diode, and the

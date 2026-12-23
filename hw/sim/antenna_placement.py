@@ -68,12 +68,12 @@ Z_TOP = Z_MOD + MOD_T             # its top layer: ground and antenna
 # 1.0 mm clear of the ground and of the arm.
 IFA = dict(feed_x=-4.0, short_dx=1.0, h=3.5, w=0.8, arm_to=8.4, ret=4.0)   # tuned on 'edge' (doc/CARRIER.md)
 # --antenna chip: a stand-in kept to the Supermini's ANT-C3 ceramic antenna as the board's design
-# render places it (tools/hw_models.py SM['antenna']: 6.5 x 2.0 mm, centred 2.2 mm towards the TX
-# row, 0.06 mm in from the far end; the TX row is -x here, as on the carrier). The same IFA shape,
+# render places it (tools/hw_models.py SM['antenna']: 6.75 x 2.1 mm, centred 2.37 mm towards the TX
+# row, its centre 1.17 mm from the far end; the TX row is -x here, as on the carrier). The same IFA shape,
 # its feed on the TX side (where the render has the matching parts), its arm on the far end and
 # ending at the chip's end, under a ceramic block 1 mm thick whose permittivity (--ceramic-eps) is
 # tuned to put 'edge' where the trace stand-in has it.
-CHIP = dict(x0=-5.45, x1=1.05, y0=20.94, y1=22.94, t=1.0)
+CHIP = dict(x0=-5.75, x1=1.0, y0=20.78, y1=22.88, t=1.0)
 IFA_CHIP = dict(feed_x=-4.6, short_dx=1.0, h=CHIP['y1'] - 18.0, w=0.8, arm_to=CHIP['x1'], ret=0.0)
 
 # The carrier: x [-30, 30], y [CAR_Y0, edge]; the module's USB end at y=0.
@@ -165,8 +165,8 @@ def geometry(case):
 STACK_X0, STACK_W, STACK_L = -(10.62 + 9.0), 86.0, 50.0
 STACK_SM_IN = 0.3                  # the module's USB end from the top edge
 # The parts as the draft and the 3D models have them (tools/hw_models.py; all NOMINAL):
-SM_LEN = 22.82                     # the Supermini's length (the antenna model's 23 mm keeps the antenna end;
-#                                    the stacked cases start the module 0.18 mm in, at the USB end)
+SM_LEN = 23.5                      # the Supermini's length (the antenna model's 23 mm keeps the antenna end;
+#                                    the stacked cases start the module 0.5 mm out, at the USB end)
 SCREEN_Z = 11.0                    # the screen module's underside above the carrier (8.5 mm socket + 2.5 mm spacer)
 SCREEN_PCB = 1.6                   # its PCB, taken as solid ground (the worst case)
 SCREEN_FRAME = (10.62, 79.6, 4.0)  # the LCD's frame: x from the board's left edge (drawing 10.40, here on the
@@ -184,7 +184,7 @@ def carrier(case):
 
 
 def module_y0(case):
-    """Where the module's USB end is: 0, or 0.18 mm in for the stacked cases (22.82 mm long)."""
+    """Where the module's USB end is: 0, or 0.5 mm out for the stacked cases (23.5 mm long)."""
     return MOD_L - SM_LEN if case.startswith('stacked') else 0.0
 
 
