@@ -44,7 +44,8 @@ BRK_HDR = (5.0, 10.85)              # its 1x6 header's pin 1, from the outline's
 BRK_PORT_X = 25.4                   # its link port, from the outline's left (the port faces down/out)
 
 BOARD_W, BOARD_H = 116.0, 92.0
-SM_X, SM_Y = 4.0, 0.0               # the Supermini's outline, top-left corner: antenna end at the top edge
+SM_X, SM_Y = 4.0, 0.5               # the Supermini's outline, top-left corner: antenna end 0.5 mm in from the top edge
+#                                     (its last holes then clear the edge rule; nominal: recheck when measured)
 NOTCH_W, NOTCH_D = 12.0, 6.0        # the notch under the antenna: between the pin rows, as deep as the antenna area
 KEEPOUT = 15.0                      # copper keep-out around the antenna (Espressif: 15 mm clearance)
 PANEL_X, PANEL_Y = 28.0, 2.0
@@ -198,8 +199,8 @@ def main(argv):
         place(fps, ref, x, y)
     # the link's series resistors and pull-downs, and the panel's backlight FET, pull-ups and
     # bulk capacitor, in the strip between the USB plug's clear zone and the panel
-    for ref, y in (('R1', 24.0), ('R2', 27.0), ('R3', 30.0), ('R4', 33.0), ('R5', 36.0),
-                   ('Q1', 41.0), ('R9', 45.0), ('R10', 48.0), ('C3', 52.0)):
+    for ref, y in (('R1', 24.0), ('R2', 28.0), ('R3', 32.0), ('R4', 36.0), ('R5', 40.0),
+                   ('Q1', 45.0), ('R9', 50.0), ('R10', 54.0), ('C3', 58.0)):
         place(fps, ref, 24.0, y, 90 if ref != 'Q1' else 0)
     for ref, (x, y) in zip(('H1', 'H2', 'H3', 'H4'), ((112.5, 3.5), (3.5, BOARD_H - 3.5),
                                                      (112.5, BOARD_H - 3.5), (3.5, 40.0))):
