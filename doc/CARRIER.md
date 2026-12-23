@@ -411,10 +411,33 @@ then report only what an unplaced, unrouted board has (overlaps, no outline,
 65 unconnected items). The AO3401's and SRV05-4's pin numbers are to be checked
 against their makers' datasheets before parts are ordered.
 
-**Next, for the layout:** the Supermini's footprint from its measurements, the
-panel module's outline, holes and header positions, then placement following
-"Antenna placement (simulation)" below (the antenna end past the board edge,
-the panel never over the module).
+**Draft layout, on nominal dimensions (not for fabrication).**
+`hw/carrier-touch/draft_layout.py` (KiCad's `pcbnew`) places the board,
+116 x 92 mm. The Supermini and the panel are unmeasured, so their outlines
+and holes are placeholders marked NOMINAL, and the Supermini's pads carry no
+nets. Nothing is routed. What it settles is the arrangement:
+
+- the Supermini at the top-left, its antenna end at the top edge, over a
+  12 x 6 mm notch cut in under the antenna, with a 15 mm copper keep-out
+  (no pour, tracks or vias). The notch is narrower than the pin rows, so every
+  pin keeps a socket; the "overhang" case (antenna past the edge) would leave
+  the rows' last pins off the board. The notch is between "keepout" (+17 MHz,
+  96.0%) and "overhang" (+100 MHz, 97.3%) in the converged results above, and
+  was not simulated itself;
+- USB-C at the module's other end, pointing into a clear zone for the plug;
+- the touch panel to the right, never over the module;
+- the three link breakouts (`hw/lib/GB-BRK-LINK-B`, 30 x 35 mm) along the
+  bottom edge, their ports facing out;
+- the link's series resistors and pull-downs and the panel's backlight FET,
+  pull-ups and bulk capacitor in the strip between the USB zone and the panel;
+  the Battle Chip connector (J4 or J5) with its pull-ups at the right.
+
+KiCad 10.0.9's design rules report only the placeholder Supermini (no library;
+its label at the edge) and 65 unrouted connections.
+
+**Next, for the layout:** the Supermini's footprint from its measurements; the
+panel module's outline, holes and header positions; then the notch simulated
+as a case of its own, and routing.
 
 ## Antenna placement (simulation)
 
