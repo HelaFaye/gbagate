@@ -188,7 +188,8 @@ def panel():
     lx0, lx1, lh = p['lcd']
     frame = box(at(lx0, 0)[0], at(lx1, 0)[0], y1 - p['W'], y1, zt, zt + lh)
     ax0, ax1, ay0, ay1 = p['active']
-    glass = box(at(ax0, 0)[0], at(ax1, 0)[0], at(0, ay1)[1], at(0, ay0)[1], zt + lh, zt + lh + 0.05)
+    glass = box(at(ax0, 0)[0], at(ax1, 0)[0], at(0, ay1)[1], at(0, ay0)[1], zt + lh - 0.3, zt + lh)
+    frame = frame.cut(glass)                         # the active area in the frame, flush: no overlap
     black, metal = [], []
 
     def header(n, X, Ytop):
