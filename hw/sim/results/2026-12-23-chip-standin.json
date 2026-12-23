@@ -1,0 +1,50 @@
+{
+ "date": "2026-12-23",
+ "what": "chip-shaped stand-in (--antenna chip) on 'edge', tuning its ceramic permittivity to bring the resonance to the trace stand-in's 2.413 GHz",
+ "source": "build/chip-sim on the laptop; resonance read as the input resistance's peak over the whole 1.45-3.45 GHz sweep (the script's own search stops at 3.2 GHz)",
+ "runs": [
+  {
+   "geometry": "arm folded down to an open end outside the ceramic (69ab6e0); chip edges off the 0.4 mm grid; ran to 400000 timesteps (plateau -49..-52 dB)",
+   "end": 1e-06,
+   "results": [
+    {
+     "ceramic_eps": 10,
+     "f_res_GHz": 3.18,
+     "r_peak_ohm": 333.4
+    },
+    {
+     "ceramic_eps": 20,
+     "f_res_GHz": 3.158,
+     "r_peak_ohm": 356.5
+    },
+    {
+     "ceramic_eps": 40,
+     "f_res_GHz": 3.138,
+     "r_peak_ohm": 385.1
+    }
+   ]
+  },
+  {
+   "geometry": "arm folded back 4 mm under the ceramic, its open end inside the block; chip on the grid, 6.8 x 2.0 mm (ea8b174)",
+   "end": 0.0001,
+   "results": [
+    {
+     "ceramic_eps": 6,
+     "f_res_GHz": 3.315,
+     "r_peak_ohm": 173.5
+    },
+    {
+     "ceramic_eps": 12,
+     "f_res_GHz": 3.29,
+     "r_peak_ohm": 189.8
+    },
+    {
+     "ceramic_eps": 24,
+     "f_res_GHz": 3.258,
+     "r_peak_ohm": 211.9
+    }
+   ]
+  }
+ ],
+ "conclusion": "a plain ceramic block over a trace hardly loads it (about 2% for a fourfold permittivity): the copper's length sets the resonance. A chip antenna's conductor meanders inside its ceramic; the ANT-C3's is not published, so no stacked run was made with this stand-in. The trace stand-in's feed and short (x -4) are on the TX side where the board's matching parts are (about -4.6); its open end runs towards the 5V side, unlike the chip."
+}

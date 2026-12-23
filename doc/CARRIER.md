@@ -610,6 +610,19 @@ not the chip's; read them against each other and against ~100 MHz):
   and 96.0%. Taking the carrier's ground away for 15 mm around the notch
   moves the resonance +54 MHz for no gain, so the draft keeps its ground up
   to the notch.
+- **A chip-shaped stand-in** (23 December 2026,
+  `hw/sim/results/2026-12-23-chip-standin.json`): kept to the ANT-C3's
+  place on the board's design render (6.8 x 2.0 mm, 2.37 mm towards the TX
+  row), under a ceramic block, to rerun the stacked case with the antenna
+  where it really is. It does not tune: a fourfold change in the ceramic's
+  permittivity moves its resonance about 2% (3.32 to 3.26 GHz, against the
+  2.41 GHz needed), with its open end outside the block or inside it. The
+  copper sets the resonance; a chip antenna's conductor meanders inside its
+  ceramic, and the ANT-C3's is not published. No stacked run was made with
+  it. The trace stand-in's feed and short (x -4 mm) are on the TX side,
+  near the board's matching parts (about -4.6 mm); its open end runs on
+  towards the 5V side, where the chip does not reach. Hardware is the next
+  check (the received signal strength with the screen on and off).
 - **The stacked touch carrier** (23 December 2026,
   `hw/sim/results/2026-12-23-stacked.json`): the screen 11 mm above the
   antenna costs no efficiency the method can see (both cases read 100% to
