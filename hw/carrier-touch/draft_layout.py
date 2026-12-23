@@ -51,6 +51,8 @@ SM_ROW_DX, SM_PITCH, SM_PINS = 15.24, 2.54, 9
 SM_FIRST_PIN = 1.27                 # first hole from the USB end
 SM_ANT = 5.0                        # the antenna area at the far end
 SM_X = 1.2                          # its left edge from the board's (as simulated: case stacked)
+SM_Y = 0.3                          # its USB end from the top edge: its first holes keep 0.5 mm copper to edge,
+#                                     the USB-C shell (0.6 mm past the module) still reaches past the edge
 SM_USB_H = 1.0 + 3.26               # its top with the USB-C shell, above the carrier (soldered flat)
 LINK_FAB = (-1.6, 6.5, -3.1, 7.1)   # the MGB socket's fab outline in its footprint (x: mouth at +x; y)
 LINK_PITCH = 13.4                   # the sockets' spacing; a GBA link plug must fit in it (to measure)
@@ -60,7 +62,9 @@ HOLE_PAD_R = 3.0                    # an M3 hole's pad
 BOARD_W = SCREEN_W
 # the link sockets just below the screen's 1x14 socket, their mouths flush with the bottom edge
 HDR_Y = SCREEN_L - SCREEN_HDR_IN
-LINK_Y0 = HDR_Y + 1.27 + 0.5 - LINK_FAB[0]        # pad 1's y: the body's back 0.5 mm from the 1x14's
+SOCKET_CRT = 1.77                   # a 2.54 mm socket's courtyard from its pins' line (KiCad's footprint)
+LINK_CRT_BACK = 2.0                 # the MGB socket's courtyard behind pad 1 (Gekkio's footprint: x -2.0)
+LINK_Y0 = HDR_Y + SOCKET_CRT + LINK_CRT_BACK      # pad 1's y: the two courtyards touching
 BOARD_H = LINK_Y0 + LINK_FAB[1]
 
 
@@ -140,36 +144,39 @@ def supermini(board):
             pad.SetSize(pcbnew.VECTOR2I(MM(1.7), MM(1.7)))
             pad.SetDrillSize(pcbnew.VECTOR2I(MM(1.0), MM(1.0)))
             pad.SetLayerSet(pcbnew.PAD.PTHMask())
-            pad.SetPosition(pcbnew.VECTOR2I(MM(sx), MM(SM_FIRST_PIN + k * SM_PITCH)))
+            pad.SetPosition(pcbnew.VECTOR2I(MM(sx), MM(SM_Y + SM_FIRST_PIN + k * SM_PITCH)))
             fp.Add(pad)
     # its outline as the courtyard: soldered flat, nothing goes under it
-    for a, b in (((SM_X, 0), (SM_X + SM_W, 0)), ((SM_X + SM_W, 0), (SM_X + SM_W, SM_L)),
-                 ((SM_X + SM_W, SM_L), (SM_X, SM_L)), ((SM_X, SM_L), (SM_X, 0))):
+    y0, y1 = SM_Y, SM_Y + SM_L
+    for a, b in (((SM_X, y0), (SM_X + SM_W, y0)), ((SM_X + SM_W, y0), (SM_X + SM_W, y1)),
+                 ((SM_X + SM_W, y1), (SM_X, y1)), ((SM_X, y1), (SM_X, y0))):
         c = pcbnew.PCB_SHAPE(fp, pcbnew.SHAPE_T_SEGMENT)
         c.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1])))
         c.SetEnd(pcbnew.VECTOR2I(MM(b[0]), MM(b[1])))
         c.SetLayer(pcbnew.F_CrtYd)
         c.SetWidth(MM(0.05))
         fp.Add(c)
-    rect(board, SM_X, 0, SM_X + SM_W, SM_L, pcbnew.F_Fab)
-    rect(board, SM_X + 1, SM_L - SM_ANT, SM_X + SM_W - 1, SM_L, pcbnew.Cmts_User, 0.1)
-    text(board, 'ANTENNA', cx, SM_L - SM_ANT / 2, pcbnew.Cmts_User, 0.8)
-    text(board, 'U1 NOMINAL', cx, SM_L / 2, pcbnew.F_Fab, 1.0)
-    text(board, 'USB-C', cx, 1.5, pcbnew.Cmts_User, 0.8)
+    rect(board, SM_X, y0, SM_X + SM_W, y1, pcbnew.F_Fab)
+    rect(board, SM_X + 1, y1 - SM_ANT, SM_X + SM_W - 1, y1, pcbnew.Cmts_User, 0.1)
+    text(board, 'ANTENNA', cx, y1 - SM_ANT / 2, pcbnew.Cmts_User, 0.8)
+    text(board, 'U1 NOMINAL', cx, y0 + SM_L / 2, pcbnew.F_Fab, 1.0)
+    text(board, 'USB-C', cx, y0 + 4.0, pcbnew.Cmts_User, 0.8)
+    fp.Reference().SetPosition(pcbnew.VECTOR2I(MM(cx), MM(y0 + 8.0)))
     add_model(fp, os.path.join(OWN_MODELS, 'ESP32-S3_SuperMini_Flat_NOMINAL.step'),
-              (cx - SM_ROW_DX / 2, -SM_FIRST_PIN, 0))
+              (cx - SM_ROW_DX / 2, -(SM_Y + SM_FIRST_PIN), 0))
     return fp
 
 
 def ground_cut(board):
-    """The antenna's ground cut-out: no copper pour, tracks or vias, on both layers."""
+    """The antenna's ground cut-out: no copper pour on either layer (the module's own pins and
+    their tracks may cross it, as in the simulation; no other parts in it)."""
     x0, x1, y0, y1 = CUT
     z = pcbnew.ZONE(board)
     z.SetIsRuleArea(True)
-    z.SetDoNotAllowTracks(True)
-    z.SetDoNotAllowVias(True)
+    z.SetDoNotAllowTracks(False)
+    z.SetDoNotAllowVias(False)
     z.SetDoNotAllowZoneFills(True)
-    z.SetDoNotAllowPads(True)
+    z.SetDoNotAllowPads(False)
     z.SetDoNotAllowFootprints(False)
     ls = pcbnew.LSET()
     ls.AddLayer(pcbnew.F_Cu)
@@ -249,8 +256,8 @@ def main(argv):
     # the link's series resistors and pull-downs; the panel's backlight FET, pull-ups and bulk
     for ref, (x, y) in (('R1', (14.0, 40.0)), ('R2', (18.0, 40.0)), ('R3', (22.0, 40.0)),
                         ('R4', (26.0, 40.0)), ('R5', (30.0, 40.0)),
-                        ('Q1', (10.0, 74.0)), ('R9', (14.0, 74.0)), ('R10', (18.0, 74.0)),
-                        ('C3', (24.0, 74.0))):
+                        ('Q1', (10.0, 68.0)), ('R9', (14.0, 68.0)), ('R10', (18.0, 68.0)),
+                        ('C3', (24.0, 68.0))):
         place(fps, ref, x, y, 0 if ref == 'Q1' else 90)
     # mounting holes at the screen's corner holes, but its top-left one is under the Supermini:
     # H1 goes to the left edge instead (an enclosure hole, not a screen standoff)
@@ -263,7 +270,7 @@ def main(argv):
     checks = []
     bodies = [link_body(c + fy_mid, LINK_Y0) for c in centres]
     checks.append(('the link sockets\' mouths on the bottom edge', all(abs(b[3] - BOARD_H) < 1e-6 for b in bodies), ''))
-    checks.append(('the link sockets behind the 1x14 socket (%.2f mm clear)' % (bodies[0][2] - (HDR_Y + 1.27)),
+    checks.append(('the link sockets behind the 1x14 socket (bodies %.2f mm apart)' % (bodies[0][2] - (HDR_Y + 1.27)),
                    bodies[0][2] - (HDR_Y + 1.27) >= 0.5 - 1e-6, ''))
     for ref in ('H3', 'H4'):
         hx = holes[ref][0]
@@ -281,9 +288,9 @@ def main(argv):
     for fp in board.GetFootprints():
         for p in fp.Pads():
             px, py = pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)
-            if CUT[0] <= px <= CUT[1] and CUT[2] <= py <= CUT[3]:
+            if fp.GetReference() != 'U1' and CUT[0] <= px <= CUT[1] and CUT[2] <= py <= CUT[3]:
                 pads_in_cut.append('%s.%s' % (fp.GetReference(), p.GetNumber()))
-    checks.append(('no pads in the antenna\'s ground cut-out', not pads_in_cut, pads_in_cut))
+    checks.append(('no other part\'s pads in the antenna\'s ground cut-out', not pads_in_cut, pads_in_cut))
     checks.append(('the board within the screen\'s width, and %.1f mm past its length' % (BOARD_H - SCREEN_L),
                    BOARD_W <= SCREEN_W and BOARD_H - SCREEN_L < 10.0, ''))
     bad = 0
