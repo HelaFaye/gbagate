@@ -138,7 +138,7 @@ LINK = dict(x=(-1.6, 6.5), y=(-3.1, 7.1), pin_below=3.0,
             tongue_w=6.0, tongue_t=1.5,                                         # Andrew May's drawing
             shell=0.3, wall=0.6, mouth_depth=6.0, tongue_in=1.0,                # ESTIMATED
             window=(2.0, 2.0, 1.2), legs=((1.6, -2.5), (1.6, 6.5)), leg=(1.6, 0.4, 3.0))
-LINK_COLOURS = {'shell': (0.78, 0.78, 0.80), 'body': (0.08, 0.08, 0.08), 'gold': (0.85, 0.66, 0.20)}
+LINK_COLOURS = {'shell': (0.58, 0.58, 0.60), 'body': (0.08, 0.08, 0.08), 'gold': (0.85, 0.66, 0.20)}
 
 
 def link_port_parts():
