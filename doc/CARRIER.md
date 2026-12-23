@@ -444,9 +444,10 @@ the bottom.
   of the top-left hole, USB-C on the top edge (its shell 0.3 mm past it), its
   antenna end pointing down over a cut-out in the carrier's ground (only the
   pour is kept out: the module's own pins cross it). Case `stacked` (queued)
-  models the portrait arrangement; it needs this one before it runs: the
-  86 x 50 board, the module 10.6 mm from the left edge, and the screen's 1x14
-  beside the antenna.
+  models this board: 86 x 50 mm, the module 10.6 mm from the left edge, the
+  same cut-out, the screen's PCB as a metal sheet 11 mm up with its LCD frame,
+  and its 1x14's pins between the boards beside the antenna (pin 2 joining the
+  grounds).
 - **One GBA link socket** on the carrier itself, its mouth on the bottom edge.
 - The Battle Chip connector (J4 or J5) at the right; the passives under the
   screen.
@@ -461,7 +462,7 @@ carrier-mounted micro SD socket) are in the history of this file and
 
 **Next, for the layout:** the Supermini's footprint from its measurements; the
 screen's card slot and height checked on the module bought; the `stacked` case
-updated to this arrangement and run; routing.
+run; routing.
 
 ## Antenna placement (simulation)
 
@@ -581,12 +582,12 @@ impedance): rounding from other compiler flags, not another answer.
   automatically, or document it per machine.
 - **Queued for the laptop, when it is free** (each about 15 minutes alone at
   6 threads; with other load on it, past the 30-minute limit of a background
-  command): the screen-sized stacked carrier, `stacked` and `stacked_noscreen`
-  (added at f01c485), from a copy of `hw/sim`:
+  command): the stacked carrier, `stacked` and `stacked_noscreen` (the touch
+  carrier as `draft_layout.py` draws it, since 23 December 2026), from a copy of
+  `hw/sim`:
   `/usr/bin/python3 hw/sim/antenna_placement.py stacked --no-baseline --nrts 900000 --threads 6`,
-  then the same for `stacked_noscreen`, one at a time. If the cloud container's
-  runs of them (2 threads, started 23 December 2026) finish first, these
-  check them on the laptop's build.
+  then the same for `stacked_noscreen`, one at a time (560,028 cells for
+  `stacked`).
 
 Run of 22 December 2026 (`hw/sim/results/2026-12-22.json`; openEMS-Project
 71dec6f, openEMS v0.37.0-102-g37022fcd; each case stopped at -60 dB),

@@ -62,7 +62,7 @@ LINK_FAB = (-1.6, 6.5, -3.1, 7.1)   # the MGB socket's fab outline in its footpr
 LINK_X = SCREEN_W / 2               # the link socket's centre
 
 BOARD_W, BOARD_H = SCREEN_W, SCREEN_H
-CUT = (SCREEN_HDR_IN + SOCKET_CRT, SM_X + SM_W / 2 + 15.0, 16.5, 30.5)   # the antenna's ground cut-out (x0, x1, y0, y1)
+CUT = (SCREEN_HDR_IN + SOCKET_CRT, SM_X + SM_W / 2 + 15.0, 16.82, 30.82)   # the antenna's ground cut-out (x0, x1, y0, y1): as case stacked has it
 LINK_Y0 = BOARD_H - LINK_FAB[1]     # pad 1's y: the mouth on the bottom edge
 HDR_X = SCREEN_HDR_IN
 HDR_Y0 = (SCREEN_H - 13 * 2.54) / 2

@@ -82,9 +82,11 @@ CASES = {
     'panel_over':    'edge, with the panel stacked over the module, antenna included',
     'notch':         'the draft layout: the antenna end 0.6 mm in from the carrier edge, over a 10.8 x 6 mm notch '
                      'cut through the carrier; the carrier ground runs to the notch',
-    'stacked':       'the screen-sized carrier (50 x 86 mm, portrait): the module soldered flat at its top edge, '
-                     'USB-C at the edge, the antenna pointing in over a ground cut-out, the screen module '
-                     '(metal, 50 x 86 mm) on sockets 11 mm above the carrier, over everything',
+    'stacked':       'the touch carrier as drawn (hw/carrier-touch/draft_layout.py): 86 x 50 mm, the MSP2807 '
+                     'outline in landscape; the module soldered flat at its top edge 10.6 mm from the left, '
+                     'USB-C at the edge, the antenna pointing in over a ground cut-out; the screen module '
+                     '(its PCB as metal, its LCD frame) on sockets 11 mm above, over everything, its 1x14 '
+                     'header beside the antenna',
     'stacked_noscreen': 'stacked without the screen (what the carrier alone does)',
     'notch_keepout': "notch, with the draft's keep-out: no carrier ground within 15 mm of the notch "
                      '(40.8 mm wide, 20 mm in from the edge)',
@@ -126,8 +128,8 @@ def geometry(case):
     elif case == 'ground_under':
         edge = MOD_L + 15.0
     elif case.startswith('stacked'):
-        edge = MOD_L - SM_LEN + STACK_L
-        cut = ([STACK_X0, GND_END - 1.0], [15.0, MOD_L + 8.0])
+        edge = MOD_L - SM_LEN - STACK_SM_IN + STACK_L
+        cut = ([STACK_X0 + SCREEN_CUT_X0, GND_END - 1.0], [15.0, MOD_L + 8.0])
     elif case in ('notch', 'notch_keepout'):
         edge = MOD_L + NOTCH_IN
         if case == 'notch_keepout':
@@ -141,29 +143,35 @@ def geometry(case):
     elif case == 'panel_end_10':
         panel = ([-25.0, MOD_L + 10.0, CAR_T + 3.0], [25.0, MOD_L + 10.0 + 70.0, CAR_T + 7.0])
     elif case == 'stacked':
-        y0 = MOD_L - SM_LEN
-        panel = ([STACK_X0, y0, Z_MOD + SCREEN_Z], [STACK_X0 + STACK_W, STACK_L, Z_MOD + SCREEN_Z + SCREEN_PCB])
+        y0 = MOD_L - SM_LEN - STACK_SM_IN
+        panel = ([STACK_X0, y0, Z_MOD + SCREEN_Z], [STACK_X0 + STACK_W, edge, Z_MOD + SCREEN_Z + SCREEN_PCB])
     elif case == 'panel_over':
         panel = ([-25.0, MOD_L - 60.0, Z_TOP + 4.0], [25.0, MOD_L + 10.0, Z_TOP + 8.0])
     return edge, cut, panel
 
 
-# The stacked carrier: 50 x 86 mm, the module 1.2 mm in from its left edge; x and its z on the
-# fine grid (x from -13, z from Z_MOD - 4, both 0.4 mm), so it moves no grid line
-STACK_X0, STACK_W, STACK_L = -10.2, 50.0, 86.0
+# The stacked carrier, as hw/carrier-touch/draft_layout.py draws it: 86 x 50 mm (the MSP2807's
+# outline, landscape), the module's left edge 10.62 mm from the board's, its USB end 0.3 mm in
+# from the top edge. Its edges and z either on the fine grid (x from -13, z from Z_MOD - 4, both
+# 0.4 mm) or outside it, so it moves no grid line.
+STACK_X0, STACK_W, STACK_L = -(10.62 + 9.0), 86.0, 50.0
+STACK_SM_IN = 0.3                  # the module's USB end from the top edge
 # The parts as the draft and the 3D models have them (tools/hw_models.py; all NOMINAL):
 SM_LEN = 22.52                     # the Supermini's length (the antenna model's 23 mm keeps the antenna end;
 #                                    the stacked cases start the module 0.48 mm in, at the USB end)
 SCREEN_Z = 11.0                    # the screen module's underside above the carrier (8.5 mm socket + 2.5 mm spacer)
 SCREEN_PCB = 1.6                   # its PCB, taken as solid ground (the worst case)
-SCREEN_FRAME = (69.2, 3.6, 10.0)   # the panel's metal frame: length, height, start from the header end (y = 86)
+SCREEN_FRAME = (10.62, 79.6, 4.0)  # the LCD's frame: x from the board's left edge (drawing 10.40, here on the
+#                                    module's edge line: 0.22 mm off, so no grid line moves), to 79.60; its height
+SCREEN_HDR = (2.0, 8.49, 14)       # the screen's 1x14: its row from the left edge, pin 1 from the top, pins
+SCREEN_CUT_X0 = 2.0 + 1.77         # the ground cut-out from the 1x14 socket's courtyard (the draft's CUT)
 
 
 def carrier(case):
     """(x0, x1, y0, y1, z0): the carrier's extent and its underside."""
     edge = geometry(case)[0]
     if case.startswith('stacked'):
-        return STACK_X0, STACK_X0 + STACK_W, MOD_L - SM_LEN, edge, Z_MOD - CAR_T
+        return STACK_X0, STACK_X0 + STACK_W, MOD_L - SM_LEN - STACK_SM_IN, edge, Z_MOD - CAR_T
     return -CAR_W / 2, CAR_W / 2, CAR_Y0, edge, 0.0
 
 
@@ -245,11 +253,16 @@ def build(case, sim_path, tune):
     if panel is not None and not case.startswith('panel_meshonly_'):
         pec.AddBox(panel[0], panel[1], priority=10)
     frame = None
-    if case == 'stacked':                 # the panel's frame on the screen module's PCB
-        fl, fh, fs = SCREEN_FRAME
-        fy1 = edge - fs
-        frame = ([STACK_X0, fy1 - fl, panel[1][2]], [STACK_X0 + STACK_W, fy1, panel[1][2] + fh])
+    if case == 'stacked':                 # the LCD's frame on the screen module's PCB, and its 1x14
+        fx0, fx1, fh = SCREEN_FRAME
+        frame = ([STACK_X0 + fx0, panel[0][1], panel[1][2]], [STACK_X0 + fx1, panel[1][1], panel[1][2] + fh])
         pec.AddBox(frame[0], frame[1], priority=10)
+        # the 1x14's pins and socket contacts, carrier to screen: pin 2 (GND) from the carrier's ground,
+        # the rest from its top (as wires: openEMS puts them on the nearest grid lines)
+        hx, hy, n = SCREEN_HDR
+        for k in range(n):
+            y = panel[0][1] + hy + 2.54 * k
+            pec.AddBox([STACK_X0 + hx, y, kz if k == 1 else kz + CAR_T], [STACK_X0 + hx, y, panel[0][2]], priority=10)
 
     # mesh: the structure's edges, fine at the antenna, then the air box
     for d, lines in (('x', [kx0, kx1, -MOD_W / 2, MOD_W / 2, -PIN_X, PIN_X, -g, g,
