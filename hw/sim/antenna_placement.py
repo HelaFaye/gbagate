@@ -80,7 +80,16 @@ CASES = {
     'panel_side_15': 'edge, with the panel 15 mm to the side',
     'panel_end_10':  'the carrier runs past the module with a keepout, and the panel starts 10 mm beyond the antenna end',
     'panel_over':    'edge, with the panel stacked over the module, antenna included',
+    'notch':         'the draft layout: the antenna end 0.6 mm in from the carrier edge, over a 12.4 x 6 mm notch '
+                     'cut through the carrier; the carrier ground runs to the notch',
+    'notch_keepout': "notch, with the draft's keep-out: no carrier ground within 15 mm of the notch "
+                     '(42.4 mm wide, 20 mm in from the edge)',
 }
+
+# The draft layout's notch (hw/carrier-touch/draft_layout.py): x half-width, depth, and the
+# antenna end's distance in from the edge; on the fine grid (0.4 mm, from x = -13, y = 14),
+# so it moves no grid line
+NOTCH_HALF, NOTCH_D, NOTCH_IN = 6.2, 6.0, 0.6
 
 
 PANEL = (50.0, 70.0)              # the panel module's metal, x by y (nominal: a 2.8" module)
@@ -112,6 +121,10 @@ def geometry(case):
         cut = ([-15.0, GND_END - 1.0], [15.0, edge])
     elif case == 'ground_under':
         edge = MOD_L + 15.0
+    elif case in ('notch', 'notch_keepout'):
+        edge = MOD_L + NOTCH_IN
+        if case == 'notch_keepout':
+            cut = ([-NOTCH_HALF - 15.0, edge - NOTCH_D - 14.0], [NOTCH_HALF + 15.0, edge])
     z0 = Z_TOP + 3.0                      # a panel module on its own socket: its metal starts about here
     m = SIDE.match(case)
     if m:
@@ -123,6 +136,14 @@ def geometry(case):
     elif case == 'panel_over':
         panel = ([-25.0, MOD_L - 60.0, Z_TOP + 4.0], [25.0, MOD_L + 10.0, Z_TOP + 8.0])
     return edge, cut, panel
+
+
+def notch(case):
+    """(x0, x1, y0, y1) of the hole cut through the carrier under the antenna, or None."""
+    if case in ('notch', 'notch_keepout'):
+        edge = MOD_L + NOTCH_IN
+        return (-NOTCH_HALF, NOTCH_HALF, edge - NOTCH_D, edge)
+    return None
 
 
 def build(case, sim_path, tune):
@@ -153,6 +174,10 @@ def build(case, sim_path, tune):
             pec.AddBox([cx1, cy0, 0], [CAR_W / 2, edge, 0], priority=10)
             if cy1 < edge:
                 pec.AddBox([cx0, cy1, 0], [cx1, edge, 0], priority=10)
+        hole = notch(case)
+        if hole is not None:          # air through the carrier, over its FR4 and its ground
+            air = csx.AddMaterial('air', epsilon=1.0)
+            air.AddBox([hole[0], hole[2], 0], [hole[1], hole[3], CAR_T], priority=20)
 
     # module: FR4, top ground (clear of the pin rows), the antenna area beyond GND_END
     fr4.AddBox([-MOD_W / 2, 0, Z_MOD], [MOD_W / 2, MOD_L, Z_TOP], priority=2)
@@ -191,6 +216,10 @@ def build(case, sim_path, tune):
                             y_ret, y_ret + w] + PIN_Y),
                      ('z', [0, CAR_T, Z_MOD, Z_TOP])):
         mesh.AddLine(d, lines)
+    hole = notch(case)
+    if hole is not None:
+        mesh.AddLine('x', [hole[0], hole[1]])
+        mesh.AddLine('y', [hole[2], hole[3]])
     if cut is not None:
         mesh.AddLine('x', [cut[0][0], cut[1][0]])
         mesh.AddLine('y', [cut[0][1], cut[1][1]])

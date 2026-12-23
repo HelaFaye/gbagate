@@ -44,9 +44,9 @@ BRK_HDR = (5.0, 10.85)              # its 1x6 header's pin 1, from the outline's
 BRK_PORT_X = 25.4                   # its link port, from the outline's left (the port faces down/out)
 
 BOARD_W, BOARD_H = 116.0, 92.0
-SM_X, SM_Y = 4.0, 0.5               # the Supermini's outline, top-left corner: antenna end 0.5 mm in from the top edge
+SM_X, SM_Y = 4.0, 0.6               # the Supermini's outline, top-left corner: antenna end 0.6 mm in from the top edge
 #                                     (its last holes then clear the edge rule; nominal: recheck when measured)
-NOTCH_W, NOTCH_D = 12.0, 6.0        # the notch under the antenna: between the pin rows, as deep as the antenna area
+NOTCH_W, NOTCH_D = 12.4, 6.0        # as simulated (hw/sim/antenna_placement.py, notch); the notch under the antenna: between the pin rows, as deep as the antenna area
 KEEPOUT = 15.0                      # copper keep-out around the antenna (Espressif: 15 mm clearance)
 PANEL_X, PANEL_Y = 28.0, 2.0
 BRK_Y = BOARD_H - BRK_H - 1.0
