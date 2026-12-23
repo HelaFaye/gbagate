@@ -1,6 +1,7 @@
 (fp_lib_table
   (version 7)
   (lib (name "Gekkio_Connector")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/gekkio/Gekkio_Connector.pretty")(options "")(descr "gekkio, pinned in hw/parts/parts.json"))
+  (lib (name "gba_linkport")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/gblink_diy/gba_linkport.pretty")(options "")(descr "gblink_diy, pinned in hw/parts/parts.json"))
   (lib (name "Capacitor_SMD")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/kicad/Capacitor_SMD.pretty")(options "")(descr "kicad, pinned in hw/parts/parts.json"))
   (lib (name "Connector_JST")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/kicad/Connector_JST.pretty")(options "")(descr "kicad, pinned in hw/parts/parts.json"))
   (lib (name "Connector_PinSocket_2.54mm")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/kicad/Connector_PinSocket_2.54mm.pretty")(options "")(descr "kicad, pinned in hw/parts/parts.json"))

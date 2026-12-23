@@ -36,6 +36,9 @@ def files(spec):
     """(kind, url, local path) for each file a part needs."""
     src = spec['sources'] if 'sources' in spec else None
     out = []
+    for name, s in sorted(src.items()):              # a source's licence, where it must travel with copies
+        if 'license_file' in s:
+            out.append(({'id': name}, 'license', s['license_file'], os.path.join(LIB, name, 'LICENSE')))
     for p in spec['parts']:
         s = src[p['source']]
         fp = (s['footprints'].format(lib=p['lib'], name=p['name']),
@@ -153,9 +156,10 @@ def verify():
             check(ok, '%s: %s has %s (expected %s)' % (p['id'], p['name'], ', '.join(got), e))
             models = re.findall(r'\(model\s+"?([^"\s)]+)', text)
             if p.get('model', True) is not None and 'models' in spec['sources'][p['source']]:
-                check(any(os.path.splitext(os.path.basename(m))[0] == p['name'] for m in models),
+                stem = p.get('footprint_model', p['name'])     # the name its footprint gives its model
+                check(any(os.path.splitext(os.path.basename(m.replace('\\', '/')))[0] == stem for m in models),
                       '%s: the footprint names its model %s' % (p['id'], models))
-        else:
+        elif kind == 'model':
             with open(path, 'rb') as f:
                 head = f.read(64)
             check(head.startswith(b'ISO-10303-21;'), '%s: %s is a STEP file' % (p['id'], r))

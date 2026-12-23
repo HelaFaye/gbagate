@@ -11,13 +11,31 @@
       "footprints": "https://raw.githubusercontent.com/Gekkio/gekkio-kicad-libs/043cfae686d2fdc044d74e0dc8e968f783c58ece/{lib}.pretty/{name}.kicad_mod",
       "release": "043cfae686d2fdc044d74e0dc8e968f783c58ece",
       "license": "CC-BY-4.0 (Gekkio/gekkio-kicad-libs LICENSE)"
+    },
+    "gblink_diy": {
+      "footprints": "https://raw.githubusercontent.com/GB-Link/GB-Link-USB-DIY/863308130fbf8d8bdd4a45ba7dfd8e4bc11b35b8/libraries/{lib}%20Libraries/{lib}.pretty/{name}.kicad_mod",
+      "models": "https://raw.githubusercontent.com/GB-Link/GB-Link-USB-DIY/863308130fbf8d8bdd4a45ba7dfd8e4bc11b35b8/libraries/{lib}%20Libraries/{name}-Body.step",
+      "license_file": "https://raw.githubusercontent.com/GB-Link/GB-Link-USB-DIY/863308130fbf8d8bdd4a45ba7dfd8e4bc11b35b8/LICENSE",
+      "release": "863308130fbf8d8bdd4a45ba7dfd8e4bc11b35b8",
+      "license": "MIT (GB-Link/GB-Link-USB-DIY LICENSE: Copyright (c) 2023 agtbaskara, (c) 2026 fairy0715; the link port footprint and model by fairy0715): the LICENSE is kept beside the copies"
     }
   },
+  "references": [
+    {"id": "link_port_plug", "role": "the GBA link cable's plug, PCB-mounted (a board that plugs straight into a GBA): kept as a reference in case one is wanted",
+     "repo": "https://github.com/loopj/gba-link-port", "commit": "4c26b5c1e1765fbf07147b546d625c68493c6d75",
+     "files": {"GBALinkPort.pretty/GBALinkPort_Male.kicad_mod": "sha256:40412e7451a69065fed26d319416f15e7154c2d28105290e608dcb10d2d1e809", "GBALinkPort.pretty/GBALinkPort_Male.step": "sha256:e55bcec0500b7a4f63b0b070e0522b684f61a44c091e14c3ef522ba00a1cb9c4"},
+     "license": "none stated (no LICENSE in the repository, read 23 December 2026): not copied here; ask its author for a licence before vendoring it"}
+  ],
   "parts": [
     {"id": "link_port_socket", "role": "a GBA link socket breakout (hw/lib/GB-BRK-LINK-B), up to three (the knob carrier; the touch carrier has the sockets themselves)", "boards": ["knob"],
      "source": "kicad", "lib": "Connector_PinSocket_2.54mm", "name": "PinSocket_1x06_P2.54mm_Vertical",
      "expect": {"pads": 6, "pitch_mm": 2.54}, "status": "library"},
-    {"id": "link_port_connector", "role": "the GBA link socket itself: three on the touch carrier's bottom edge, and on GB-BRK-LINK-B", "boards": ["touch", "breakout"],
+    {"id": "link_port_connector", "role": "the GBA link socket on the touch carrier's bottom edge: GB-Link's footprint and model for the replacement sockets sold today, as GB-Link's DIY adapter uses them", "boards": ["touch"],
+     "source": "gblink_diy", "lib": "gba_linkport", "name": "gba_linkport", "footprint_model": "gba_linkport-Body",
+     "expect": {"pads": 7}, "pads_note": "1 VCC, 2 SO, 3 SI, 4 SD, 5 SC, 6 GND (as GB-Link's board wires them; Gekkio's numbering), SH the shell's two legs (counted once); 2 mm grid, the shell's legs 10 mm apart",
+     "note": "the model is the socket's outer form (no opening cut); the footprint names it by its author's local path, so draft_layout.py points KiCad at this copy",
+     "status": "library"},
+    {"id": "link_port_connector_gekkio", "role": "the GBA link socket on GB-BRK-LINK-B (Gekkio's footprint, for the original MGB part)", "boards": ["breakout"],
      "source": "gekkio", "lib": "Gekkio_Connector", "name": "GameBoy_LinkPort_MGB_Horizontal",
      "model": null, "note": "no 3D model is published for it (searched 23 December 2026: doc/CARRIER.md, Measuring a GBA link socket); tools/hw_models.py draws one (hw/lib/gbagate): the body on Gekkio's fab outline, the mouth and tongue from Andrew May's 2001 drawing (gb-archive/reinerziegler GBA/GBAlinkport.pdf), its height and depth estimated until a socket is measured",
      "expect": {"pads": 7}, "pads_note": "six contacts and the shell (SH, two pads), as on GB-BRK-LINK-B's own copy", "status": "library"},

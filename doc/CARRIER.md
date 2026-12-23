@@ -327,35 +327,28 @@ listing's text, 23 x 18 in its drawing, 23.67 x 18.50 as measured by another
 project). parts.json lists what to measure on each before a layout uses it;
 for the Supermini, the checklist below.
 
-### Measuring a GBA link socket
+### The GBA link socket's footprint and model
 
-No 3D model of the MGB-style link socket (the one the GBA, GBA SP, GBC and Pocket
-use, Gekkio's `GameBoy_LinkPort_MGB_Horizontal`) is published under a licence we
-can use. Searched 23 December 2026: Gekkio's library (043cfae, its latest: a
-footprint and a `.wrl` name, no model), Gekkio's `gb-hardware`, Palmr's
-`gb-link-cable` (footprint only), the TinyGB Printer (Gekkio's footprint copied,
-no model), Printables, MakerWorld and Thingiverse (cases and adapters, no
-socket), GrabCAD (searched by the user: none). GB-Link's adapter (GB-Link USB
-V2) has a standard GBA/GBC link socket, but only its firmware, web client and
-launcher are published (github.com/GB-Link): no hardware files, so no model;
-its maker sells the same kind of socket loose, on a breakout (Tindie, vaguilar).
+The touch carrier uses GB-Link's footprint and model for the link port
+(`GB-Link/GB-Link-USB-DIY`, MIT, pinned at 863308130 in `hw/parts/parts.json`,
+part `link_port_connector`): GB-Link's DIY adapter is built on it, with the
+replacement sockets sold today. Its pads are Gekkio's numbering on the same 2 mm
+grid turned 90 degrees (1 VCC, 2 SO, 3 SI, 4 SD, 5 SC, 6 GND), with the shell's
+legs 10 mm apart (Gekkio's MGB footprint, kept for GB-BRK-LINK-B: 9 mm, a
+different spot). Its model is the socket's outer form, solid at the front;
+`tools/hw_models.py` touches it up (a derived work under the same licence,
+credited in `hw/lib/gbagate/README.md`): the opening from Andrew May's "GBA link
+port" drawing (2001, in Reiner Ziegler's archive:
+`github.com/gb-archive/reinerziegler`, `GBA/GBAlinkport.pdf`: 9 x 5 mm, the
+3 mm key notch under the ridge), the tongue (6 x 1.5 mm) set back with three gold
+contacts a face, and colours, from sellers' photos (shared 23 December 2026).
+The opening's depth, the tongue's setback and the walls are estimated.
 
-`tools/hw_models.py` draws one: the body on the footprint's fab outline; the
-mouth from the one drawing found, Andrew May's "GBA link port" (2001, in Reiner
-Ziegler's archive: `github.com/gb-archive/reinerziegler`, `GBA/GBAlinkport.pdf`),
-an opening 9 x 5 mm with chamfered corners and a 3 mm key notch, and a
-6 x 1.5 mm tongue across its middle carrying the contacts. Sellers' photos of
-replacement sockets (shared 23 December 2026) give the rest: a sheet-metal shell
-over a black plastic body, a raised ridge along the middle of its top (the key
-notch, on the side away from the board), the opening chamfered on that side and
-square on the board side, a latch window in each side wall, the tongue set back
-from the shell's edge with three gold contacts a face, two shell legs, six pins
-in two rows. The shell follows the opening (no box around it): the socket is
-the opening grown by the sheet, 9.6 mm wide and 6.6 mm tall at the ridge, about
-0.7 of its width as in the photos. The model is three
-single-colour STEP files (shell, body, contacts). The sheet's thickness, the
-mouth's depth, the tongue's setback and the windows' size are estimated; the
-list below settles them. With calipers, on a socket you have (loose, or on
+The cable's plug, PCB-mounted (for a board that plugs straight into a GBA), is
+`loopj/gba-link-port` (commit 4c26b5c): recorded with its files' hashes under
+`references` in `parts.json`, not copied, because it states no licence.
+
+To settle what is estimated, measure a socket. With calipers, on a socket you have (loose, or on
 a GB-BRK-LINK-B), pins down, mouth facing you, from pad 1:
 
 - [ ] Body width (across the mouth), depth (front face to back) and height

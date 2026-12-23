@@ -60,7 +60,7 @@ def board_pins():
 
 def footprint_pads(fp):
     lib, name = fp.split(':', 1)
-    for src in ('kicad', 'gekkio'):
+    for src in ('kicad', 'gekkio', 'gblink_diy'):
         path = os.path.join(ROOT, 'hw', 'lib', 'third_party', src, lib + '.pretty', name + '.kicad_mod')
         if os.path.exists(path):
             return set(re.findall(r'\(pad\s+"([^"]+)"', open(path).read()))

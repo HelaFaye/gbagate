@@ -24,7 +24,8 @@ SD card slot along the top; one GBA link port at the bottom.
     antenna end points down into the board over a cut-out in the carrier's ground (simulated as
     case stacked, queued: doc/CARRIER.md); here the screen's 1x14 socket runs beside the
     antenna, which that case does not model;
-  - one GBA link socket on the carrier, its mouth on the bottom edge;
+  - one GBA link socket on the carrier, its mouth on the bottom edge: GB-Link's footprint, with
+    its model touched up (tools/hw_models.py);
   - the Battle Chip connector at the right; the passives under the screen; mounting holes at
     the screen module's four holes (standoffs between the two boards).
 """
@@ -58,12 +59,13 @@ SM_X = SCREEN_HOLES[0][0] + HOLE_CRT + 0.25   # its left edge: right of the top-
 SM_Y = 0.3                          # its USB end from the top edge: its first holes keep 0.5 mm copper to edge,
 #                                     the USB-C shell (0.6 mm past the module) still reaches past the edge
 SM_USB_H = 1.0 + 3.26               # its top with the USB-C shell, above the carrier (soldered flat)
-LINK_FAB = (-1.6, 6.5, -3.1, 7.1)   # the MGB socket's fab outline in its footprint (x: mouth at +x; y)
+LINK_BODY = (-3.2, 7.2, -7.2, 0.9)  # GB-Link's socket model in its footprint: x span (legs included), y span
+#                                     (footprint y, down): the mouth at y -7.2, the pins at the back
 LINK_X = SCREEN_W / 2               # the link socket's centre
 
 BOARD_W, BOARD_H = SCREEN_W, SCREEN_H
 CUT = (SCREEN_HDR_IN + SOCKET_CRT, SM_X + SM_W / 2 + 15.0, 16.82, 30.82)   # the antenna's ground cut-out (x0, x1, y0, y1): as case stacked has it
-LINK_Y0 = BOARD_H - LINK_FAB[1]     # pad 1's y: the mouth on the bottom edge
+LINK_Y0 = BOARD_H + LINK_BODY[2]    # pad 1's y, the footprint turned 180: the mouth on the bottom edge
 HDR_X = SCREEN_HDR_IN
 HDR_Y0 = (SCREEN_H - 13 * 2.54) / 2
 
@@ -102,16 +104,27 @@ def add_model(fp, path, offset=(0, 0, 0), rot=(0, 0, 0)):
     fp.Models().push_back(m)
 
 
-def library_models(fp):
+# Footprints whose published model is replaced by a touched-up copy (tools/hw_models.py), placed
+# as the footprint places its own (baked in, so offset 0): GB-Link's link socket
+TOUCHED = {'gba_linkport': ['gba_linkport_touched_shell.step', 'gba_linkport_touched_body.step',
+                            'gba_linkport_touched_gold.step']}
+
+
+def library_models(fp, name=None):
     """Point a library footprint's models at the pinned STEP files in hw/lib/third_party, or at
     tools/hw_models.py's NOMINAL one where the library publishes none."""
+    if name in TOUCHED:
+        fp.Models().clear()
+        for f in TOUCHED[name]:
+            add_model(fp, os.path.join(OWN_MODELS, f))
+        return
     models = [m for m in fp.Models()]          # copies: edit them, then put them back
     extra = []
     for m in models:
         name = m.m_Filename.replace('\\', '/').split('/')
         if len(name) >= 2 and name[-2].endswith('.3dshapes'):
             base = os.path.splitext(name[-1])[0]
-            for src in ('kicad', 'gekkio'):
+            for src in ('kicad', 'gekkio', 'gblink_diy'):
                 path = os.path.join(THIRD, 'third_party', src, name[-2], base + '.step')
                 if os.path.exists(path):
                     m.m_Filename = path
@@ -219,7 +232,7 @@ def main(argv):
         fp = pcbnew.FootprintLoad(libs[lib], name)
         fp.SetReference(ref)
         fp.SetValue(value)
-        library_models(fp)
+        library_models(fp, name)
         board.Add(fp)
         fps[ref] = fp
     for name, nodes in nets:
@@ -246,10 +259,11 @@ def main(argv):
     # the screen's 4-pin card header in a 1x4 at the right edge, SD_CS (pin 1) at the top
     place(fps, 'J7', SCREEN_SD_HDR_X, (SCREEN_H - 3 * 2.54) / 2)
 
-    # the link socket: footprint turned -90 (the mouth, +x in the footprint, down), mouth on the edge
-    fy_mid = (LINK_FAB[2] + LINK_FAB[3]) / 2
-    place(fps, 'J1', LINK_X + fy_mid, LINK_Y0, -90)
-    place(fps, 'D1', LINK_X, LINK_Y0 - 6.0)
+    # the link socket: GB-Link's footprint turned 180 (its mouth, -y in the footprint, down), the
+    # mouth on the edge, centred
+    fx_mid = (LINK_BODY[0] + LINK_BODY[1]) / 2
+    place(fps, 'J1', LINK_X + fx_mid, LINK_Y0, 180)
+    place(fps, 'D1', LINK_X, LINK_Y0 - 4.5)
     text(board, 'GBA LINK', LINK_X, BOARD_H - 1.0, pcbnew.F_Fab, 0.8)
 
     # the Battle Chip connector (fit J4 or J5) at the right edge, its pull-ups and decoupling
@@ -270,8 +284,8 @@ def main(argv):
     text(board, 'DRAFT ON NOMINAL DIMENSIONS - NOT FOR FABRICATION', BOARD_W / 2, -3.0, pcbnew.Cmts_User, 1.0)
 
     checks = []
-    fx0, fx1, fy0, fy1 = LINK_FAB
-    lb = (LINK_X - (fy1 - fy0) / 2, LINK_X + (fy1 - fy0) / 2, LINK_Y0 + fx0, LINK_Y0 + fx1)
+    bx0, bx1, by0, by1 = LINK_BODY
+    lb = (LINK_X - (bx1 - bx0) / 2, LINK_X + (bx1 - bx0) / 2, LINK_Y0 - by1, LINK_Y0 - by0)
     checks.append(("the link socket's mouth on the bottom edge", abs(lb[3] - BOARD_H) < 1e-6, ''))
     j7 = fps['J7']
     pads = {p.GetNumber(): p.GetPosition() for p in j7.Pads()}

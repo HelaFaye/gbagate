@@ -1,4 +1,19 @@
 {
+ "hw/lib/third_party/gblink_diy/LICENSE": {
+  "bytes": 1096,
+  "sha256": "22c48b14af3b2ad72ab0ac90c87899d0e901fc2b4da94626b0b0c88c9174fd9b",
+  "url": "https://raw.githubusercontent.com/GB-Link/GB-Link-USB-DIY/863308130fbf8d8bdd4a45ba7dfd8e4bc11b35b8/LICENSE"
+ },
+ "hw/lib/third_party/gblink_diy/gba_linkport.3dshapes/gba_linkport.step": {
+  "bytes": 43252,
+  "sha256": "2a3537b48a81bbd4b218892fbc9977984ad3b71b766e9286ecdcb602e4c895af",
+  "url": "https://raw.githubusercontent.com/GB-Link/GB-Link-USB-DIY/863308130fbf8d8bdd4a45ba7dfd8e4bc11b35b8/libraries/gba_linkport%20Libraries/gba_linkport-Body.step"
+ },
+ "hw/lib/third_party/gblink_diy/gba_linkport.pretty/gba_linkport.kicad_mod": {
+  "bytes": 13798,
+  "sha256": "c6125f0d5b1ab84cab69015aba77398ad8b242a9d33d7fe5cda2cbe8472f2856",
+  "url": "https://raw.githubusercontent.com/GB-Link/GB-Link-USB-DIY/863308130fbf8d8bdd4a45ba7dfd8e4bc11b35b8/libraries/gba_linkport%20Libraries/gba_linkport.pretty/gba_linkport.kicad_mod"
+ },
  "hw/lib/third_party/gekkio/Gekkio_Connector.pretty/GameBoy_LinkPort_MGB_Horizontal.kicad_mod": {
   "bytes": 5129,
   "sha256": "ab21f27288d6c49c49f0569f7418f2bb0acaca683c24d3ea45720d214487ed36",
