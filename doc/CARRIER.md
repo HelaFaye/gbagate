@@ -557,6 +557,14 @@ impedance): rounding from other compiler flags, not another answer.
   checked against the CPU with openEMS's own Engine_Compare test.
 - `--threads` defaults to openEMS's all-threads: pick the per-machine best
   automatically, or document it per machine.
+- **Queued for the laptop, when it is free** (each about 15 minutes alone at
+  6 threads; with other load on it, past the 30-minute limit of a background
+  command): the screen-sized stacked carrier, `stacked` and `stacked_noscreen`
+  (added at f01c485), from a copy of `hw/sim`:
+  `/usr/bin/python3 hw/sim/antenna_placement.py stacked --no-baseline --nrts 900000 --threads 6`,
+  then the same for `stacked_noscreen`, one at a time. If the cloud container's
+  runs of them (2 threads, started 23 December 2026) finish first, these
+  check them on the laptop's build.
 
 Run of 22 December 2026 (`hw/sim/results/2026-12-22.json`; openEMS-Project
 71dec6f, openEMS v0.37.0-102-g37022fcd; each case stopped at -60 dB),
