@@ -60,15 +60,25 @@ def supermini(spacer=None):
     return m
 
 
-# ---- 2.8" ILI9341 / ST7789 touch module (parts.json touch_panel_28: nominal) ---------
+# ---- the 2.8" MSP2807 (ILI9341, resistive touch, SD slot): parts.json touch_panel_28 -----
+# From LCDWiki's outline drawing (MSP2807_Size.pdf, LCM OUTLINE V1.0) and Akizuki's datasheet
+# photo of the back (msp2807.pdf), in the landscape the carrier uses: the front up, the 14-pin
+# header at the left short edge (VCC at the top), the card slot along the top. X from the left
+# edge, Y down from the top edge, mm.
 PANEL = dict(
-    L=86.0, W=50.0, T=1.6,            # PCB (MSP2807-style listings; another listing 81.7 x 50)
-    lcd=(69.2, 50.0, 3.6), lcd_x=10.0, # the glass, frame and touch layer: length, width, height; from the header edge
-    holes=3.0, hole_in=3.0,           # M3 corners (positions vary between sellers)
-    hdr=14, sd=4, pitch=2.54, spacer=2.5, pin_below=6.0, hdr_in=2.5,
-    sd_slot=(15.0, 14.5, 2.0), sd_x=71.0, sd_y=5.0,   # the micro SD slot under the PCB: along the length,
-    #                                 across, height; at the far end (the card enters there), 5 mm in from
-    #                                 one long edge (clear of the corner hole and the card header)
+    L=86.0, W=50.0, T=1.6,                    # PCB (drawing: 86.00 x 50.00, 1.60)
+    hdr=14, sd=4, pitch=2.54,
+    hdr_x=2.0,                                # the 14-pin row from the left edge (drawing: 2.00)
+    sd_hdr_x=83.0,                            # the 4-pin card header's row (drawing: 3.00 from that edge)
+    holes=((6.92, 3.0), (83.0, 3.0), (6.92, 47.0), (83.0, 47.0)), hole_d=3.2,   # drawing: 4x 3.20,
+    #                                           44.00 and 76.08 apart, 3.00 from the edges they are near
+    lcd=(10.4, 79.6, 4.0),                    # the LCD's X span (drawing: 69.20 long, 6.40 from the card
+    #                                           header's edge) and its height over the PCB (5.60 total - 1.60)
+    spacer=2.5, pin_below=6.0,                # its male headers (assumed: a 2.54 mm header's spacer)
+    sd_slot=(33.0, 60.0, 18.0, 2.2),          # the card slot under the PCB: X span, depth from the top edge,
+    #                                           height. ESTIMATED from the datasheet photo (a full-size SD slot,
+    #                                           centred near X 46.7: drawing 39.33 from the card header's
+    #                                           edge); height the drawing's 2.20 max for parts on the back
 )
 
 
@@ -78,30 +88,33 @@ def panel():
     bottom (the socket's top)."""
     p = PANEL
     span = p['pitch'] * (p['hdr'] - 1)
-    x0 = -p['hdr_in']
-    y0 = -(p['W'] - span) / 2 - span                # the PCB's lower edge, the header centred on its short edge
-    zb = p['spacer']
-    pcb = cq.Workplane('XY').box(p['L'], p['W'], p['T'], centered=False).translate((x0, y0, zb))
-    for hx, hy in ((p['hole_in'], p['hole_in']), (p['L'] - p['hole_in'], p['hole_in']),
-                   (p['hole_in'], p['W'] - p['hole_in']), (p['L'] - p['hole_in'], p['W'] - p['hole_in'])):
-        pcb = pcb.cut(cq.Workplane('XY').circle(p['holes'] / 2).extrude(p['T'] + 1)
-                      .translate((x0 + hx, y0 + hy, zb - 0.5)))
-    m = pcb
-    ll, lw, lh = p['lcd']
-    m = m.union(cq.Workplane('XY').box(ll, lw, lh, centered=False).translate((x0 + p['lcd_x'], y0, zb + p['T'])))
+    top = (p['W'] - span) / 2                       # pin 1's Y (drawing: 8.49)
 
-    def header(n, hx, ytop):
-        h = cq.Workplane('XY').box(2.54, 2.54 * n, p['spacer'], centered=False).translate((hx - 1.27, ytop - 2.54 * n + 1.27, 0))
+    def at(X, Y):                                   # board X, Y -> model x, y
+        return X - p['hdr_x'], top - Y
+    zb = p['spacer']
+    x0, y1 = at(0.0, 0.0)
+    pcb = cq.Workplane('XY').box(p['L'], p['W'], p['T'], centered=False).translate((x0, y1 - p['W'], zb))
+    for X, Y in p['holes']:
+        hx, hy = at(X, Y)
+        pcb = pcb.cut(cq.Workplane('XY').circle(p['hole_d'] / 2).extrude(p['T'] + 1).translate((hx, hy, zb - 0.5)))
+    m = pcb
+    lx0, lx1, lh = p['lcd']
+    m = m.union(cq.Workplane('XY').box(lx1 - lx0, p['W'], lh, centered=False)
+                .translate((at(lx0, 0)[0], y1 - p['W'], zb + p['T'])))
+
+    def header(n, X, Ytop):
+        hx, hy = at(X, Ytop)
+        h = cq.Workplane('XY').box(2.54, 2.54 * n, p['spacer'], centered=False).translate((hx - 1.27, hy - 2.54 * n + 1.27, 0))
         for k in range(n):
             h = h.union(cq.Workplane('XY').box(0.64, 0.64, p['pin_below'] + p['spacer'] + p['T'] + 1.0)
-                        .translate((hx, ytop - k * 2.54, (p['spacer'] + p['T'] + 1.0 - p['pin_below']) / 2)))
+                        .translate((hx, hy - k * 2.54, (p['spacer'] + p['T'] + 1.0 - p['pin_below']) / 2)))
         return h
-    m = m.union(header(p['hdr'], 0.0, 0.0))
-    sd_span = p['pitch'] * (p['sd'] - 1)
-    m = m.union(header(p['sd'], p['L'] - 2 * p['hdr_in'], y0 + (p['W'] + sd_span) / 2))
-    sl, sw, sh = p['sd_slot']
-    m = m.union(cq.Workplane('XY').box(sl, sw, sh, centered=False)
-                .translate((x0 + p['sd_x'], y0 + p['sd_y'], zb - sh)))
+    m = m.union(header(p['hdr'], p['hdr_x'], top))
+    m = m.union(header(p['sd'], p['sd_hdr_x'], (p['W'] - p['pitch'] * (p['sd'] - 1)) / 2))
+    sx0, sx1, sd, sh = p['sd_slot']
+    m = m.union(cq.Workplane('XY').box(sx1 - sx0, sd, sh, centered=False)
+                .translate((at(sx0, 0)[0], y1 - sd, zb - sh)))
     return m
 
 

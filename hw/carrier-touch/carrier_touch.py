@@ -44,10 +44,7 @@ LINK_PIN = {'VDD': 1, 'SO': 2, 'SI': 3, 'SD': 4, 'SC': 5, 'GND': 6}   # a link b
 CHIP_PIN = {'3V3': 1, 'GND': 2, 'SDA': 3, 'SCL': 4, 'INT': 5, '5V': 6}  # the Battle Chip board's
 PANEL_PIN = {name: i + 1 for i, name in enumerate(                     # the touch panel module's
     'VCC GND CS RESET DC SDI SCK LED SDO T_CLK T_CS T_DIN T_DO T_IRQ'.split())}
-# The carrier's micro SD socket (Hirose DM3AT): the microSD standard's contacts in SPI mode (to
-# check against Hirose's drawing); 9 and 10 are its card-detect switch, left open (no GPIO spare
-# is assigned to it)
-MICROSD_PIN = {'DAT2': 1, 'CS': 2, 'CMD': 3, 'VDD': 4, 'CLK': 5, 'VSS': 6, 'DAT0': 7, 'DAT1': 8}
+SDCARD_PIN = {name: i + 1 for i, name in enumerate('SD_CS SD_MOSI SD_MISO SD_SCK'.split())}
 # AO3401 (SOT-23): 1 gate, 2 source, 3 drain. SRV05-4 (SOT-23-6): 1 I/O1, 2 GND, 3 I/O2,
 # 4 I/O3, 5 VP, 6 I/O4. Both to be checked against the makers' datasheets before ordering.
 PFET_PIN = {'G': 1, 'S': 2, 'D': 3}
@@ -161,20 +158,10 @@ def build():
                       ('T_DO', 'SPI_MISO'), ('T_IRQ', 'TOUCH_IRQ')):
         b.connect(net, 'J6', PANEL_PIN[name])
     # SDO (pin 9) not connected: it does not let go of MISO on many of these modules
-    # The card: the carrier's own micro SD socket at its top edge (the MSP2807's slot is at its
-    # short end and goes unused), on the shared SPI bus: CS (DAT3) on SD_CS, CMD the bus's MOSI,
-    # DAT0 its MISO; 10 k pull-ups on CS (deselected while the GPIO floats) and on DAT1 and DAT2
-    # (unused in SPI mode, not left floating); 100 n and 10 u at its VDD
-    b.part('J7', 'micro SD', FP['microsd_socket'], 'micro SD socket, card in from the top edge')
-    for name, net in (('CS', 'SD_CS'), ('CMD', 'SPI_MOSI'), ('CLK', 'SPI_SCK'), ('DAT0', 'SPI_MISO'),
-                      ('VDD', '+3V3'), ('VSS', 'GND'), ('DAT1', 'SD_DAT1'), ('DAT2', 'SD_DAT2')):
-        b.connect(net, 'J7', MICROSD_PIN[name])
-    b.connect('GND', 'J7', 'SH')
-    b.resistor('R11', '10k', 'SD_CS', '+3V3', 'pull-up, the card\'s CS: deselected while the GPIO floats')
-    b.resistor('R12', '10k', 'SD_DAT1', '+3V3', 'pull-up, DAT1 (unused in SPI mode)')
-    b.resistor('R13', '10k', 'SD_DAT2', '+3V3', 'pull-up, DAT2 (unused in SPI mode)')
-    b.capacitor('C4', '100n', '+3V3', 'GND', 'decoupling at the micro SD socket')
-    b.capacitor('C5', '10u', '+3V3', 'GND', 'bulk at the micro SD socket')
+    b.part('J7', 'panel card', FP['panel_sd_socket'], "the panel module's micro SD header")
+    for name, net in (('SD_CS', 'SD_CS'), ('SD_MOSI', 'SPI_MOSI'), ('SD_MISO', 'SPI_MISO'),
+                      ('SD_SCK', 'SPI_SCK')):
+        b.connect(net, 'J7', SDCARD_PIN[name])
     b.part('Q1', 'AO3401', FP['backlight_pfet'], 'backlight switch, P-channel')
     b.connect('LCD_BL_GATE', 'Q1', PFET_PIN['G'])
     b.connect('+3V3', 'Q1', PFET_PIN['S'])
