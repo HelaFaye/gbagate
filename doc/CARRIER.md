@@ -387,6 +387,35 @@ the next reader. Then the module footprint and the antenna simulation
 `GND_END`, and the antenna's place) take the measured values instead of the
 nominal ones.
 
+## The touch carrier's netlist
+
+`hw/carrier-touch/carrier_touch.py` is the touch carrier's circuit as code: the
+parts above, their footprints from `hw/parts`, and the nets, written as a KiCad
+netlist (`hw/carrier-touch/carrier-touch.net`, 29 parts, 26 nets) for the PCB
+editor's netlist import (`hw/carrier-touch/fp-lib-table` points the project at
+`hw/lib/third_party`). `test/test_carrier_netlist.py` checks it against
+`port/esp32s3/board.h` as the firmware build sees it (`-DBOARD_CARRIER_TOUCH`):
+every pin the firmware uses reaches its GPIO on the net its job needs, nothing
+else is on the Supermini, and BOOT, the strapping pins, USB, the RGB LED and
+UART0 stay free; and against this document: the link chain, series resistors,
+pull-downs and open VDD, the panel's 5V, open SDO, backlight FET and pull-ups.
+`test/mutants/carrier_netlist.json`: 6 of 6 caught.
+
+The Supermini is one part whose pads are named by what they carry (`GPIO4`,
+`5V`, ...). Which hole carries which signal belongs to its footprint
+(`gbagate:ESP32-S3_SuperMini_Socketed`), to be made from a measured board, so
+no unmeasured pinout is in the netlist. In KiCad 10.0.9
+(`hw/carrier-touch/load_netlist.py`, with KiCad's own `pcbnew`), the netlist
+loads: 28 footprints and 91 pads on their nets, U1 pending; the design rules
+then report only what an unplaced, unrouted board has (overlaps, no outline,
+65 unconnected items). The AO3401's and SRV05-4's pin numbers are to be checked
+against their makers' datasheets before parts are ordered.
+
+**Next, for the layout:** the Supermini's footprint from its measurements, the
+panel module's outline, holes and header positions, then placement following
+"Antenna placement (simulation)" below (the antenna end past the board edge,
+the panel never over the module).
+
 ## Antenna placement (simulation)
 
 `hw/sim/antenna_placement.py` (openEMS FDTD; how to run it in its header and

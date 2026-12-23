@@ -99,6 +99,9 @@ jobs:
         run: |
           python3 tools/hw_parts.py verify
           python3 -I test/test_hw_parts.py
+      # the touch carrier's netlist against the firmware's pin map (board.h)
+      - name: check the touch carrier's netlist against board.h
+        run: python3 -I test/test_carrier_netlist.py
       - run: make strict
       - run: make gblink-asan
 
