@@ -461,6 +461,20 @@ not the chip's; read them against each other and against ~100 MHz):
   15 mm, +12 MHz 10 mm past the antenna end, with efficiency within 2 points
   of the baseline. (The invalid run's +130-150 MHz here was the grid.)
 
+**Running it fast (23 December 2026, `hw/sim/results/2026-12-23-openems-bench.tsv`,
+`hw/sim/bench_openems.py`).** On a Ryzen 7 7730U (8 cores, 16 threads), openEMS's
+default of one thread per hardware thread is slow: FDTD is limited by memory
+bandwidth, and 6 threads ran this case at 631-742 MCells/s against 404-407 with
+all 16, with identical results; 8 and 12 came between, 4 below. Pass
+`--threads 6` there (in the 4-core container, 2 beat 4: the best count is per
+machine, so measure it with bench_openems.py). The default engine (`fastest`)
+beats `multithreaded` (222) and the experimental `cpu` (133, and its numbers
+differ by 1e-6). The Arch package (`hw/sim/openems-arch/PKGBUILD`) at pkgrel 2
+runs as fast as the update_openEMS.sh build (650-695 against 655-674); pkgrel 1,
+with Arch's `_GLIBCXX_ASSERTIONS` and frame pointers, about 8% slower. The
+package's results differ from that build's by up to 3.6e-7 (relative, input
+impedance): rounding from other compiler flags, not another answer.
+
 Run of 22 December 2026 (`hw/sim/results/2026-12-22.json`; openEMS-Project
 71dec6f, openEMS v0.37.0-102-g37022fcd; each case stopped at -60 dB),
 **invalid, see above**:

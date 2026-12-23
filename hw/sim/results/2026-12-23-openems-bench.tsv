@@ -1,0 +1,14 @@
+# bench_openems.py on a Ryzen 7 7730U (8 cores, 16 threads, EndeavourOS), 'edge' case, 30000 steps, 1 run each,
+# interleaved rounds (round 2 in reverse order), desktop apps running (load about 3 before each round).
+# label	round1_MCells_s	round2_MCells_s	max_rel_diff_vs_reference
+threads=4	302.7	347.6	0
+threads=6	631.2	742.1	0
+threads=8	465.8	518.0	0
+threads=12	579.8	490.1	0
+threads=16 (default)	406.6	403.6	0
+engine=fastest (default), threads=6	606.6	-	0
+engine=multithreaded, threads=6	222.4	-	0
+engine=cpu (experimental), threads=6	132.9	-	1.07e-06
+build-folder (update_openEMS.sh), threads=6	655.2	673.6	0
+package pkgrel 1, threads=6	589.6	637.3	3.64e-07
+package pkgrel 2 (no _GLIBCXX_ASSERTIONS, no frame pointers), threads=6	649.8	694.9	3.64e-07
