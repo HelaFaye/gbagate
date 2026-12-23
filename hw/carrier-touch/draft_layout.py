@@ -50,12 +50,14 @@ SM_L, SM_W = 22.52, 18.0            # the Supermini (another unit measured 23.67
 SM_ROW_DX, SM_PITCH, SM_PINS = 15.24, 2.54, 9
 SM_FIRST_PIN = 1.27                 # first hole from the USB end
 SM_ANT = 5.0                        # the antenna area at the far end
-SM_X = SCREEN_HOLES_IN + 3.0 + 0.2  # its left edge: right of the top-left hole's pad
+SM_X = SCREEN_HOLES_IN + 3.45 + 0.25   # its left edge: right of the top-left hole's courtyard (3.45 mm)
 SM_Y = 0.3                          # its USB end from the top edge: its first holes keep 0.5 mm copper to edge,
 #                                     the USB-C shell (0.6 mm past the module) still reaches past the edge
 SM_USB_H = 1.0 + 3.26               # its top with the USB-C shell, above the carrier (soldered flat)
 SD_FRONT = 8.125                    # the DM3AT's front (card) edge from its origin (its fab outline, +y)
 SD_X = 40.0                         # the micro SD socket's origin x
+SD_IN = 0.8                         # its front this far in from the top edge: its shell pads keep their
+#                                     copper-to-edge clearance; the card still stands out past the edge
 LINK_FAB = (-1.6, 6.5, -3.1, 7.1)   # the MGB socket's fab outline in its footprint (x: mouth at +x; y)
 LINK_X = SCREEN_W / 2               # the link socket's centre
 HOLE_PAD_R = 3.0                    # an M3 hole's pad
@@ -230,7 +232,7 @@ def main(argv):
     text(board, "ITS OWN SD SLOT (RIGHT END) UNUSED", SCREEN_W - 14, 46.0, pcbnew.Cmts_User, 0.7)
 
     # the micro SD socket, turned 180 so its card enters from the top edge, with its parts below it
-    place(fps, 'J7', SD_X, SD_FRONT, 180)
+    place(fps, 'J7', SD_X, SD_FRONT + SD_IN, 180)
     for ref, (x, y) in (('R11', (34.0, 21.0)), ('R12', (38.0, 21.0)), ('R13', (42.0, 21.0)),
                         ('C4', (46.0, 21.0)), ('C5', (50.0, 21.0))):
         place(fps, ref, x, y, 90)
@@ -265,8 +267,8 @@ def main(argv):
     checks.append(("the link socket's mouth on the bottom edge", abs(lb[3] - BOARD_H) < 1e-6, ''))
     j7 = fps['J7']
     sd_front = pcbnew.ToMM(j7.GetPosition().y) - SD_FRONT       # turned 180: its +y front faces up
-    checks.append(("the micro SD socket's mouth on the top edge (%.2f mm), its card entering there" % sd_front,
-                   abs(sd_front) < 1e-6 and abs(j7.GetOrientationDegrees()) == 180, ''))
+    checks.append(("the micro SD socket's mouth at the top edge (%.2f mm in), its card entering there" % sd_front,
+                   0 <= sd_front <= 1.0 and abs(j7.GetOrientationDegrees()) == 180, ''))
     checks.append(("the Supermini's USB end at the top edge (%.1f mm in)" % SM_Y, SM_Y <= 0.5, ''))
     for ref, (hx, hy) in holes.items():
         boxes = [(SM_X, SM_X + SM_W, SM_Y, SM_Y + SM_L), lb,
