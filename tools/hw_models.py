@@ -118,58 +118,69 @@ def panel():
     return m
 
 
-# ---- the GBA link socket: GB-Link's model, touched up -----------------------------------
+# ---- the GBA link socket: GB-Link's model, refined -------------------------------------
 # GB-Link's footprint and model (GB-Link/GB-Link-USB-DIY at 863308130fbf8d8bdd4a45ba7dfd8e4bc11b35b8,
 # libraries/gba_linkport Libraries/gba_linkport-Body.step, by fairy0715; MIT, the licence in
 # hw/lib/third_party/gblink_diy/LICENSE), pinned as published in hw/lib/third_party/gblink_diy.
-# Their model is the socket's outer form, solid at the front. The touched-up version here (a
-# derived work under the same MIT licence) keeps it and adds, from Andrew May's "GBA link port"
-# drawing (2001; github.com/gb-archive/reinerziegler, GBA/GBAlinkport.pdf) and sellers' photos
-# of replacement sockets: the opening, 9 x 5 mm, chamfered on the ridge side and square on the
-# board side, with its 3 x 1 mm key notch under the ridge; the tongue, 6 x 1.5 mm, set back from
-# the front, with three gold contacts on each face; and the colours (a nickel shell, black
-# plastic, gold contacts). The opening's depth, the tongue's setback and the walls (0.6 mm below,
-# 0.5 mm over the notch) are ESTIMATED. Coordinates as GB-Link's footprint places its model
-# (rotated 180 degrees, moved 2 mm in x), baked in: the files sit at the footprint's origin.
+# Their model is the socket's outer form, solid at the front. The refined version here (a derived
+# work under the same MIT licence) only takes material away from it and splits what is left by
+# colour; nothing is added. Cut: the opening around the tongue, 9 x 5 mm, chamfered on the ridge
+# side and square on the board side, with its 3 x 1 mm key notch under the ridge, and the tongue
+# (6 x 1.5 mm, their material) set back from the front, from Andrew May's "GBA link port"
+# drawing (2001; github.com/gb-archive/reinerziegler, GBA/GBAlinkport.pdf); a latch window in
+# each side wall, from sellers' photos. Split: the shell (nickel), the plastic inside it
+# (black), the contacts (shallow areas of the tongue's faces) and the pins (gold). The opening's
+# depth, the tongue's setback, the walls (0.6 mm below the opening, 0.5 mm over the notch) and
+# the windows are ESTIMATED. Coordinates as GB-Link's footprint places its model (rotated 180
+# degrees, moved 2 mm in x), baked in: the files sit at the footprint's origin.
 GBL_STEP = os.path.join(ROOT, 'hw', 'lib', 'third_party', 'gblink_diy', 'gba_linkport.3dshapes', 'gba_linkport.step')
-LINK = dict(cx=2.0, front=7.2, base=0.8, floor=0.6,              # GB-Link's body: centre x, front y, underside z
+LINK = dict(cx=2.0, front=7.2, base=0.8, floor=0.6, side=-3.2,    # their body: centre x, front y, underside z, side x
             mouth_w=9.0, mouth_h=5.0, chamfer=1.5, notch_w=3.0, notch_h=1.0,   # Andrew May's drawing
             tongue_w=6.0, tongue_t=1.5,                                         # Andrew May's drawing
-            mouth_depth=6.0, tongue_in=1.0)                                     # ESTIMATED
+            mouth_depth=6.0, tongue_in=1.0, contact=(1.0, 0.08),                # ESTIMATED
+            window=(2.0, 2.0, 1.2))                                             # ESTIMATED: length, height, from the front
 LINK_COLOURS = {'shell': (0.58, 0.58, 0.60), 'body': (0.08, 0.08, 0.08), 'gold': (0.85, 0.66, 0.20)}
 
 
 def link_port_parts():
-    """GB-Link's socket touched up, as {part: solid}: its shell (their solid, less the opening and
-    the plastic core), its plastic (the core behind the mouth, and the tongue), its contacts."""
+    """GB-Link's socket refined, as {part: solid}: their solid with the opening, the tongue's
+    setback and the latch windows cut away, split into shell, plastic and gold."""
     l = LINK
     gbl = cq.importers.importStep(GBL_STEP).rotate((0, 0, 0), (0, 0, 1), -180).translate((2, 0, 0))
     zc = l['base'] + l['floor'] + l['mouth_h'] / 2                # the mouth's centre above the PCB
     w, t, c = l['mouth_w'] / 2, l['mouth_h'] / 2, l['chamfer']
     nw, nh = l['notch_w'] / 2, l['notch_h']
+    tw, tt = l['tongue_w'] / 2, l['tongue_t'] / 2
     # the opening (x across, z up): square on the board side, chamfered on the ridge side, the
     # notch in its middle
     pts = [(-w, -t), (w, -t), (w, t - c), (w - c, t), (nw, t), (nw, t + nh), (-nw, t + nh), (-nw, t),
            (-w + c, t), (-w, t - c)]
 
-    def profile(depth):                              # back from the front face, along -y
-        return cq.Workplane('XZ').polyline(pts).close().extrude(depth).translate((l['cx'], l['front'] + 0.01, zc))
-    core = profile(20.0)
-    mouth = profile(l['mouth_depth'])
-    shell = gbl.cut(core)
-    body = gbl.intersect(core).cut(mouth)
-    tl = l['mouth_depth'] - l['tongue_in']
-    tongue = cq.Workplane('XY').box(l['tongue_w'], tl, l['tongue_t']).translate(
-        (l['cx'], l['front'] - l['tongue_in'] - tl / 2, zc))
-    body = body.union(tongue)
-    gold = None
-    clen = tl - 0.6
+    def prism(points, depth):                        # back from the front face, along -y
+        return cq.Workplane('XZ').polyline(points).close().extrude(depth).translate((l['cx'], l['front'] + 0.01, zc))
+    tongue = [(-tw, -tt), (tw, -tt), (tw, tt), (-tw, tt)]
+    cut = prism(pts, l['mouth_depth']).cut(prism(tongue, l['mouth_depth'])).union(prism(tongue, l['tongue_in']))
+    ww, wh, wf = l['window']
+    for x in (l['side'] - 0.1, 2 * l['cx'] - l['side'] - 1.5):    # through each side wall
+        cut = cut.union(cq.Workplane('XY').box(1.6, ww, wh, centered=False)
+                        .translate((x, l['front'] - wf - ww, zc - wh / 2)))
+    solid = gbl.cut(cut)
+    # the split: the plastic is what lies inside the opening's outline; the shell the rest
+    core = prism(pts, 20.0)
+    plastic = solid.intersect(core)
+    shell = solid.cut(core)
+    # gold: shallow areas of the tongue's faces (three a face), and the pins below the body
+    cw, cd = l['contact']
+    clen = l['mouth_depth'] - l['tongue_in'] - 0.6
+    areas = None
     for k in (-1, 0, 1):
         for face in (1, -1):
-            strip = cq.Workplane('XY').box(1.0, clen, 0.08).translate(
-                (l['cx'] + 2.0 * k, l['front'] - l['tongue_in'] - 0.3 - clen / 2, zc + face * (l['tongue_t'] / 2 + 0.04)))
-            gold = strip if gold is None else gold.union(strip)
-    return {'shell': shell, 'body': body, 'gold': gold}
+            a = cq.Workplane('XY').box(cw, clen, cd).translate(
+                (l['cx'] + 2.0 * k, l['front'] - l['tongue_in'] - 0.3 - clen / 2, zc + face * (tt - cd / 2)))
+            areas = a if areas is None else areas.union(a)
+    pins = cq.Workplane('XY').box(6.0, 4.0, 3.0, centered=False).translate((l['cx'] - 3.0, -1.0, -3.0))
+    gold = plastic.intersect(areas).union(shell.intersect(pins))
+    return {'shell': shell.cut(pins), 'body': plastic.cut(areas), 'gold': gold}
 
 
 class Coloured:

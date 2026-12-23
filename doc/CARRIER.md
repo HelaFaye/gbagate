@@ -336,13 +336,15 @@ replacement sockets sold today. Its pads are Gekkio's numbering on the same 2 mm
 grid turned 90 degrees (1 VCC, 2 SO, 3 SI, 4 SD, 5 SC, 6 GND), with the shell's
 legs 10 mm apart (Gekkio's MGB footprint, kept for GB-BRK-LINK-B: 9 mm, a
 different spot). Its model is the socket's outer form, solid at the front;
-`tools/hw_models.py` touches it up (a derived work under the same licence,
-credited in `hw/lib/gbagate/README.md`): the opening from Andrew May's "GBA link
-port" drawing (2001, in Reiner Ziegler's archive:
-`github.com/gb-archive/reinerziegler`, `GBA/GBAlinkport.pdf`: 9 x 5 mm, the
-3 mm key notch under the ridge), the tongue (6 x 1.5 mm) set back with three gold
-contacts a face, and colours, from sellers' photos (shared 23 December 2026).
-The opening's depth, the tongue's setback and the walls are estimated.
+`tools/hw_models.py` refines it subtractively (a derived work under the same
+licence, credited in `hw/lib/gbagate/README.md`): nothing added, the details cut
+from it: the opening around the tongue from Andrew May's "GBA link port" drawing
+(2001, in Reiner Ziegler's archive: `github.com/gb-archive/reinerziegler`,
+`GBA/GBAlinkport.pdf`: 9 x 5 mm, the 3 mm key notch under the ridge, the 6 x 1.5 mm
+tongue left standing), the tongue's front set back, and the latch windows from
+sellers' photos (shared 23 December 2026); what is left is split into shell,
+plastic and gold (the contacts' areas, the pins). The opening's depth, the
+tongue's setback, the walls and the windows are estimated.
 
 The cable's plug, PCB-mounted (for a board that plugs straight into a GBA), is
 `loopj/gba-link-port` (commit 4c26b5c): recorded with its files' hashes under
