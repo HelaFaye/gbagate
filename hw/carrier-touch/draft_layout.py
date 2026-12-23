@@ -26,8 +26,8 @@ SD card slot along the top; one GBA link port at the bottom.
     antenna, which that case does not model;
   - one GBA link socket on the carrier, its mouth on the bottom edge: GB-Link's footprint, with
     its model touched up (tools/hw_models.py);
-  - the Battle Chip connector at the right; the passives under the screen; mounting holes at
-    the screen module's four holes (standoffs between the two boards).
+  - the Battle Chip connector at the right; each passive beside the pin it serves (under the
+    screen); mounting holes at the screen module's four holes (standoffs between the two boards).
 """
 import os
 import sys
@@ -274,18 +274,28 @@ def main(argv):
     place(fps, 'D1', LINK_X, LINK_Y0 - 4.5)
     text(board, 'GBA LINK', LINK_X, BOARD_H - 1.0, pcbnew.F_Fab, 0.8)
 
-    # the Battle Chip connector (fit J4 or J5) at the right edge, its pull-ups and decoupling
-    place(fps, 'J4', 78.0, 8.0)
+    # the Battle Chip connector (fit J4 or J5) at the right edge; its decoupling and pull-ups in a
+    # column beside J4, each level with the pin it serves (C2 and C1 at 3V3 and GND, R6-R8 at SDA,
+    # SCL and EXP_INT)
+    J4_X, J4_Y = 78.0, 8.0
+    place(fps, 'J4', J4_X, J4_Y)
     place(fps, 'J5', 74.0, 44.0, 90)
-    for ref, (x, y) in (('R6', (72.0, 10.0)), ('R7', (72.0, 14.0)), ('R8', (72.0, 18.0)),
-                        ('C1', (72.0, 22.0)), ('C2', (72.0, 26.0))):
-        place(fps, ref, x, y, 90)
-    # the link's series resistors and pull-downs; the panel's backlight FET, pull-ups and bulk
-    for ref, (x, y) in (('R1', (54.0, 30.0)), ('R2', (58.0, 30.0)), ('R3', (62.0, 30.0)),
-                        ('R4', (66.0, 30.0)), ('R5', (70.0, 30.0)),
-                        ('Q1', (10.0, 38.0)), ('R9', (14.0, 38.0)), ('R10', (18.0, 38.0)),
-                        ('C3', (24.0, 38.0))):
-        place(fps, ref, x, y, 0 if ref == 'Q1' else 90)
+    for k, ref in enumerate(('C2', 'C1', 'R6', 'R7', 'R8')):
+        place(fps, ref, J4_X - 5.0, J4_Y + 2.54 * k)
+    # the link's series resistors in a row just inside the socket's TVS (D1), centred on the socket
+    for k, ref in enumerate(('R1', 'R2', 'R3')):
+        place(fps, ref, LINK_X + 3.0 * (k - 1), LINK_Y0 - 8.0, 90)
+    # the unused SO2/SO3 lines' pull-downs beside the Supermini's right-hand row, above the cut-out
+    for k, ref in enumerate(('R4', 'R5')):
+        place(fps, ref, SM_X + SM_W + 3.0, 9.0 + 2.54 * k)
+    # at the screen's 1x14, between it and the Supermini: the 5V bulk (C3) by pin 1, LCD_RST's
+    # pull-up (R10) by pin 4; the backlight FET (Q1) and its gate pull-up (R9) just below the
+    # antenna's ground cut-out, the nearest they can sit to pin 8 (LCD_BL)
+    gap_x = (HDR_X + SOCKET_CRT + SM_X) / 2
+    place(fps, 'C3', gap_x, HDR_Y0 + 1.6, 90)
+    place(fps, 'R10', gap_x, HDR_Y0 + 3 * 2.54 - 1.8, 90)
+    place(fps, 'Q1', gap_x, CUT[3] + 2.5)
+    place(fps, 'R9', gap_x + 4.0, CUT[3] + 2.5, 90)
     holes = dict(zip(('H1', 'H2', 'H3', 'H4'), SCREEN_HOLES))
     for ref, (x, y) in holes.items():
         place(fps, ref, x, y)
