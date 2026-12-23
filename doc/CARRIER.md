@@ -418,34 +418,42 @@ then report only what an unplaced, unrouted board has (overlaps, no outline,
 against their makers' datasheets before parts are ordered.
 
 **Draft layout, on nominal dimensions (not for fabrication).**
-`hw/carrier-touch/draft_layout.py` (KiCad's `pcbnew`) places the board,
-116 x 92 mm. The Supermini and the panel are unmeasured, so their outlines
-and holes are placeholders marked NOMINAL, and the Supermini's pads carry no
-nets. Nothing is routed. What it settles is the arrangement:
+`hw/carrier-touch/draft_layout.py` (KiCad's `pcbnew`) places the board and
+attaches every part's 3D model. Nothing is routed; the Supermini's pads carry
+no nets. The arrangement asked for (23 December 2026): the 2.8" **MSP2807**
+(ILI9341) in landscape over most of the front, the assembly no bigger than the
+screen module, USB-C and the SD card slot along the top, one GBA link port at
+the bottom.
 
-- the Supermini at the top-left, its antenna end 0.6 mm in from the top edge,
-  over a 12.4 x 6 mm notch cut in under the antenna; the carrier ground runs
-  to the notch, and the copper keep-out is only the notch and 0.5 mm around
-  it. The notch is narrower than the pin rows, so every pin keeps a socket;
-  the "overhang" case (antenna past the edge) would leave the rows' last pins
-  off the board. Simulated as case `notch` (below): -5 MHz from the baseline,
-  96.6% efficient. A 15 mm keep-out around the notch, as Espressif's
-  guidance reads (`notch_keepout`), moved the resonance +54 MHz and gained
-  nothing (95.8%), so the draft does not use it;
-- USB-C at the module's other end, pointing into a clear zone for the plug;
-- the touch panel to the right, never over the module;
-- the three link breakouts (`hw/lib/GB-BRK-LINK-B`, 30 x 35 mm) along the
-  bottom edge, their ports facing out;
-- the link's series resistors and pull-downs and the panel's backlight FET,
-  pull-ups and bulk capacitor in the strip between the USB zone and the panel;
-  the Battle Chip connector (J4 or J5) with its pull-ups at the right.
+- **The board is the MSP2807's outline, 86 x 50 mm** (the one figure LCDWiki
+  and Akizuki's datasheet agree on; both sites are outside this environment's
+  network allowlist, so its holes and header positions here are NOMINAL). The
+  module plugs into a 1x14 socket at its left short edge, 11 mm above the
+  carrier (8.5 mm socket + its headers' 2.5 mm spacer).
+- **Its own SD slot is at its right short end**, not along the top, so the
+  carrier has its own micro SD socket (Hirose DM3AT) 0.8 mm in from the top
+  edge, its card entering there; the screen's slot is unused.
+- **The Supermini is soldered flat at the top-left, under the screen,**
+  USB-C on the top edge (its shell 0.3 mm past it), its antenna end pointing
+  down over a cut-out in the carrier's ground (only the pour is kept out: the
+  module's own pins cross it). Simulated as case `stacked` (queued for the
+  laptop); this board also has the screen's 1x14 socket beside the antenna,
+  which that case does not model.
+- **One GBA link socket** on the carrier itself, its mouth on the bottom edge.
+- The Battle Chip connector (J4 or J5) at the right edge; the passives under
+  the screen; M3 holes at the screen module's corners (NOMINAL).
 
-KiCad 10.0.9's design rules report only the placeholder Supermini (no library;
-its label at the edge) and 65 unrouted connections.
+The script's own checks pass (both mouths on their edges, the holes, sockets
+and Supermini clear of each other, nothing else in the ground cut-out, the
+USB-C under the screen); KiCad 10.0.9's design rules report only a label over
+a pad and the placeholder Supermini's missing library. Earlier arrangements
+(a 116 x 92 mm board with three breakouts, then a portrait one) are in the
+history of this file and `draft_layout.py`.
 
-**Next, for the layout:** the Supermini's footprint from its measurements; the
-panel module's outline, holes and header positions; the notch simulated
-again with the measured module; routing.
+**Next, for the layout:** the MSP2807's holes and header positions (its
+drawing, or a measured module); the Supermini's footprint from its
+measurements; the `stacked` case run, and again with the screen's 1x14 beside
+the antenna; routing.
 
 ## Antenna placement (simulation)
 
