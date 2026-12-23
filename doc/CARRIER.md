@@ -344,9 +344,16 @@ its maker sells the same kind of socket loose, on a breakout (Tindie, vaguilar).
 mouth from the one drawing found, Andrew May's "GBA link port" (2001, in Reiner
 Ziegler's archive: `github.com/gb-archive/reinerziegler`, `GBA/GBAlinkport.pdf`),
 an opening 9 x 5 mm with chamfered corners and a 3 mm key notch, and a
-6 x 1.5 mm tongue across its middle carrying the contacts. The body's height
-(7.2 mm here), the mouth's depth, the notch's side and the tongue's setback are
-estimated; the list below settles them. With calipers, on a socket you have (loose, or on
+6 x 1.5 mm tongue across its middle carrying the contacts. Sellers' photos of
+replacement sockets (shared 23 December 2026) give the rest: a sheet-metal shell
+over a black plastic body, a raised ridge along the middle of its top (the key
+notch, on the side away from the board), the opening chamfered on that side and
+square on the board side, a latch window in each side wall, the tongue set back
+from the shell's edge with three gold contacts a face, two shell legs, six pins
+in two rows; its height about 0.7 of its width (7.2 mm here). The model is three
+single-colour STEP files (shell, body, contacts). The mouth's depth, the
+tongue's setback and the windows' size are estimated; the list below settles
+them. With calipers, on a socket you have (loose, or on
 a GB-BRK-LINK-B), pins down, mouth facing you, from pad 1:
 
 - [ ] Body width (across the mouth), depth (front face to back) and height
