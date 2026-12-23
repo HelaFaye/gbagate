@@ -475,6 +475,23 @@ with Arch's `_GLIBCXX_ASSERTIONS` and frame pointers, about 8% slower. The
 package's results differ from that build's by up to 3.6e-7 (relative, input
 impedance): rounding from other compiler flags, not another answer.
 
+**Benchmarks to come back to** (paused 23 December 2026, to work on the board):
+- The GPU engine on the 7730U's integrated GPU (gfx90c): the build-folder openEMS
+  has the HIP plugin; Claude's sandbox on the laptop hides `/dev/kfd` and
+  `/dev/dri`, so it is run from a terminal:
+  `cd gbagate/build/openems && /usr/bin/python3 sim/bench_openems.py bench-idle2 gpu
+  --python prefix/venv/bin/python --repeat 2 --steps 30000 -- --engine gpu`
+  (if it finds no usable device, again with `HSA_OVERRIDE_GFX_VERSION=9.0.0`).
+  Against about 690 MCells/s on 6 CPU threads.
+- Install the pkgrel 2 package (`sudo pacman -U` on
+  `build/openems/pkg/openems-0.37.0.r102.g37022fc-2-x86_64.pkg.tar.zst`): pkgrel 1,
+  installed now, is about 8% slower.
+- The MI50 (gfx906) once `mi50-arm` runs HIP on the Orange Pi 5 Plus: openEMS built
+  there with `CMAKE_HIP_ARCHITECTURES=gfx906` (its default list leaves gfx906 out),
+  checked against the CPU with openEMS's own Engine_Compare test.
+- `--threads` defaults to openEMS's all-threads: pick the per-machine best
+  automatically, or document it per machine.
+
 Run of 22 December 2026 (`hw/sim/results/2026-12-22.json`; openEMS-Project
 71dec6f, openEMS v0.37.0-102-g37022fcd; each case stopped at -60 dB),
 **invalid, see above**:
