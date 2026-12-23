@@ -44,14 +44,18 @@ SM_ANT = 5.0                        # antenna area at the far end (the model's: 
 PANEL_L, PANEL_W = 86.0, 50.0       # a 2.8" ILI9341 module's PCB (seller listings, unverified)
 BRK_W, BRK_H = 30.0, 35.0           # GB-BRK-LINK-B's outline (its .kicad_pcb)
 BRK_HDR = (5.0, 10.85)              # its 1x6 header's pin 1, from the outline's top-left
-BRK_PORT_X = 25.4                   # its link port, from the outline's left (the port faces down/out)
+BRK_PORT = (25.4, 15.2)             # its link port's pad 1, from the outline's top-left; the mouth faces +x,
+#                                     1.9 mm past the breakout's edge (6.5 from pad 1)
+BRK_GAP = 1.0                       # between the breakouts, side by side
 
-BOARD_W, BOARD_H = 116.0, 92.0
+BOARD_W, BOARD_H = 122.0, 92.0
 SM_X, SM_Y = 4.0, 0.6               # the Supermini's outline, top-left corner: antenna end 0.6 mm in from the top edge
 #                                     (its last holes then clear the edge rule; nominal: recheck when measured)
 NOTCH_W, NOTCH_D = 10.8, 6.0        # as simulated (hw/sim/antenna_placement.py, notch); the notch under the antenna: between the pin rows, as deep as the antenna area
 # Mechanical (NOMINAL: the sockets bought and the measured module decide)
 SOCKET_W, SOCKET_H = 2.54, 8.5      # a 2.54 mm female header's body: width, height above the carrier
+SPACER = 2.5                        # the plastic spacer of a male header soldered to a module: the module's
+#                                     underside sits SOCKET_H + SPACER (11.0 mm) above the carrier
 SM_T = 1.0                          # the Supermini's PCB thickness (as the antenna model's)
 SOCKET_TO_NOTCH = 0.9               # least room from a socket body to the notch's edge (routing and part tolerance)
 USB_ABOVE_TOP = 1.6                 # the USB-C opening's centre above the module's top (a 3.2 mm top-mount shell)
@@ -63,7 +67,13 @@ KEEPOUT = 0.5                       # copper keep-out: the notch and this much a
 #                                     (Espressif's guidance) moved the stand-in's resonance +54 MHz for no
 #                                     efficiency (hw/sim/results/2026-12-23-notch.json: notch_keepout)
 PANEL_X, PANEL_Y = 28.0, 2.0
-BRK_Y = BOARD_H - BRK_H - 1.0
+# The breakouts turned a quarter (clockwise as seen from the top) so their ports face the bottom
+# edge: 35 wide, 30 tall, flush with the board's edge, the port's mouth 1.9 mm past it
+BRK_Y = BOARD_H - BRK_W
+BRK_X0 = 7.0
+
+THIRD = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'hw', 'lib')
+OWN_MODELS = os.path.join(THIRD, 'gbagate', 'gbagate.3dshapes')
 
 
 def seg(board, x0, y0, x1, y1, layer, width=0.1):
@@ -137,6 +147,13 @@ def supermini(board):
             c.SetLayer(pcbnew.F_CrtYd)
             c.SetWidth(MM(0.05))
             fp.Add(c)
+    # 3D: the two sockets and the module on its headers
+    for sx in (cx - SM_ROW_DX / 2, cx + SM_ROW_DX / 2):
+        add_model(fp, os.path.join(THIRD, 'third_party', 'kicad', 'Connector_PinSocket_2.54mm.3dshapes',
+                                   'PinSocket_1x09_P2.54mm_Vertical.step'),
+                  (sx, -(y0 + SM_L - SM_FIRST_PIN), 0), (0, 0, 180))
+    add_model(fp, os.path.join(OWN_MODELS, 'ESP32-S3_SuperMini_NOMINAL.step'),
+              (cx - SM_ROW_DX / 2, -(y0 + SM_L - SM_FIRST_PIN), SOCKET_H))
     # the plug's zone: nothing taller than its underside, and the cable's corridor to the left edge
     end = y0 + SM_L
     hmax = usb_part_height()
@@ -151,7 +168,7 @@ def supermini(board):
 
 def usb_part_height():
     """How tall a carrier part under the plug may be: the plug's underside above the carrier's top, less a margin."""
-    return SOCKET_H + SM_T + USB_ABOVE_TOP - USB_PLUG_T / 2 - PART_MARGIN
+    return SOCKET_H + SPACER + SM_T + USB_ABOVE_TOP - USB_PLUG_T / 2 - PART_MARGIN
 
 
 def mechanical_checks():
@@ -197,6 +214,33 @@ def keepout(board):
     board.Add(z)
 
 
+def add_model(fp, path, offset=(0, 0, 0), rot=(0, 0, 0)):
+    """Give a footprint another 3D model (offset in mm, KiCad's model frame: y up)."""
+    if fp is None:
+        return
+    m = pcbnew.FP_3DMODEL()
+    m.m_Filename = path
+    m.m_Offset = pcbnew.VECTOR3D(*offset)
+    m.m_Rotation = pcbnew.VECTOR3D(*rot)
+    fp.Models().push_back(m)
+
+
+def library_models(fp):
+    """Point a library footprint's models at the pinned STEP files in hw/lib/third_party."""
+    for m in fp.Models():
+        name = m.m_Filename.replace('\\', '/').split('/')
+        if len(name) >= 2 and name[-2].endswith('.3dshapes'):
+            base = os.path.splitext(name[-1])[0] + '.step'
+            for src in ('kicad', 'gekkio'):
+                path = os.path.join(THIRD, 'third_party', src, name[-2], base)
+                if os.path.exists(path):
+                    m.m_Filename = path
+                    break
+            else:
+                if name[-2] == 'Gekkio_Connector.3dshapes':
+                    m.m_Filename = os.path.join(OWN_MODELS, os.path.splitext(name[-1])[0] + '_NOMINAL.step')
+
+
 def place(fps, ref, x, y, rot=0):
     fp = fps.get(ref)
     if fp is None:
@@ -218,6 +262,7 @@ def main(argv):
         fp = pcbnew.FootprintLoad(libs[lib], name)
         fp.SetReference(ref)
         fp.SetValue(value)
+        library_models(fp)
         board.Add(fp)
         fps[ref] = fp
     for name, nodes in nets:
@@ -236,34 +281,54 @@ def main(argv):
     # the right one (both positions NOMINAL), its outline drawn on Fab
     place(fps, 'J6', PANEL_X + 2.5, PANEL_Y + (PANEL_W - 13 * 2.54) / 2)
     place(fps, 'J7', PANEL_X + PANEL_L - 2.5, PANEL_Y + (PANEL_W - 3 * 2.54) / 2)
+    add_model(fps.get('J6'), os.path.join(OWN_MODELS, 'TouchPanel_2.8in_NOMINAL.step'), (0, 0, SOCKET_H))
     rect(board, PANEL_X, PANEL_Y, PANEL_X + PANEL_L, PANEL_Y + PANEL_W, pcbnew.F_Fab)
     text(board, 'TOUCH PANEL MODULE (NOMINAL 86 x 50)', PANEL_X + PANEL_L / 2, PANEL_Y + PANEL_W / 2,
          pcbnew.F_Fab, 1.5)
-    # the link breakouts along the bottom edge, ports facing out
+    # the link breakouts along the bottom edge, turned so their ports face out of it; their
+    # sockets turned with them (orientation -90: the breakout's +x is the board's +y)
     for k in (1, 2, 3):
-        bx = 10.0 + (k - 1) * (BRK_W + 4.0)
-        place(fps, 'J%d' % k, bx + BRK_HDR[0], BRK_Y + BRK_HDR[1])
-        place(fps, 'D%d' % k, bx + BRK_HDR[0] + 6.0, BRK_Y + BRK_HDR[1] + 4.0)
-        rect(board, bx, BRK_Y, bx + BRK_W, BRK_Y + BRK_H, pcbnew.F_Fab)
-        text(board, 'LINK PORT %d (GB-BRK-LINK-B)' % k, bx + BRK_W / 2, BRK_Y + BRK_H / 2, pcbnew.F_Fab, 1.0)
-        text(board, 'PORT', bx + BRK_PORT_X, BRK_Y + BRK_H - 2.0, pcbnew.F_Fab, 0.8)
-    # the Battle Chip connector (fit J4 or J5) with its pull-ups and decoupling, at the right
-    place(fps, 'J4', 111.0, 50.0)
-    place(fps, 'J5', 103.0, 50.0, 90)
-    for ref, (x, y) in (('R6', (104.0, 68.0)), ('R7', (104.0, 72.0)), ('R8', (104.0, 76.0)),
-                        ('C1', (110.0, 68.0)), ('C2', (110.0, 72.0))):
-        place(fps, ref, x, y)
+        bx = BRK_X0 + (k - 1) * (BRK_H + BRK_GAP)
+        hx, hy = bx + BRK_H - BRK_HDR[1], BRK_Y + BRK_HDR[0]
+        place(fps, 'J%d' % k, hx, hy, -90)
+        add_model(fps.get('J%d' % k), os.path.join(OWN_MODELS, 'GB-BRK-LINK-B_Plugged_NOMINAL.step'),
+                  (0, 0, SOCKET_H))
+        place(fps, 'D%d' % k, bx + 12.0, BRK_Y + 12.0)
+        rect(board, bx, BRK_Y, bx + BRK_H, BRK_Y + BRK_W, pcbnew.F_Fab)
+        text(board, 'LINK PORT %d (GB-BRK-LINK-B)' % k, bx + BRK_H / 2, BRK_Y + BRK_W / 2, pcbnew.F_Fab, 1.0)
+        text(board, 'PORT', bx + BRK_H - BRK_HDR[1] - (BRK_PORT[1] - BRK_HDR[1]), BOARD_H - 2.0, pcbnew.F_Fab, 0.8)
+    # the Battle Chip connector (fit J4 or J5) with its pull-ups and decoupling, in the strip
+    # right of the panel
+    place(fps, 'J4', 118.5, 10.0)
+    place(fps, 'J5', 118.5, 26.0, 90)
+    for ref, (x, y) in (('R6', (116.5, 44.0)), ('R7', (116.5, 48.0)), ('R8', (116.5, 52.0)),
+                        ('C1', (120.0, 44.0)), ('C2', (120.0, 48.0))):
+        place(fps, ref, x, y, 90)
     # the link's series resistors and pull-downs, and the panel's backlight FET, pull-ups and
     # bulk capacitor, in the strip between the USB plug's clear zone and the panel
     for ref, y in (('R1', 24.0), ('R2', 28.0), ('R3', 32.0), ('R4', 36.0), ('R5', 40.0),
                    ('Q1', 45.0), ('R9', 50.0), ('R10', 54.0), ('C3', 58.0)):
         place(fps, ref, 24.0, y, 90 if ref != 'Q1' else 0)
-    for ref, (x, y) in zip(('H1', 'H2', 'H3', 'H4'), ((112.5, 3.5), (3.5, BOARD_H - 3.5),
-                                                     (112.5, BOARD_H - 3.5), (3.5, 40.0))):
+    for ref, (x, y) in zip(('H1', 'H2', 'H3', 'H4'), ((BOARD_W - 3.5, 3.5), (3.5, BOARD_H - 3.5),
+                                                     (BOARD_W - 3.5, BOARD_H - 3.5), (3.5, 40.0))):
         place(fps, ref, x, y)
     text(board, 'DRAFT ON NOMINAL DIMENSIONS - NOT FOR FABRICATION', BOARD_W / 2, -3.0, pcbnew.Cmts_User, 1.5)
+    checks = mechanical_checks()
+    j1 = fps.get('J1')
+    if j1 is not None:
+        pads = {p.GetNumber(): p.GetPosition() for p in j1.Pads()}
+        d = pads['2'] - pads['1']
+        checks.append(("the breakout sockets run as the turned breakout's header (pin 2 at -x of pin 1)",
+                       pcbnew.ToMM(d.x) < -2.5 and abs(pcbnew.ToMM(d.y)) < 0.01, ''))
+    mouth = BRK_Y + BRK_PORT[0] + 6.5
+    last = BRK_X0 + 2 * (BRK_H + BRK_GAP) + BRK_H
+    checks.append(("the link ports' mouths past the bottom edge (%.1f > %.1f)" % (mouth, BOARD_H), mouth > BOARD_H, ''))
+    checks.append(('the breakouts clear the bottom mounting holes (%.1f .. %.1f within 7 .. %.1f)'
+                   % (BRK_X0, last, BOARD_W - 7.0), BRK_X0 >= 7.0 and last <= BOARD_W - 7.0, ''))
+    checks.append(('the breakouts below the panel (%.1f >= %.1f)' % (BRK_Y, PANEL_Y + PANEL_W),
+                   BRK_Y >= PANEL_Y + PANEL_W, ''))
     bad = 0
-    for what, ok, _ in mechanical_checks():
+    for what, ok, _ in checks:
         print('  %s  %s' % ('ok  ' if ok else 'FAIL', what))
         bad += not ok
     pcbnew.SaveBoard(out, board)
