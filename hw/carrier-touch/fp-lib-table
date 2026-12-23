@@ -1,0 +1,10 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "Gekkio_Connector")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/gekkio/Gekkio_Connector.pretty")(options "")(descr "gekkio, pinned in hw/parts/parts.json"))
+  (lib (name "Capacitor_SMD")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/kicad/Capacitor_SMD.pretty")(options "")(descr "kicad, pinned in hw/parts/parts.json"))
+  (lib (name "Connector_JST")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/kicad/Connector_JST.pretty")(options "")(descr "kicad, pinned in hw/parts/parts.json"))
+  (lib (name "Connector_PinSocket_2.54mm")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/kicad/Connector_PinSocket_2.54mm.pretty")(options "")(descr "kicad, pinned in hw/parts/parts.json"))
+  (lib (name "MountingHole")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/kicad/MountingHole.pretty")(options "")(descr "kicad, pinned in hw/parts/parts.json"))
+  (lib (name "Package_TO_SOT_SMD")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/kicad/Package_TO_SOT_SMD.pretty")(options "")(descr "kicad, pinned in hw/parts/parts.json"))
+  (lib (name "Resistor_SMD")(type "KiCad")(uri "${KIPRJMOD}/../lib/third_party/kicad/Resistor_SMD.pretty")(options "")(descr "kicad, pinned in hw/parts/parts.json"))
+)

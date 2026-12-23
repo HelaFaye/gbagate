@@ -1,0 +1,29 @@
+{
+  "command": "python3 -I test/test_carrier_netlist.py",
+  "mutants": [
+    {"name": "touch CS and IRQ swapped",
+     "file": "hw/carrier-touch/carrier_touch.py",
+     "old": "    mcu('TOUCH_CS', 'GPIO16')\n    mcu('TOUCH_IRQ', 'GPIO17')\n",
+     "new": "    mcu('TOUCH_CS', 'GPIO17')\n    mcu('TOUCH_IRQ', 'GPIO16')\n"},
+    {"name": "a port's SO and SI swapped (the cable's crossing undone)",
+     "file": "hw/carrier-touch/carrier_touch.py",
+     "old": "        b.connect('LINK_SO%d' % (k - 1), j, LINK_PIN['SI'])\n        b.connect('LINK_SO%d' % k, j, LINK_PIN['SO'])\n",
+     "new": "        b.connect('LINK_SO%d' % (k - 1), j, LINK_PIN['SO'])\n        b.connect('LINK_SO%d' % k, j, LINK_PIN['SI'])\n"},
+    {"name": "the panel's SDO on MISO",
+     "file": "hw/carrier-touch/carrier_touch.py",
+     "old": "                      ('T_DO', 'SPI_MISO'), ('T_IRQ', 'TOUCH_IRQ')):",
+     "new": "                      ('T_DO', 'SPI_MISO'), ('T_IRQ', 'TOUCH_IRQ'), ('SDO', 'SPI_MISO')):"},
+    {"name": "no pull-down on SI3",
+     "file": "hw/carrier-touch/carrier_touch.py",
+     "old": "    b.resistor('R5', '100k', 'LINK_SO3', 'GND', 'pull-down, SI3: an empty port 3 reads absent')\n",
+     "new": ""},
+    {"name": "the link ports' VDD on 3V3",
+     "file": "hw/carrier-touch/carrier_touch.py",
+     "old": "        b.connect('GND', j, LINK_PIN['GND'])\n",
+     "new": "        b.connect('GND', j, LINK_PIN['GND'])\n        b.connect('+3V3', j, LINK_PIN['VDD'])\n"},
+    {"name": "SC driven straight from the GPIO (no series resistor)",
+     "file": "hw/carrier-touch/carrier_touch.py",
+     "old": "    mcu('LINK_SC_MCU', 'GPIO4')\n",
+     "new": "    mcu('LINK_SC', 'GPIO4')\n"}
+  ]
+}
