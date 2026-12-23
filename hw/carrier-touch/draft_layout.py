@@ -105,7 +105,8 @@ def add_model(fp, path, offset=(0, 0, 0), rot=(0, 0, 0)):
 def library_models(fp):
     """Point a library footprint's models at the pinned STEP files in hw/lib/third_party, or at
     tools/hw_models.py's NOMINAL one where the library publishes none."""
-    for m in fp.Models():
+    models = [m for m in fp.Models()]          # copies: edit them, then put them back
+    for m in models:
         name = m.m_Filename.replace('\\', '/').split('/')
         if len(name) >= 2 and name[-2].endswith('.3dshapes'):
             base = os.path.splitext(name[-1])[0]
@@ -118,6 +119,9 @@ def library_models(fp):
                 own = os.path.join(OWN_MODELS, base + '_NOMINAL.step')
                 if os.path.exists(own):
                     m.m_Filename = own
+    fp.Models().clear()
+    for m in models:
+        fp.Models().push_back(m)
 
 
 def place(fps, ref, x, y, rot=0):
