@@ -53,9 +53,9 @@ def union(parts):
 # the board's schematic (same page, dated 2024-10-08); the holes as in two published footprints
 # that agree with both (MIT: github.com/9veedz/esp32s3supermini at 3fb5b0c, github.com/Olyveon/
 # esp32s3sminiTHT at 2830f65):
-#   - a black board 23.5 mm long (the end holes 1.59 mm from each end; the render's width reads
-#     17.85, taken as the listings' 18), the USB-C (16-pin) at least 2.1 mm past its end (the render
-#     is cropped there), its twelve rear pins in a row at its inner end and its four shell legs;
+#   - a black board 23.5 x 18 mm (the end holes 1.59 mm from each end; the render's width reads
+#     17.85; 23.5 x 18 the user's working figures until measured), the USB-C (16-pin) 1.4 mm past its
+#     end (the user's working figure; the render is cropped there), its twelve rear pins in a row at its inner end and its four shell legs;
 #   - the edge rows 15.24 mm apart, nine holes each at 2.54 mm: TX, RX, GPIO 1-7 on the left,
 #     5V, GND, 3V3, GPIO 13-8 on the right (from the top, USB up); each pin castellated: a hole, a
 #     half-hole in the edge, a gold pad between;
@@ -71,7 +71,7 @@ def union(parts):
 # Everything is in the footprints' frame (USB at -y, the TX row at -x) and moved to the model's:
 # origin at the 5V hole, the 5V row at x 0, the TX row at x 15.24, the antenna end at +y.
 SM = dict(
-    W=18.0, L=23.5, T=1.0, usb_over=2.1,              # PCB; the USB shell past its end (render: at least)
+    W=18.0, L=23.5, T=1.0, usb_over=1.4,              # PCB; the USB shell past its end (the user's figure)
     rows=(7.62, 15.24), pitch=2.54,
     drill=1.0, pad=(1.5, 1.6),                        # a pin's pad: width, from its hole to the edge
     inner=((5.4, 8.2), (5.5, 6.3), (5.5, 4.5), (5.5, 2.7), (5.6, 0.9), (5.6, -0.9), (5.6, -2.7), (5.6, -4.5),
@@ -80,7 +80,7 @@ SM = dict(
     inner_pad=1.2, batt=((1.7, -9.7), (-1.8, -9.7)), batt_pad=1.7,
     usb_slots=((4.75, -10.7), (-4.75, -10.7), (4.75, -6.5), (-4.75, -6.5)),
     spacer=2.5, pin_below=6.0, pin_above=1.5, pin=0.64,   # the male headers, when socketed
-    usb=(8.94, 11.75 - 5.47 + 2.1, 3.26),                 # USB-C: width (the standard's), length to its rear
+    usb=(8.94, 11.75 - 5.47 + 1.4, 3.26),                 # USB-C: width (the standard's), length to its rear
     #                                                       (render: 5.47 from the centre), height
     usb_pins=(-5.1, (3.15, 2.38, 1.69, 1.19, 0.70, 0.21, -0.29, -0.75, -1.26, -1.77, -2.44, -3.21)),
     chip=(-0.06, 3.65, 7.0, 0.9, 45.0),                   # ESP32-S3FH4R2 (QFN56): centre, side, height, turned
