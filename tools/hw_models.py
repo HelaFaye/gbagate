@@ -33,17 +33,19 @@ SM = dict(
 )
 
 
-def supermini():
+def supermini(spacer=None):
     """The module on its male headers, as it sits in the carrier's sockets: origin at the left
-    row's first hole (nearest USB), z = 0 at the headers' spacer bottom (the sockets' top)."""
-    s = SM
+    row's first hole (nearest USB), z = 0 at the headers' spacer bottom (the sockets' top).
+    spacer=0: soldered flat on the carrier, its pins through both boards."""
+    s = dict(SM, spacer=SM['spacer'] if spacer is None else spacer)
     x0 = -(s['W'] - s['row_dx']) / 2               # the PCB's left edge from pin 1
     y0 = -s['first']                                # its USB end
     zb = s['spacer']                                # the PCB's underside
     m = cq.Workplane('XY').box(s['W'], s['L'], s['T'], centered=False).translate((x0, y0, zb))
     for dx in (0.0, s['row_dx']):
-        m = m.union(cq.Workplane('XY').box(2.54, s['pitch'] * s['pins'], s['spacer'], centered=False)
-                    .translate((dx - 1.27, -1.27, 0)))
+        if s['spacer'] > 0:
+            m = m.union(cq.Workplane('XY').box(2.54, s['pitch'] * s['pins'], s['spacer'], centered=False)
+                        .translate((dx - 1.27, -1.27, 0)))
         for k in range(s['pins']):
             m = m.union(cq.Workplane('XY').box(s['pin'], s['pin'], s['pin_below'] + s['spacer'] + s['T'] + s['pin_above'])
                         .translate((dx, k * s['pitch'], (s['spacer'] + s['T'] + s['pin_above'] - s['pin_below']) / 2)))
@@ -64,7 +66,9 @@ PANEL = dict(
     lcd=(69.2, 50.0, 3.6), lcd_x=10.0, # the glass, frame and touch layer: length, width, height; from the header edge
     holes=3.0, hole_in=3.0,           # M3 corners (positions vary between sellers)
     hdr=14, sd=4, pitch=2.54, spacer=2.5, pin_below=6.0, hdr_in=2.5,
-    sd_slot=(14.5, 15.0, 2.0), sd_x=55.0,   # the micro SD slot under the PCB
+    sd_slot=(15.0, 14.5, 2.0), sd_x=71.0, sd_y=5.0,   # the micro SD slot under the PCB: along the length,
+    #                                 across, height; at the far end (the card enters there), 5 mm in from
+    #                                 one long edge (clear of the corner hole and the card header)
 )
 
 
@@ -95,9 +99,9 @@ def panel():
     m = m.union(header(p['hdr'], 0.0, 0.0))
     sd_span = p['pitch'] * (p['sd'] - 1)
     m = m.union(header(p['sd'], p['L'] - 2 * p['hdr_in'], y0 + (p['W'] + sd_span) / 2))
-    sw, sl, sh = p['sd_slot']
-    m = m.union(cq.Workplane('XY').box(sw, sl, sh, centered=False)
-                .translate((x0 + p['sd_x'], y0 + (p['W'] - sl) / 2, zb - sh)))
+    sl, sw, sh = p['sd_slot']
+    m = m.union(cq.Workplane('XY').box(sl, sw, sh, centered=False)
+                .translate((x0 + p['sd_x'], y0 + p['sd_y'], zb - sh)))
     return m
 
 
@@ -148,6 +152,7 @@ def breakout():
 MODELS = {
     'GB-BRK-LINK-B_Plugged_NOMINAL': breakout,
     'ESP32-S3_SuperMini_NOMINAL': supermini,
+    'ESP32-S3_SuperMini_Flat_NOMINAL': lambda: supermini(spacer=0.0),
     'TouchPanel_2.8in_NOMINAL': panel,
     'GameBoy_LinkPort_MGB_Horizontal_NOMINAL': link_port,
 }

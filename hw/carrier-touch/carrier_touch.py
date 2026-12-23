@@ -13,11 +13,11 @@ measured board (doc/CARRIER.md, "Measuring a Supermini") and does not exist yet.
 here depends on an unmeasured pin order; the PCB editor reports U1's footprint missing
 until it does.
 
-Sockets for the modules the carrier holds (link breakouts, the Battle Chip board, the
-panel) are numbered as the modules' own pins: the link breakout's 1x6 header is its
-socket's pins 1:1 (hw/lib/GB-BRK-LINK-B), named VDD SO SI SD SC GND from the board's side
-(Gekkio_Connector_Specialized's GameBoy_LinkPort): the board drives pin 2 (SO), the cable
-crosses it to the GBA's SI, the GBA's SO arrives on pin 3 (SI).
+The three GBA link sockets sit on the carrier itself (Gekkio_Connector:GameBoy_LinkPort_MGB_
+Horizontal, as GB-BRK-LINK-B uses), pins named VDD SO SI SD SC GND from the board's side
+(Gekkio_Connector_Specialized's GameBoy_LinkPort), the shell (SH) on ground: the board drives
+pin 2 (SO), the cable crosses it to the GBA's SI, the GBA's SO arrives on pin 3 (SI). Sockets
+for the modules (the Battle Chip board, the panel) are numbered as the modules' own pins.
 """
 import json
 import os
@@ -103,12 +103,13 @@ def build():
     b.resistor('R5', '100k', 'LINK_SO3', 'GND', 'pull-down, SI3: an empty port 3 reads absent')
     for k in (1, 2, 3):
         j, d = 'J%d' % k, 'D%d' % k
-        b.part(j, 'link port %d' % k, FP['link_port_socket'], 'GB-BRK-LINK-B breakout, port %d' % k)
+        b.part(j, 'link port %d' % k, FP['link_port_connector'], 'GBA link socket, port %d' % k)
         b.connect('LINK_SC', j, LINK_PIN['SC'])
         b.connect('LINK_SD', j, LINK_PIN['SD'])
         b.connect('LINK_SO%d' % (k - 1), j, LINK_PIN['SI'])
         b.connect('LINK_SO%d' % k, j, LINK_PIN['SO'])
         b.connect('GND', j, LINK_PIN['GND'])
+        b.connect('GND', j, 'SH')          # the socket's shell
         # VDD (pin 1) unconnected, as Nintendo's cables leave it
         b.part(d, 'SRV05-4', FP['port_tvs'], 'TVS array, port %d (optional)' % k, dnp=True)
         for io, net in (('IO1', 'LINK_SC'), ('IO2', 'LINK_SD'), ('IO3', 'LINK_SO%d' % (k - 1)),

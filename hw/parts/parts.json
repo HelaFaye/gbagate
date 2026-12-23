@@ -14,12 +14,12 @@
     }
   },
   "parts": [
-    {"id": "link_port_socket", "role": "a GBA link socket breakout (hw/lib/GB-BRK-LINK-B), up to three", "boards": ["touch", "knob"],
+    {"id": "link_port_socket", "role": "a GBA link socket breakout (hw/lib/GB-BRK-LINK-B), up to three (the knob carrier; the touch carrier has the sockets themselves)", "boards": ["knob"],
      "source": "kicad", "lib": "Connector_PinSocket_2.54mm", "name": "PinSocket_1x06_P2.54mm_Vertical",
      "expect": {"pads": 6, "pitch_mm": 2.54}, "status": "library"},
-    {"id": "link_port_connector", "role": "the GBA link socket itself, on the breakout (GB-BRK-LINK-B uses this footprint)", "boards": ["breakout"],
+    {"id": "link_port_connector", "role": "the GBA link socket itself: three on the touch carrier's bottom edge, and on GB-BRK-LINK-B", "boards": ["touch", "breakout"],
      "source": "gekkio", "lib": "Gekkio_Connector", "name": "GameBoy_LinkPort_MGB_Horizontal",
-     "model": null, "note": "no 3D model is published for it (Gekkio's library has none); one has to be drawn from a measured socket",
+     "model": null, "note": "no 3D model is published for it (Gekkio's library has none); tools/hw_models.py draws a NOMINAL envelope on its fab outline (hw/lib/gbagate) until a socket is measured",
      "expect": {"pads": 7}, "pads_note": "six contacts and the shell (SH, two pads), as on GB-BRK-LINK-B's own copy", "status": "library"},
     {"id": "battle_chip_header", "role": "Battle Chip board connector, 3V3 GND SDA SCL INT 5V", "boards": ["touch", "knob"],
      "source": "kicad", "lib": "Connector_PinSocket_2.54mm", "name": "PinSocket_1x06_P2.54mm_Vertical",
