@@ -194,8 +194,8 @@ def main(argv):
     # the Battle Chip connector (fit J4 or J5) with its pull-ups and decoupling, at the right
     place(fps, 'J4', 111.0, 50.0)
     place(fps, 'J5', 103.0, 50.0, 90)
-    for ref, (x, y) in (('R6', (104.0, 70.0)), ('R7', (104.0, 73.0)), ('R8', (104.0, 76.0)),
-                        ('C1', (110.0, 70.0)), ('C2', (110.0, 73.0))):
+    for ref, (x, y) in (('R6', (104.0, 68.0)), ('R7', (104.0, 72.0)), ('R8', (104.0, 76.0)),
+                        ('C1', (110.0, 68.0)), ('C2', (110.0, 72.0))):
         place(fps, ref, x, y)
     # the link's series resistors and pull-downs, and the panel's backlight FET, pull-ups and
     # bulk capacitor, in the strip between the USB plug's clear zone and the panel
