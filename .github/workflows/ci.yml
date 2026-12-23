@@ -220,6 +220,36 @@ jobs:
           idf.py -C hw-test/rmt_link -B build/rmt_link set-target esp32s3
           idf.py -C hw-test/rmt_link -B build/rmt_link build
 
+  antenna-sim:
+    # hw/sim/antenna_placement.py's regression checks (test/test_antenna_grid.py): the grid
+    # around the antenna the same in every placement (the defect that invalidated the
+    # first comparison, doc/CARRIER.md), and the measurement method on a half-wave dipole.
+    # A job of its own: it needs openEMS, built once at the pin in tools/build_openems.sh
+    # and cached; no placement is simulated to its end here.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: openEMS's build and run dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential cmake \
+            libhdf5-dev libtinyxml-dev libboost-all-dev zlib1g-dev python3-dev python3-venv \
+            python3-pip cython3 python3-numpy python3-h5py python3-setuptools-scm >/dev/null
+      - name: cache openEMS
+        id: openems-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+        with:
+          path: ~/opt/openEMS
+          key: openems-ubuntu-24.04-${{ hashFiles('tools/build_openems.sh') }}
+      - name: build openEMS (at tools/build_openems.sh's pin)
+        if: steps.openems-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 45
+        run: tools/build_openems.sh "$HOME/opt/openEMS" "$RUNNER_TEMP/openems-src"
+      - name: the antenna simulation's grid and method
+        run: OPENEMS_PYTHON="$HOME/opt/openEMS/venv/bin/python" python3 -I test/test_antenna_grid.py
+
   mmo-crowd:
     # The shared overworld's server under a crowd (doc/MMO.md, "A crowd on
     # the maps"): N from 60 to 8,000 players on a made-up grid of maps (no

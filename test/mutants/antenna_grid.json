@@ -1,0 +1,17 @@
+{
+  "command": "python3 -I test/test_antenna_grid.py",
+  "mutants": [
+    {"name": "no fixed fine grid around the antenna (the grid of 22 December's invalid run)",
+     "file": "hw/sim/antenna_placement.py",
+     "old": "    mesh.AddLine('x', np.arange(-MOD_W / 2 - pad, MOD_W / 2 + pad + fine / 2, fine))\n    mesh.AddLine('y', np.arange(GND_END - pad, MOD_L + pad + fine / 2, fine))\n    mesh.AddLine('z', np.arange(Z_MOD - pad, Z_TOP + pad + fine / 2, fine))\n",
+     "new": "    mesh.AddLine('x', np.arange(-MOD_W / 2, MOD_W / 2 + fine, fine))\n    mesh.AddLine('y', np.arange(GND_END - 1.0, MOD_L + fine, fine))\n"},
+    {"name": "no fine grid in z (above and below the antenna)",
+     "file": "hw/sim/antenna_placement.py",
+     "old": "    mesh.AddLine('z', np.arange(Z_MOD - pad, Z_TOP + pad + fine / 2, fine))\n",
+     "new": ""},
+    {"name": "the fine grid's box too small to reach the antenna's surroundings",
+     "file": "hw/sim/antenna_placement.py",
+     "old": "    pad = 4.0\n",
+     "new": "    pad = 0.5\n"}
+  ]
+}
