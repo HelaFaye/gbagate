@@ -19,7 +19,7 @@
      "expect": {"pads": 6, "pitch_mm": 2.54}, "status": "library"},
     {"id": "link_port_connector", "role": "the GBA link socket itself: three on the touch carrier's bottom edge, and on GB-BRK-LINK-B", "boards": ["touch", "breakout"],
      "source": "gekkio", "lib": "Gekkio_Connector", "name": "GameBoy_LinkPort_MGB_Horizontal",
-     "model": null, "note": "no 3D model is published for it (Gekkio's library has none); tools/hw_models.py draws a NOMINAL envelope on its fab outline (hw/lib/gbagate) until a socket is measured",
+     "model": null, "note": "no 3D model is published for it (searched 23 December 2026: doc/CARRIER.md, Measuring a GBA link socket); tools/hw_models.py draws one (hw/lib/gbagate): the body on Gekkio's fab outline, the mouth and tongue from Andrew May's 2001 drawing (gb-archive/reinerziegler GBA/GBAlinkport.pdf), its height and depth estimated until a socket is measured",
      "expect": {"pads": 7}, "pads_note": "six contacts and the shell (SH, two pads), as on GB-BRK-LINK-B's own copy", "status": "library"},
     {"id": "battle_chip_header", "role": "Battle Chip board connector, 3V3 GND SDA SCL INT 5V", "boards": ["touch", "knob"],
      "source": "kicad", "lib": "Connector_PinSocket_2.54mm", "name": "PinSocket_1x06_P2.54mm_Vertical",

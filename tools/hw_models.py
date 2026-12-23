@@ -119,19 +119,40 @@ def panel():
 
 
 # ---- the MGB link socket (Gekkio_Connector:GameBoy_LinkPort_MGB_Horizontal) ----------
-LINK = dict(x=(-1.6, 6.5), y=(-3.1, 7.1), h=6.5, mouth=(5.5, 8.0, 4.0), pin_below=3.0)
+# The body on the footprint's fab outline (Gekkio: x -1.6..6.5, y -3.1..7.1, the mouth at +x).
+# The mouth from Andrew May's "GBA link port" (2001; Reiner Ziegler's archive,
+# github.com/gb-archive/reinerziegler, GBA/GBAlinkport.pdf, "Dimensions"): an opening 9 mm wide
+# and 5 mm tall with chamfered corners and a 3 mm key notch in one long side, a tongue 6 mm
+# wide and 1.5 mm thick across its middle carrying the contacts (P5 P3 P1 on one face, P6 P4
+# P2 on the other). The chamfers (1.5 mm) and the notch's depth (1.0 mm) are read off the
+# drawing's grid; the body's height, the mouth's depth, which side the notch is on and how far
+# in the tongue starts are not given: ESTIMATED until a socket is measured.
+LINK = dict(x=(-1.6, 6.5), y=(-3.1, 7.1), pin_below=3.0,
+            mouth_w=9.0, mouth_h=5.0, chamfer=1.5, notch_w=3.0, notch_h=1.0,   # Andrew May's drawing
+            tongue_w=6.0, tongue_t=1.5,                                         # Andrew May's drawing
+            wall=0.6, mouth_depth=6.0, tongue_in=1.0)                           # ESTIMATED
 
 
 def link_port():
-    """An envelope on the footprint's fab outline (x -1.6..6.5, y -3.1..7.1 in the footprint,
-    y down), its mouth at +x; height nominal. Origin at pad 1."""
+    """The socket, its mouth and tongue as drawn (see above); origin at pad 1, z = 0 on the PCB."""
     l = LINK
     x0, x1 = l['x']
-    # footprint y down -> model y up
-    ya, yb = -l['y'][1], -l['y'][0]
-    m = cq.Workplane('XY').box(x1 - x0, yb - ya, l['h'], centered=False).translate((x0, ya, 0))
-    mw, md, mh = l['mouth']
-    m = m.cut(cq.Workplane('XY').box(md, mw, mh).translate((x1, (ya + yb) / 2, l['h'] / 2)))
+    ya, yb = -l['y'][1], -l['y'][0]                 # footprint y down -> model y up
+    yc = (ya + yb) / 2
+    h = l['mouth_h'] + 2 * l['wall'] + l['notch_h']
+    zc = l['wall'] + l['mouth_h'] / 2               # the mouth's centre above the PCB
+    m = cq.Workplane('XY').box(x1 - x0, yb - ya, h, centered=False).translate((x0, ya, 0))
+    w, t, c = l['mouth_w'] / 2, l['mouth_h'] / 2, l['chamfer']
+    nw, nh = l['notch_w'] / 2, l['notch_h']
+    # the opening in the YZ plane (y across, z up), the notch on the side away from the PCB
+    pts = [(-w + c, -t), (w - c, -t), (w, -t + c), (w, t - c), (w - c, t), (nw, t), (nw, t + nh),
+           (-nw, t + nh), (-nw, t), (-w + c, t), (-w, t - c), (-w, -t + c)]
+    mouth = (cq.Workplane('YZ').polyline(pts).close().extrude(l['mouth_depth'])
+             .translate((x1 - l['mouth_depth'], yc, zc)))
+    m = m.cut(mouth)
+    tongue = cq.Workplane('XY').box(l['mouth_depth'] - l['tongue_in'], l['tongue_w'], l['tongue_t'], centered=False) \
+        .translate((x1 - l['mouth_depth'], yc - l['tongue_w'] / 2, zc - l['tongue_t'] / 2))
+    m = m.union(tongue)
     for px, py in ((0, 0), (2, 0), (0, 2), (2, 2), (0, 4), (2, 4)):
         m = m.union(cq.Workplane('XY').box(0.6, 0.6, l['pin_below']).translate((px, -py, -l['pin_below'] / 2)))
     return m
