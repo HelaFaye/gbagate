@@ -338,8 +338,15 @@ no model), Printables, MakerWorld and Thingiverse (cases and adapters, no
 socket), GrabCAD (searched by the user: none). GB-Link's adapter (GB-Link USB
 V2) has a standard GBA/GBC link socket, but only its firmware, web client and
 launcher are published (github.com/GB-Link): no hardware files, so no model;
-its maker sells the same kind of socket loose, on a breakout (Tindie, vaguilar). `tools/hw_models.py` draws a NOMINAL envelope on the footprint's fab
-outline until one is measured. With calipers, on a socket you have (loose, or on
+its maker sells the same kind of socket loose, on a breakout (Tindie, vaguilar).
+
+`tools/hw_models.py` draws one: the body on the footprint's fab outline; the
+mouth from the one drawing found, Andrew May's "GBA link port" (2001, in Reiner
+Ziegler's archive: `github.com/gb-archive/reinerziegler`, `GBA/GBAlinkport.pdf`),
+an opening 9 x 5 mm with chamfered corners and a 3 mm key notch, and a
+6 x 1.5 mm tongue across its middle carrying the contacts. The body's height
+(7.2 mm here), the mouth's depth, the notch's side and the tongue's setback are
+estimated; the list below settles them. With calipers, on a socket you have (loose, or on
 a GB-BRK-LINK-B), pins down, mouth facing you, from pad 1:
 
 - [ ] Body width (across the mouth), depth (front face to back) and height
