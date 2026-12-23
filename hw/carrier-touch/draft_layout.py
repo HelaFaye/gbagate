@@ -106,6 +106,7 @@ def library_models(fp):
     """Point a library footprint's models at the pinned STEP files in hw/lib/third_party, or at
     tools/hw_models.py's NOMINAL one where the library publishes none."""
     models = [m for m in fp.Models()]          # copies: edit them, then put them back
+    extra = []
     for m in models:
         name = m.m_Filename.replace('\\', '/').split('/')
         if len(name) >= 2 and name[-2].endswith('.3dshapes'):
@@ -117,10 +118,18 @@ def library_models(fp):
                     break
             else:
                 own = os.path.join(OWN_MODELS, base + '_NOMINAL.step')
+                parts = sorted(f for f in os.listdir(OWN_MODELS) if f.startswith(base + '_NOMINAL_'))
                 if os.path.exists(own):
                     m.m_Filename = own
+                elif parts:                             # a model in coloured parts, one file each
+                    m.m_Filename = os.path.join(OWN_MODELS, parts[0])
+                    for f in parts[1:]:
+                        e = pcbnew.FP_3DMODEL()
+                        e.m_Filename = os.path.join(OWN_MODELS, f)
+                        e.m_Offset, e.m_Rotation, e.m_Scale = m.m_Offset, m.m_Rotation, m.m_Scale
+                        extra.append(e)
     fp.Models().clear()
-    for m in models:
+    for m in models + extra:
         fp.Models().push_back(m)
 
 

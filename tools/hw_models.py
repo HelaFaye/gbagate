@@ -119,42 +119,131 @@ def panel():
 
 
 # ---- the MGB link socket (Gekkio_Connector:GameBoy_LinkPort_MGB_Horizontal) ----------
-# The body on the footprint's fab outline (Gekkio: x -1.6..6.5, y -3.1..7.1, the mouth at +x).
+# The body on the footprint's fab outline (Gekkio: x -1.6..6.5, y -3.1..7.1, the mouth at +x;
+# the shell's legs through its SH pads at x 1.6, y -2.5 and 6.5).
 # The mouth from Andrew May's "GBA link port" (2001; Reiner Ziegler's archive,
 # github.com/gb-archive/reinerziegler, GBA/GBAlinkport.pdf, "Dimensions"): an opening 9 mm wide
-# and 5 mm tall with chamfered corners and a 3 mm key notch in one long side, a tongue 6 mm
-# wide and 1.5 mm thick across its middle carrying the contacts (P5 P3 P1 on one face, P6 P4
-# P2 on the other). The chamfers (1.5 mm) and the notch's depth (1.0 mm) are read off the
-# drawing's grid; the body's height, the mouth's depth, which side the notch is on and how far
-# in the tongue starts are not given: ESTIMATED until a socket is measured.
+# and 5 mm tall, a 3 mm key notch in one long side, a tongue 6 mm wide and 1.5 mm thick across
+# its middle carrying the contacts (P5 P3 P1 on one face, P6 P4 P2 on the other).
+# The rest from sellers' photos of replacement sockets (shared by the user, 23 December 2026):
+# a sheet-metal shell over a black plastic body, with a raised ridge along the middle of its
+# top (the key notch, on the side away from the board); the opening's corners chamfered on that
+# side and square on the board side; a latch window in each side wall near the front; the tongue
+# set back a little from the shell's edge; two shell legs down the sides; six pins in two rows
+# of three. The chamfers (1.5 mm) and notch depth (1.0 mm) are read off the drawing's grid; the
+# body's height (7.2 mm, about 0.7 of its width in the photos), the mouth's depth, the tongue's
+# setback and the windows' size are ESTIMATED until a socket is measured.
 LINK = dict(x=(-1.6, 6.5), y=(-3.1, 7.1), pin_below=3.0,
             mouth_w=9.0, mouth_h=5.0, chamfer=1.5, notch_w=3.0, notch_h=1.0,   # Andrew May's drawing
             tongue_w=6.0, tongue_t=1.5,                                         # Andrew May's drawing
-            wall=0.6, mouth_depth=6.0, tongue_in=1.0)                           # ESTIMATED
+            shell=0.3, wall=0.6, mouth_depth=6.0, tongue_in=1.0,                # ESTIMATED
+            window=(2.0, 2.0, 1.2), legs=((1.6, -2.5), (1.6, 6.5)), leg=(1.6, 0.4, 3.0))
+LINK_COLOURS = {'shell': (0.78, 0.78, 0.80), 'body': (0.08, 0.08, 0.08), 'gold': (0.85, 0.66, 0.20)}
 
 
-def link_port():
-    """The socket, its mouth and tongue as drawn (see above); origin at pad 1, z = 0 on the PCB."""
+def link_port_parts():
+    """The socket as {part: solid}: its shell, its plastic body and tongue, its gold contacts and
+    pins. Origin at pad 1, z = 0 on the PCB, the mouth at +x."""
     l = LINK
     x0, x1 = l['x']
     ya, yb = -l['y'][1], -l['y'][0]                 # footprint y down -> model y up
     yc = (ya + yb) / 2
-    h = l['mouth_h'] + 2 * l['wall'] + l['notch_h']
+    sh = l['shell']
+    h0 = l['mouth_h'] + 2 * l['wall']               # the shell's height but for its ridge
     zc = l['wall'] + l['mouth_h'] / 2               # the mouth's centre above the PCB
-    m = cq.Workplane('XY').box(x1 - x0, yb - ya, h, centered=False).translate((x0, ya, 0))
     w, t, c = l['mouth_w'] / 2, l['mouth_h'] / 2, l['chamfer']
     nw, nh = l['notch_w'] / 2, l['notch_h']
-    # the opening in the YZ plane (y across, z up), the notch on the side away from the PCB
-    pts = [(-w + c, -t), (w - c, -t), (w, -t + c), (w, t - c), (w - c, t), (nw, t), (nw, t + nh),
-           (-nw, t + nh), (-nw, t), (-w + c, t), (-w, t - c), (-w, -t + c)]
-    mouth = (cq.Workplane('YZ').polyline(pts).close().extrude(l['mouth_depth'])
-             .translate((x1 - l['mouth_depth'], yc, zc)))
-    m = m.cut(mouth)
-    tongue = cq.Workplane('XY').box(l['mouth_depth'] - l['tongue_in'], l['tongue_w'], l['tongue_t'], centered=False) \
-        .translate((x1 - l['mouth_depth'], yc - l['tongue_w'] / 2, zc - l['tongue_t'] / 2))
-    m = m.union(tongue)
+    # the opening (y across, z up): square on the board side, chamfered on the far side with the
+    # notch in its middle
+    pts = [(-w, -t), (w, -t), (w, t - c), (w - c, t), (nw, t), (nw, t + nh), (-nw, t + nh), (-nw, t),
+           (-w + c, t), (-w, t - c)]
+
+    def opening(depth, grow=0.0):
+        g = [(y + (grow if y > 0 else -grow), z + (grow if z > 0 else -grow)) for y, z in pts]
+        return cq.Workplane('YZ').polyline(g).close().extrude(depth).translate((x1 - depth, yc, zc))
+    outer = cq.Workplane('XY').box(x1 - x0, yb - ya, h0, centered=False).translate((x0, ya, 0))
+    ridge = cq.Workplane('XY').box(x1 - x0, l['notch_w'] + 2 * sh, nh, centered=False) \
+        .translate((x0, yc - l['notch_w'] / 2 - sh, h0))
+    solid = outer.union(ridge)
+    # the shell: the outer form less a skin-deep inside, open at the front and below
+    inner = cq.Workplane('XY').box(x1 - x0 - sh, yb - ya - 2 * sh, h0 - sh, centered=False) \
+        .translate((x0 + sh, ya + sh, 0)).union(
+        cq.Workplane('XY').box(x1 - x0 - sh, l['notch_w'], nh + h0 - sh, centered=False)
+        .translate((x0 + sh, yc - l['notch_w'] / 2, 0)))
+    shell = solid.cut(inner).cut(opening(x1 - x0 + 1))
+    ww, wh, wf = l['window']
+    for y in (ya - 0.1, yb - sh - 0.1):
+        shell = shell.cut(cq.Workplane('XY').box(ww, sh + 0.2, wh, centered=False)
+                          .translate((x1 - wf - ww, y, zc - wh / 2)))
+    lw, lt, ll = l['leg']
+    for lx, ly in l['legs']:
+        y = -ly
+        shell = shell.union(cq.Workplane('XY').box(lw, lt, ll + 0.5, centered=False)
+                            .translate((lx - lw / 2, y - lt / 2, -ll)))
+    # the plastic: filling the shell behind the mouth, and the tongue
+    body = inner.cut(opening(l['mouth_depth'], 0.0)).intersect(
+        cq.Workplane('XY').box(x1 - x0, yb - ya, h0 + nh, centered=False).translate((x0, ya, 0)))
+    body = body.union(cq.Workplane('XY').box(l['mouth_depth'] - l['tongue_in'], l['tongue_w'], l['tongue_t'],
+                                             centered=False)
+                      .translate((x1 - l['mouth_depth'], yc - l['tongue_w'] / 2, zc - l['tongue_t'] / 2)))
+    # the contacts: three on each face of the tongue; the pins below
+    gold = None
+    clen = l['mouth_depth'] - l['tongue_in'] - 0.6
+    for k in (-1, 0, 1):
+        for face in (1, -1):
+            strip = cq.Workplane('XY').box(clen, 1.0, 0.08).translate(
+                (x1 - l['tongue_in'] - 0.3 - clen / 2, yc + 2.0 * k, zc + face * (l['tongue_t'] / 2 + 0.04)))
+            gold = strip if gold is None else gold.union(strip)
     for px, py in ((0, 0), (2, 0), (0, 2), (2, 2), (0, 4), (2, 4)):
-        m = m.union(cq.Workplane('XY').box(0.6, 0.6, l['pin_below']).translate((px, -py, -l['pin_below'] / 2)))
+        gold = gold.union(cq.Workplane('XY').box(0.6, 0.6, l['pin_below'] + 1.0).translate(
+            (px, -py, (1.0 - l['pin_below']) / 2)))
+    return {'shell': shell, 'body': body, 'gold': gold}
+
+
+class Coloured:
+    """A part with one colour, written as a STEP with OpenCASCADE's document writer. A file holds
+    one coloured part: with several, both CadQuery's assembly export and this writer listed the
+    colours in an order that changed from run to run, so the files did not repeat; a footprint
+    takes the parts as separate models."""
+    def __init__(self, parts):
+        self.parts = parts                          # [(name, cq.Workplane, (r, g, b))]: one
+
+    def bbox(self):
+        return cq.Compound.makeCompound([w.val() for _, w, _ in self.parts]).BoundingBox()
+
+    def write(self, path):
+        from OCP.TDocStd import TDocStd_Document
+        from OCP.TCollection import TCollection_ExtendedString, TCollection_AsciiString
+        from OCP.XCAFDoc import XCAFDoc_DocumentTool, XCAFDoc_ColorSurf
+        from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
+        from OCP.STEPCAFControl import STEPCAFControl_Writer
+        from OCP.STEPControl import STEPControl_AsIs
+        from OCP.TDataStd import TDataStd_Name
+        doc = TDocStd_Document(TCollection_ExtendedString('XmlOcaf'))
+        shapes = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
+        colours = XCAFDoc_DocumentTool.ColorTool_s(doc.Main())
+        for name, w, (r, g, b) in self.parts:
+            label = shapes.AddShape(w.val().wrapped, False)
+            TDataStd_Name.Set_s(label, TCollection_ExtendedString(name))
+            colours.SetColor(label, Quantity_Color(r, g, b, Quantity_TOC_RGB), XCAFDoc_ColorSurf)
+        writer = STEPCAFControl_Writer()
+        writer.SetColorMode(True)
+        writer.SetNameMode(True)
+        writer.Transfer(doc, STEPControl_AsIs)
+        writer.Write(path)
+
+
+def link_port_part(name):
+    """One of the socket's parts, coloured, as its own file."""
+    return lambda: Coloured([(name, link_port_parts()[name], LINK_COLOURS[name])])
+
+
+def link_port_solid():
+    """The socket as one solid (for models that include it)."""
+    parts = list(link_port_parts().values())
+    m = parts[0]
+    for p in parts[1:]:
+        m = m.union(p)
     return m
 
 
@@ -179,7 +268,7 @@ def breakout():
         m = m.union(cq.Workplane('XY').box(0.64, 0.64, b['pin_below'] + b['spacer'] + b['T'] + 1.0)
                     .translate((0, -k * 2.54, (b['spacer'] + b['T'] + 1.0 - b['pin_below']) / 2)))
     px, py = b['port']
-    m = m.union(link_port().translate((px - hx, hy - py, zb + b['T'])))
+    m = m.union(link_port_solid().translate((px - hx, hy - py, zb + b['T'])))
     return m
 
 
@@ -188,7 +277,9 @@ MODELS = {
     'ESP32-S3_SuperMini_NOMINAL': supermini,
     'ESP32-S3_SuperMini_Flat_NOMINAL': lambda: supermini(spacer=0.0),
     'TouchPanel_2.8in_NOMINAL': panel,
-    'GameBoy_LinkPort_MGB_Horizontal_NOMINAL': link_port,
+    'GameBoy_LinkPort_MGB_Horizontal_NOMINAL_shell': link_port_part('shell'),
+    'GameBoy_LinkPort_MGB_Horizontal_NOMINAL_body': link_port_part('body'),
+    'GameBoy_LinkPort_MGB_Horizontal_NOMINAL_gold': link_port_part('gold'),
 }
 
 
@@ -198,11 +289,15 @@ def main(argv):
     for name, make in MODELS.items():
         path = os.path.join(out, name + '.step')
         shape = make()
-        cq.exporters.export(shape, path)
+        if isinstance(shape, Coloured):            # coloured parts: KiCad shows the colours
+            shape.write(path)
+            bb = shape.bbox()
+        else:
+            cq.exporters.export(shape, path)
+            bb = shape.val().BoundingBox()
         text = open(path).read()
         text = re.sub(r"(FILE_NAME\('[^']*',)'[^']*'", r"\1'2026-12-23T00:00:00'", text, count=1)
         open(path, 'w').write(text)
-        bb = shape.val().BoundingBox()
         print('%s.step: %.2f x %.2f x %.2f mm (z %.2f..%.2f)' % (name, bb.xlen, bb.ylen, bb.zlen, bb.zmin, bb.zmax))
     return 0
 
