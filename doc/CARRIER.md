@@ -493,11 +493,17 @@ the bottom.
   screen.
 
 The 3D models (`tools/hw_models.py`, `hw/lib/gbagate/README.md`) are in colour,
-one file per colour. The Supermini's follows two published KiCad footprints of the
-HW-747 (MIT: 9veedz/esp32s3supermini, Olyveon/esp32s3sminiTHT), which agree on
-its edge rows (15.24 mm apart, centred) and give it 23.5 x 18 mm with the USB-C
-1.2 mm past its end, its underside holes and battery pads; the draft takes that
-length. The parts on its top are placed nominally until it is measured.
+one file per colour. The Supermini's follows photos of the user's own HW-747
+(top and bottom, 23 December 2026, read to about 0.2 mm from the pin pitch) and
+two published KiCad footprints that agree with them on the edge rows (MIT:
+9veedz/esp32s3supermini, Olyveon/esp32s3sminiTHT): a black board about
+22.6 x 18 mm, castellated edge rows (a hole and a half-hole per pin), the
+USB-C about 1.4 mm past its end, the ESP32-S3 turned 45 degrees, BOOT and RESET
+either side of the crystal below the USB-C, the WS2812 by GPIO 10, and the red
+ceramic antenna, about 6.6 x 1.7 mm, at the far end **off-centre towards the TX
+row** (the antenna simulations centre their stand-in on the module: a case to
+rerun once the board is measured). Underneath, the inner GPIOs are solid pads,
+not holes, and B+/B- square pads.
 
 The script's own checks pass (the mouths and headers on their edges and rows,
 the holes, sockets and Supermini clear of each other, nothing else in the

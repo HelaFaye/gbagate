@@ -24,7 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'hw', 'lib', 'gbagate', 'gbagate.3dshapes')
 
 # Colours, one file each (see Coloured)
-C = dict(pcb_blue=(0.10, 0.22, 0.52), pcb_red=(0.70, 0.10, 0.10), pcb_green=(0.08, 0.40, 0.18),
+C = dict(pcb_blue=(0.10, 0.22, 0.52), pcb_black=(0.06, 0.06, 0.07), red=(0.80, 0.12, 0.10), pcb_red=(0.70, 0.10, 0.10), pcb_green=(0.08, 0.40, 0.18),
          black=(0.08, 0.08, 0.08), metal=(0.74, 0.74, 0.77), gold=(0.85, 0.66, 0.20),
          white=(0.92, 0.92, 0.90), tan=(0.72, 0.60, 0.42), glass=(0.03, 0.03, 0.05))
 
@@ -45,45 +45,56 @@ def union(parts):
 
 
 # ---- ESP32-S3 SuperMini, HW-747 (parts.json esp32s3_supermini) -------------------------
-# The holes from two published KiCad footprints that agree on the edge rows (MIT:
-# github.com/9veedz/esp32s3supermini at 3fb5b0c, github.com/Olyveon/esp32s3sminiTHT at 2830f65):
-# rows 15.24 mm apart, nine holes each at 2.54 mm centred on the board (TX, RX, GPIO 1-7 on one;
-# 5V, GND, 3V3, GPIO 13-8 on the other); 9veedz's outline 18 x 23.5 mm with the USB-C shell 1.2 mm
-# past its end (another unit measured 23.67 x 18.50); 9veedz's twenty underside holes in three
-# columns at about 1.8 mm, approximate (placed by hand: x varies 5.4-5.6), and the B+/B- battery
-# pads near the USB end. The parts on top (USB-C, ESP32-S3FH4R2, crystal, regulator, LEDs, BOOT
-# and RESET buttons, ceramic antenna) at NOMINAL places and sizes; the board's colour as in
-# listings. Everything here is in the footprints' frame (USB at -y, antenna at +y) and moved to
-# the model's: origin at the 5V hole, the 5V row at x 0, the TX row at x 15.24, the antenna at +y.
+# From photos of the user's own board (top and bottom, 23 December 2026; read at 32 px/mm from
+# the 2.54 mm pitch, so to about 0.2 mm) and two published KiCad footprints that agree with them
+# on the edge rows (MIT: github.com/9veedz/esp32s3supermini at 3fb5b0c, github.com/Olyveon/
+# esp32s3sminiTHT at 2830f65):
+#   - a black board 22.52 x 18 mm (the photo: about 22.6 long), the USB-C about 1.4 mm past its end
+#     (its four legs through oval slots near that end);
+#   - the edge rows 15.24 mm apart, nine holes each at 2.54 mm centred on the board: TX, RX,
+#     GPIO 1-7 on the left, 5V, GND, 3V3, GPIO 13-8 on the right (seen from the top, USB up); each
+#     pin castellated: a hole, a half-hole in the edge, a gold pad between;
+#   - on the underside the twenty inner GPIOs are solid pads in three columns (9veedz's places,
+#     approximate) and B+/B- are square pads near the USB end;
+#   - on top: BOOT and RESET buttons either side below the USB-C, the 40 MHz crystal between them,
+#     two SOT-23 parts below, the ESP32-S3 turned 45 degrees in the middle, the WS2812 by GPIO 10,
+#     the red ceramic antenna (silver ends) at the far end off-centre towards the TX row, a round
+#     pad by GPIO 8, small passives (a few, not every one).
+# Places read off the photo; heights typical of the parts. Everything is in the footprints' frame
+# (USB at -y, the TX row at -x) and moved to the model's: origin at the 5V hole, the 5V row at
+# x 0, the TX row at x 15.24, the antenna end at +y.
 SM = dict(
-    W=18.0, L=23.5, T=1.0, usb_over=1.2,              # PCB; the USB shell past its end (9veedz)
-    rows=(7.62, 15.24), pitch=2.54, first=-10.16,      # footprint x of the 5V row; the first hole's y
-    drill=1.0, pad=1.6,
+    W=18.0, L=22.52, T=1.0, usb_over=1.4,             # PCB; the USB shell past its end (photo)
+    rows=(7.62, 15.24), pitch=2.54,
+    drill=1.0, pad=(1.5, 1.6),                        # a pin's pad: width, from its hole to the edge
     inner=((5.4, 8.2), (5.5, 6.3), (5.5, 4.5), (5.5, 2.7), (5.6, 0.9), (5.6, -0.9), (5.6, -2.7), (5.6, -4.5),
            (3.0, 0.9), (3.0, -0.9), (3.0, -2.7), (3.0, -4.6),
            (-5.8, 8.1), (-5.8, 6.3), (-5.7, 4.5), (-5.7, 2.7), (-5.75, 0.9), (-5.65, -0.9), (-5.65, -2.7), (-5.7, -4.4)),
-    batt=((1.7, -9.8), (-1.8, -9.8)), batt_drill=1.5,
-    spacer=2.5, pin_below=6.0, pin_above=1.5, pin=0.64,   # the male headers soldered to it
-    usb=(8.94, 7.35, 3.26),                               # USB-C receptacle: width, length, height
-    # NOMINAL: (footprint x, y, size x, size y, height, colour)
-    parts=[(0.0, 1.3, 7.0, 7.0, 0.9, 'black'),          # ESP32-S3FH4R2, QFN56
-           (0.0, 10.2, 5.0, 2.0, 1.2, 'white'),         # ceramic chip antenna
-           (3.6, -3.4, 3.2, 2.5, 0.8, 'metal'),         # 40 MHz crystal
-           (-3.8, -3.4, 1.6, 2.9, 1.1, 'black'),        # 3.3 V regulator, SOT-23-5
-           (0.0, 7.2, 2.0, 2.0, 0.84, 'white'),         # WS2812 RGB LED (GPIO 48)
-           (-4.0, -6.3, 0.8, 1.6, 0.5, 'white'),        # power LED
-           (-4.0, 7.2, 3.0, 2.0, 1.4, 'black'),         # BOOT button
-           (4.0, 7.2, 3.0, 2.0, 1.4, 'black'),          # RESET button
-           (2.5, 5.0, 1.0, 0.5, 0.35, 'tan'), (-2.5, 5.0, 1.0, 0.5, 0.35, 'tan'),
-           (4.6, 2.0, 0.5, 1.0, 0.35, 'tan'), (-4.6, 2.0, 0.5, 1.0, 0.35, 'tan'),
-           (4.6, -0.5, 0.5, 1.0, 0.35, 'tan'), (-4.6, -0.5, 0.5, 1.0, 0.35, 'tan'),
-           (1.8, -5.6, 1.0, 0.5, 0.35, 'tan'), (-1.8, -5.6, 1.0, 0.5, 0.35, 'tan')],
+    inner_pad=1.2, batt=((1.7, -9.7), (-1.8, -9.7)), batt_pad=1.7,
+    usb_slots=((4.4, -10.4), (-4.4, -10.4), (4.4, -6.5), (-4.4, -6.5)),
+    spacer=2.5, pin_below=6.0, pin_above=1.5, pin=0.64,   # the male headers, when socketed
+    usb=(8.94, 7.6, 3.26),                                # USB-C receptacle: width, length, height
+    chip=(-0.6, 2.4, 7.0, 0.9, 45.0),                     # ESP32-S3FH4R2: centre, side, height, turned
+    antenna=(-3.3, 9.9, 6.6, 1.7, 1.0, 1.0),              # centre, length, width, height, silver ends
+    # (footprint x, y, size x, size y, height, colour)
+    parts=[(-5.25, -4.3, 2.9, 2.0, 1.5, 'black'),        # BOOT
+           (4.0, -4.3, 2.9, 2.0, 1.5, 'black'),         # RESET
+           (-1.6, -4.75, 2.5, 2.0, 0.7, 'metal'),        # 40 MHz crystal
+           (-5.9, -1.6, 2.9, 1.6, 1.1, 'black'),        # SOT-23 (regulator)
+           (4.7, -1.8, 2.9, 1.6, 1.1, 'black'),         # SOT-23
+           (5.2, 5.1, 2.0, 2.0, 0.84, 'white'),         # WS2812 (GPIO 48)
+           (-6.6, -10.2, 0.8, 1.6, 0.5, 'white'),       # LED
+           (-2.0, -1.5, 1.6, 0.8, 0.5, 'tan'), (1.0, -1.5, 1.6, 0.8, 0.5, 'tan'),
+           (-5.0, 3.7, 1.0, 1.6, 0.6, 'tan'), (3.8, 4.6, 1.0, 0.5, 0.35, 'tan'),
+           (4.9, 2.3, 1.0, 0.5, 0.35, 'tan'), (4.9, 3.1, 1.0, 0.5, 0.35, 'tan'),
+           (-4.3, 5.4, 0.5, 1.0, 0.35, 'tan'), (-3.4, 6.3, 0.5, 1.0, 0.35, 'tan'), (2.5, 6.1, 1.0, 0.5, 0.35, 'tan')],
+    dot=(4.4, 9.5, 0.9),                                  # the round pad by GPIO 8
 )
 
 
 def sm_xy(fx, fy):
     """A point of the footprints' frame in the model's."""
-    return SM['rows'][0] - fx, fy - SM['first']
+    return SM['rows'][0] - fx, fy + 4 * SM['pitch']
 
 
 def supermini(spacer=None):
@@ -96,30 +107,42 @@ def supermini(spacer=None):
     x0, y0 = sm_xy(W / 2, -L / 2)                     # the outline in the model's frame
     x1, y1 = sm_xy(-W / 2, L / 2)
     pcb = box(x0, x1, y0, y1, zb, zt)
-    rows = [(fx, s['first'] + k * s['pitch']) for fx in (s['rows'][0], -s['rows'][0]) for k in range(9)]
+    rows = [(fx, (k - 4) * s['pitch']) for fx in (s['rows'][0], -s['rows'][0]) for k in range(9)]
     holes = [sm_xy(*h) for h in rows]
-    inner = [sm_xy(*h) for h in s['inner']]
-    batt = [sm_xy(*h) for h in s['batt']]
-    for x, y in holes + inner:
-        pcb = pcb.cut(cyl(x, y, zb - 1, zt + 1, s['drill']))
-    for x, y in batt:
-        pcb = pcb.cut(cyl(x, y, zb - 1, zt + 1, s['batt_drill']))
-    # copper: rings round the edge holes on both faces, round the underside holes and battery pads below
-    rings = []
-    for x, y in holes:
-        for z in (zt, zb - 0.035):
-            rings.append(cyl(x, y, z, z + 0.035, s['pad']).cut(cyl(x, y, z - 1, z + 1, s['drill'])))
-    for (x, y), d in [(h, s['drill']) for h in inner] + [(h, s['batt_drill']) for h in batt]:
-        rings.append(cyl(x, y, zb - 0.035, zb, d + 0.5).cut(cyl(x, y, zb - 1, zb + 1, d)))
-    gold = union(rings)
-    black, metal, white, tan = [], [], [], []
+    gold = []
+    pw, pl = s['pad']
+    for (fx, fy), (x, y) in zip(rows, holes):
+        edge = x0 if fx > 0 else x1                    # the edge nearest this row, in the model's x
+        pcb = pcb.cut(cyl(x, y, zb - 1, zt + 1, s['drill'])).cut(cyl(edge, y, zb - 1, zt + 1, s['drill']))
+        xa, xb = sorted((x, edge))
+        for z0, z1 in ((zt, zt + 0.035), (zb - 0.035, zb)):
+            ring = cyl(x, y, z0, z1, s['drill'] + 0.5).union(box(xa, xb, y - pw / 2, y + pw / 2, z0, z1))
+            gold.append(ring.cut(cyl(x, y, z0 - 1, z1 + 1, s['drill'])).cut(cyl(edge, y, z0 - 1, z1 + 1, s['drill'])))
+        # the plating of the hole and of the half-hole
+        for cx in (x, edge):
+            gold.append(cyl(cx, y, zb, zt, s['drill'] + 0.06).cut(cyl(cx, y, zb - 1, zt + 1, s['drill']))
+                        .intersect(box(x0, x1, y0, y1, zb - 1, zt + 1)))
+    for fx, fy in s['inner']:
+        x, y = sm_xy(fx, fy)
+        gold.append(cyl(x, y, zb - 0.035, zb, s['inner_pad']))
+    for fx, fy in s['batt']:
+        x, y = sm_xy(fx, fy)
+        bp = s['batt_pad'] / 2
+        gold.append(box(x - bp, x + bp, y - bp, y + bp, zb - 0.035, zb))
+    for fx, fy in s['usb_slots']:
+        x, y = sm_xy(fx, fy)
+        gold.append(box(x - 0.5, x + 0.5, y - 0.9, y + 0.9, zb - 0.035, zb))
+    dx, dy, dd = s['dot']
+    x, y = sm_xy(dx, dy)
+    gold.append(cyl(x, y, zt, zt + 0.035, dd))
+    black, metal, white, tan, red = [], [], [], [], []
     # the headers (socketed) or the pins alone (flat)
     for x, y in holes:
-        gold = gold.union(box(x - s['pin'] / 2, x + s['pin'] / 2, y - s['pin'] / 2, y + s['pin'] / 2,
-                              -s['pin_below'], zt + s['pin_above']))
+        gold.append(box(x - s['pin'] / 2, x + s['pin'] / 2, y - s['pin'] / 2, y + s['pin'] / 2,
+                        -s['pin_below'], zt + s['pin_above']))
     if zb > 0:
         for fx in (s['rows'][0], -s['rows'][0]):
-            x, ya = sm_xy(fx, s['first'])
+            x, ya = sm_xy(fx, -4 * s['pitch'])
             black.append(box(x - 1.27, x + 1.27, ya - 1.27, ya - 1.27 + 9 * s['pitch'], 0, zb))
     # USB-C: a rounded shell, open at its end, a tongue inside
     uw, ul, uh = s['usb']
@@ -130,11 +153,22 @@ def supermini(spacer=None):
              .translate((ux, uy0 - 0.01, zt + uh / 2)))
     metal.append(shell.cut(mouth))
     black.append(box(ux - 3.3, ux + 3.3, uy0 + 0.8, uy0 + ul - 1.0, zt + uh / 2 - 0.35, zt + uh / 2 + 0.35))
-    groups = {'black': black, 'metal': metal, 'white': white, 'tan': tan}
+    # the chip, turned
+    cx, cy, cs, ch, ca = s['chip']
+    x, y = sm_xy(cx, cy)
+    black.append(cq.Workplane('XY').rect(cs, cs).extrude(ch).rotate((0, 0, 0), (0, 0, 1), ca).translate((x, y, zt)))
+    # the antenna: red, silver ends
+    ax, ay, al, aw, ah, ae = s['antenna']
+    x, y = sm_xy(ax, ay)
+    red.append(box(x - al / 2 + ae, x + al / 2 - ae, y - aw / 2, y + aw / 2, zt, zt + ah))
+    for e in (-1, 1):
+        metal.append(box(x + e * al / 2 - (ae if e > 0 else 0), x + e * al / 2 + (0 if e > 0 else ae),
+                         y - aw / 2, y + aw / 2, zt, zt + ah))
+    groups = {'black': black, 'metal': metal, 'white': white, 'tan': tan, 'red': red}
     for fx, fy, sx, sy, h, col in s['parts']:
         x, y = sm_xy(fx, fy)
         groups[col].append(box(x - sx / 2, x + sx / 2, y - sy / 2, y + sy / 2, zt, zt + h))
-    out = {'pcb': (pcb, C['pcb_blue']), 'gold': (gold, C['gold'])}
+    out = {'pcb': (pcb, C['pcb_black']), 'gold': (union(gold), C['gold'])}
     for col, items in groups.items():
         if items:
             out[col] = (union(items), C[col])

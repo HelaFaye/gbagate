@@ -75,15 +75,14 @@
   ],
   "modules": [
     {"id": "esp32s3_supermini", "role": "the MCU board (HW-747), soldered flat on the touch carrier", "boards": ["touch", "knob"],
-     "nominal": {"length_mm": 23.5, "width_mm": 18.0, "edge_rows": "2 x 9 at 2.54 mm, 15.24 mm apart, centred on the board (first hole 1.59 mm from each end)", "pin_order": "one row TX, RX, GPIO 1-7; the other 5V, GND, 3V3, GPIO 13-8 (from the USB end)", "inner_holes": "20 underside holes in three columns at about 1.8 mm (approximate)", "battery_pads": "B+ and B- near the USB end", "usb_overhang_mm": 1.2, "antenna": "ceramic chip antenna at the end opposite the USB-C"},
-     "nominal_source": "two published KiCad footprints that agree on the edge rows (MIT): github.com/9veedz/esp32s3supermini at 3fb5b0c (outline, underside holes, battery pads) and github.com/Olyveon/esp32s3sminiTHT at 2830f65; listings give 22.52 x 18 mm in text, another project measured its unit at 23.67 x 18.50 (pocketforge-os/test-node-hw, ESP32-S3-SUPERMINI-PROVENANCE.md). The parts on top are placed nominally in tools/hw_models.py.",
+     "nominal": {"length_mm": 22.52, "width_mm": 18.0, "edge_rows": "2 x 9 at 2.54 mm, 15.24 mm apart, centred on the board (first hole about 1.1 mm from each end), castellated: a hole and a half-hole in the edge per pin", "pin_order": "seen from the top, USB up: left TX, RX, GPIO 1-7; right 5V, GND, 3V3, GPIO 13-8", "inner_pads": "20 solid pads on the underside in three columns (not holes)", "battery_pads": "B+ and B- square pads on the underside near the USB end", "usb_overhang_mm": 1.4, "antenna": "red ceramic chip antenna, about 6.6 x 1.7 mm, at the far end off-centre towards the TX row", "chip": "ESP32-S3 turned 45 degrees in the middle", "colour": "black"},
+     "nominal_source": "photos of the user's own board, top and bottom (23 December 2026; read at 32 px/mm from the pin pitch, about 0.2 mm), and two published KiCad footprints that agree with them on the edge rows (MIT): github.com/9veedz/esp32s3supermini at 3fb5b0c (the underside pads' places, approximate) and github.com/Olyveon/esp32s3sminiTHT at 2830f65. Listings give 22.52 x 18 mm; another project measured its unit at 23.67 x 18.50.",
      "measure": [
-      "board length and width",
-      "edge row spacing and the first hole's distance from the USB end",
-      "the underside holes' positions (9veedz's are placed by hand)",
-      "which hole carries which signal, against the silkscreen",
-      "the parts on top: the chip, antenna, crystal, regulator, LEDs and buttons, their places and heights",
-      "component height on top and bottom"
+      "board length and width, with calipers",
+      "the first hole's distance from the USB end",
+      "the underside pads' positions",
+      "the antenna's place and size, and the parts' heights",
+      "how far the USB-C stands past the end"
      ],
      "checklist": "doc/CARRIER.md, Measuring a Supermini",
      "status": "nominal"},
