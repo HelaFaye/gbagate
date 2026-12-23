@@ -460,6 +460,12 @@ Earlier arrangements (116 x 92 mm with three breakouts, a portrait one, a
 carrier-mounted micro SD socket) are in the history of this file and
 `draft_layout.py`.
 
+To see it in 3D, render the saved board with KiCad:
+`kicad-cli pcb render --side top --quality high --perspective --rotate '-40,0,20' -o render.png carrier-touch-draft.kicad_pcb`.
+Where `~/.config` and `~/.cache` are read-only (Claude's sandbox on the laptop),
+point KiCad's settings and 3D cache into the project with `KICAD_CONFIG_HOME`
+and `KICAD_CACHE_HOME`; without a writable cache it renders the bare board.
+
 **Next, for the layout:** the Supermini's footprint from its measurements; the
 screen's card slot and height checked on the module bought; routing. The
 `stacked` case ran (below): the screen 11 mm over the antenna costs no
