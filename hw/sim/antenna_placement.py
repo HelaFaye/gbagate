@@ -82,6 +82,10 @@ CASES = {
     'panel_over':    'edge, with the panel stacked over the module, antenna included',
     'notch':         'the draft layout: the antenna end 0.6 mm in from the carrier edge, over a 10.8 x 6 mm notch '
                      'cut through the carrier; the carrier ground runs to the notch',
+    'stacked':       'the screen-sized carrier (50 x 86 mm, portrait): the module soldered flat at its top edge, '
+                     'USB-C at the edge, the antenna pointing in over a ground cut-out, the screen module '
+                     '(metal, 50 x 86 mm) on sockets 11 mm above the carrier, over everything',
+    'stacked_noscreen': 'stacked without the screen (what the carrier alone does)',
     'notch_keepout': "notch, with the draft's keep-out: no carrier ground within 15 mm of the notch "
                      '(40.8 mm wide, 20 mm in from the edge)',
 }
@@ -121,6 +125,9 @@ def geometry(case):
         cut = ([-15.0, GND_END - 1.0], [15.0, edge])
     elif case == 'ground_under':
         edge = MOD_L + 15.0
+    elif case.startswith('stacked'):
+        edge = MOD_L - SM_LEN + STACK_L
+        cut = ([STACK_X0, GND_END - 1.0], [15.0, MOD_L + 8.0])
     elif case in ('notch', 'notch_keepout'):
         edge = MOD_L + NOTCH_IN
         if case == 'notch_keepout':
@@ -133,9 +140,36 @@ def geometry(case):
         panel = ([MOD_W / 2 + d, MOD_L - l, z0], [MOD_W / 2 + d + w, MOD_L, z0 + 4.0])
     elif case == 'panel_end_10':
         panel = ([-25.0, MOD_L + 10.0, CAR_T + 3.0], [25.0, MOD_L + 10.0 + 70.0, CAR_T + 7.0])
+    elif case == 'stacked':
+        y0 = MOD_L - SM_LEN
+        panel = ([STACK_X0, y0, Z_MOD + SCREEN_Z], [STACK_X0 + STACK_W, STACK_L, Z_MOD + SCREEN_Z + SCREEN_PCB])
     elif case == 'panel_over':
         panel = ([-25.0, MOD_L - 60.0, Z_TOP + 4.0], [25.0, MOD_L + 10.0, Z_TOP + 8.0])
     return edge, cut, panel
+
+
+# The stacked carrier: 50 x 86 mm, the module 1.2 mm in from its left edge; x and its z on the
+# fine grid (x from -13, z from Z_MOD - 4, both 0.4 mm), so it moves no grid line
+STACK_X0, STACK_W, STACK_L = -10.2, 50.0, 86.0
+# The parts as the draft and the 3D models have them (tools/hw_models.py; all NOMINAL):
+SM_LEN = 22.52                     # the Supermini's length (the antenna model's 23 mm keeps the antenna end;
+#                                    the stacked cases start the module 0.48 mm in, at the USB end)
+SCREEN_Z = 11.0                    # the screen module's underside above the carrier (8.5 mm socket + 2.5 mm spacer)
+SCREEN_PCB = 1.6                   # its PCB, taken as solid ground (the worst case)
+SCREEN_FRAME = (69.2, 3.6, 10.0)   # the panel's metal frame: length, height, start from the header end (y = 86)
+
+
+def carrier(case):
+    """(x0, x1, y0, y1, z0): the carrier's extent and its underside."""
+    edge = geometry(case)[0]
+    if case.startswith('stacked'):
+        return STACK_X0, STACK_X0 + STACK_W, MOD_L - SM_LEN, edge, Z_MOD - CAR_T
+    return -CAR_W / 2, CAR_W / 2, CAR_Y0, edge, 0.0
+
+
+def module_y0(case):
+    """Where the module's USB end is: 0, or 0.48 mm in for the stacked cases (22.52 mm long)."""
+    return MOD_L - SM_LEN if case.startswith('stacked') else 0.0
 
 
 def notch(case):
@@ -163,32 +197,35 @@ def build(case, sim_path, tune):
     pec = csx.AddMetal('pec')
 
     # carrier: FR4 and its bottom ground, with the cut-out as a hole
+    kx0, kx1, ky0, ky1, kz = carrier(case)
     if not tune.get('no_carrier'):
-        fr4.AddBox([-CAR_W / 2, CAR_Y0, 0], [CAR_W / 2, edge, CAR_T], priority=1)
+        fr4.AddBox([kx0, ky0, kz], [kx1, ky1, kz + CAR_T], priority=1)
         if cut is None:
-            pec.AddBox([-CAR_W / 2, CAR_Y0, 0], [CAR_W / 2, edge, 0], priority=10)
+            pec.AddBox([kx0, ky0, kz], [kx1, ky1, kz], priority=10)
         else:
             (cx0, cy0), (cx1, cy1) = cut
-            pec.AddBox([-CAR_W / 2, CAR_Y0, 0], [CAR_W / 2, cy0, 0], priority=10)
-            pec.AddBox([-CAR_W / 2, cy0, 0], [cx0, edge, 0], priority=10)
-            pec.AddBox([cx1, cy0, 0], [CAR_W / 2, edge, 0], priority=10)
-            if cy1 < edge:
-                pec.AddBox([cx0, cy1, 0], [cx1, edge, 0], priority=10)
+            pec.AddBox([kx0, ky0, kz], [kx1, cy0, kz], priority=10)
+            if cx0 > kx0:
+                pec.AddBox([kx0, cy0, kz], [cx0, ky1, kz], priority=10)
+            pec.AddBox([cx1, cy0, kz], [kx1, ky1, kz], priority=10)
+            if cy1 < ky1:
+                pec.AddBox([cx0, cy1, kz], [cx1, ky1, kz], priority=10)
         hole = notch(case)
         if hole is not None:          # air through the carrier, over its FR4 and its ground
             air = csx.AddMaterial('air', epsilon=1.0)
             air.AddBox([hole[0], hole[2], 0], [hole[1], hole[3], CAR_T], priority=20)
 
     # module: FR4, top ground (clear of the pin rows), the antenna area beyond GND_END
-    fr4.AddBox([-MOD_W / 2, 0, Z_MOD], [MOD_W / 2, MOD_L, Z_TOP], priority=2)
+    my0 = module_y0(case)
+    fr4.AddBox([-MOD_W / 2, my0, Z_MOD], [MOD_W / 2, MOD_L, Z_TOP], priority=2)
     g = PIN_X - 1.0
-    pec.AddBox([-g, 0, Z_TOP], [g, GND_END, Z_TOP], priority=10)
+    pec.AddBox([-g, my0, Z_TOP], [g, GND_END, Z_TOP], priority=10)
     # header pins: wires from the carrier to the module; pin 1 of the left row is ground,
     # joined to both grounds (a pad strip on the module, the through-hole on the carrier)
     for sx in ((-PIN_X, PIN_X) if not tune.get('no_pins') else ()):
         for k, y in enumerate(PIN_Y):
             is_gnd = sx < 0 and k == 0
-            pec.AddBox([sx, y, 0 if is_gnd else CAR_T], [sx, y, Z_TOP], priority=10)
+            pec.AddBox([sx, y, kz if is_gnd else kz + CAR_T], [sx, y, Z_TOP], priority=10)
     pec.AddBox([-PIN_X, PIN_Y[0] - 0.5, Z_TOP], [-g, PIN_Y[0] + 0.5, Z_TOP], priority=10)
 
     # antenna, on the top layer: feed strip (the port at its base), short, arm, fold
@@ -207,14 +244,20 @@ def build(case, sim_path, tune):
 
     if panel is not None and not case.startswith('panel_meshonly_'):
         pec.AddBox(panel[0], panel[1], priority=10)
+    frame = None
+    if case == 'stacked':                 # the panel's frame on the screen module's PCB
+        fl, fh, fs = SCREEN_FRAME
+        fy1 = edge - fs
+        frame = ([STACK_X0, fy1 - fl, panel[1][2]], [STACK_X0 + STACK_W, fy1, panel[1][2] + fh])
+        pec.AddBox(frame[0], frame[1], priority=10)
 
     # mesh: the structure's edges, fine at the antenna, then the air box
-    for d, lines in (('x', [-CAR_W / 2, CAR_W / 2, -MOD_W / 2, MOD_W / 2, -PIN_X, PIN_X, -g, g,
+    for d, lines in (('x', [kx0, kx1, -MOD_W / 2, MOD_W / 2, -PIN_X, PIN_X, -g, g,
                             fx, fx + w, sx - w, sx, ifa['arm_to'] - w, ifa['arm_to'],
                             ifa['arm_to'] - ifa['ret']]),
-                     ('y', [CAR_Y0, edge, 0, MOD_L, GND_END, y0 + port_len, y1 - w, y1,
+                     ('y', [ky0, ky1, my0, MOD_L, GND_END, y0 + port_len, y1 - w, y1,
                             y_ret, y_ret + w] + PIN_Y),
-                     ('z', [0, CAR_T, Z_MOD, Z_TOP])):
+                     ('z', [kz, kz + CAR_T, Z_MOD, Z_TOP])):
         mesh.AddLine(d, lines)
     hole = notch(case)
     if hole is not None:
@@ -223,9 +266,10 @@ def build(case, sim_path, tune):
     if cut is not None:
         mesh.AddLine('x', [cut[0][0], cut[1][0]])
         mesh.AddLine('y', [cut[0][1], cut[1][1]])
-    if panel is not None:
-        for i, d in enumerate('xyz'):
-            mesh.AddLine(d, [panel[0][i], panel[1][i]])
+    for box in (panel, frame):
+        if box is not None:
+            for i, d in enumerate('xyz'):
+                mesh.AddLine(d, [box[0][i], box[1][i]])
     # a fixed fine grid around the antenna, the same in every case (in x, y and z: a
     # coarse z above the antenna let other cases' mesh lines move its resonance by
     # 150 MHz; see panel_meshonly_<mm>)
@@ -235,7 +279,7 @@ def build(case, sim_path, tune):
     mesh.AddLine('y', np.arange(GND_END - pad, MOD_L + pad + fine / 2, fine))
     mesh.AddLine('z', np.arange(Z_MOD - pad, Z_TOP + pad + fine / 2, fine))
     mesh.AddLine('z', np.linspace(Z_MOD, Z_TOP, 3))
-    mesh.AddLine('z', np.linspace(0, CAR_T, 3))
+    mesh.AddLine('z', np.linspace(kz, kz + CAR_T, 3))
     margin = tune.get('margin', 45.0)      # air around the structure, mm
     xs, ys, zs = (mesh.GetLines(d) for d in 'xyz')
     mesh.AddLine('x', [min(xs) - margin, max(xs) + margin])

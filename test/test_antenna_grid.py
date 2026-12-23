@@ -45,6 +45,10 @@ def geometry_edges(A, case):
     if panel is not None:
         for i, d in enumerate('xyz'):
             out[d] |= {panel[0][i], panel[1][i]}
+    kx0, kx1, ky0, ky1, kz = A.carrier(case)
+    out['x'] |= {kx0, kx1}
+    out['y'] |= {ky0, ky1}
+    out['z'] |= {kz, kz + A.CAR_T / 2, kz + A.CAR_T}
     hole = A.notch(case)
     if hole is not None:
         out['x'] |= {hole[0], hole[1]}
