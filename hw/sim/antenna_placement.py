@@ -74,7 +74,9 @@ IFA = dict(feed_x=-4.0, short_dx=1.0, h=3.5, w=0.8, arm_to=8.4, ret=4.0)   # tun
 # ending at the chip's end, folded down and back along the chip's inner edge so that its open end
 # (the strong field) is under the ceramic, as a chip antenna's is: a ceramic block 1 mm thick whose
 # permittivity (--ceramic-eps) is tuned to put 'edge' where the trace stand-in has it.
-CHIP = dict(x0=-5.75, x1=1.0, y0=20.78, y1=22.88, t=1.0)
+CHIP = dict(x0=-5.8, x1=1.0, y0=20.8, y1=22.8, t=1.0)   # the measured -5.75..1.0, 20.78..22.88 put on the fine
+#                                                          grid (0.4 mm): off it, its edges made 0.02 mm cells
+#                                                          and a timestep five times smaller
 IFA_CHIP = dict(feed_x=-4.6, short_dx=1.0, h=CHIP['y1'] - 18.0, w=0.8, arm_to=CHIP['x1'], ret=4.0)
 
 # The carrier: x [-30, 30], y [CAR_Y0, edge]; the module's USB end at y=0.
