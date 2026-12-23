@@ -57,7 +57,9 @@ def union(parts):
 #   - on the underside the twenty inner GPIOs are solid pads in three columns (9veedz's places,
 #     approximate) and B+/B- are square pads near the USB end;
 #   - on top: BOOT and RESET buttons either side below the USB-C, the 40 MHz crystal between them,
-#     two SOT-23 parts below, the ESP32-S3 turned 45 degrees in the middle, the WS2812 by GPIO 10,
+#     two SOT-23 parts below (the schematic DeepBlue Embedded describes, dated 2024-10-08: an
+#     ME6217C33 3.3 V regulator and a TP4054 Li-ion charger, for B+/B-; which is which not yet
+#     read), the ESP32-S3 turned 45 degrees in the middle, the WS2812 by GPIO 10,
 #     the red ceramic antenna (silver ends) at the far end off-centre towards the TX row, a round
 #     pad by GPIO 8, small passives (a few, not every one).
 # Places read off the photo; heights typical of the parts. Everything is in the footprints' frame
@@ -80,8 +82,8 @@ SM = dict(
     parts=[(-5.25, -4.3, 2.9, 2.0, 1.5, 'black'),        # BOOT
            (4.0, -4.3, 2.9, 2.0, 1.5, 'black'),         # RESET
            (-1.6, -4.75, 2.5, 2.0, 0.7, 'metal'),        # 40 MHz crystal
-           (-5.9, -1.6, 2.9, 1.6, 1.1, 'black'),        # SOT-23 (regulator)
-           (4.7, -1.8, 2.9, 1.6, 1.1, 'black'),         # SOT-23
+           (-5.9, -1.6, 2.9, 1.6, 1.1, 'black'),        # SOT-23-5: ME6217C33 3.3 V regulator or TP4054 charger
+           (4.7, -1.8, 2.9, 1.6, 1.1, 'black'),         # SOT-23-5: the other of the two
            (5.2, 5.1, 2.0, 2.0, 0.84, 'white'),         # WS2812 (GPIO 48)
            (-6.6, -10.2, 0.8, 1.6, 0.5, 'white'),       # LED
            (-2.0, -1.5, 1.6, 0.8, 0.5, 'tan'), (1.0, -1.5, 1.6, 0.8, 0.5, 'tan'),
