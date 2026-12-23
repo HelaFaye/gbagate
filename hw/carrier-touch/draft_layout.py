@@ -160,6 +160,17 @@ def place(fps, ref, x, y, rot=0):
         fp.SetOrientationDegrees(rot)
 
 
+def ref_at(fps, ref, dx, dy):
+    """Put a part's reference beside it (dx, dy mm from its centre, upright), clear of its
+    neighbours in a tight row."""
+    fp = fps.get(ref)
+    if fp is not None:
+        r = fp.Reference()
+        r.SetTextAngleDegrees(0)
+        p = fp.GetPosition()
+        r.SetPosition(pcbnew.VECTOR2I(p.x + MM(dx), p.y + MM(dy)))
+
+
 def supermini(board):
     """A placeholder footprint, soldered flat: the nominal outline and edge-row holes, no nets."""
     fp = pcbnew.FOOTPRINT(board)
@@ -282,12 +293,15 @@ def main(argv):
     place(fps, 'J5', 74.0, 44.0, 90)
     for k, ref in enumerate(('C2', 'C1', 'R6', 'R7', 'R8')):
         place(fps, ref, J4_X - 5.0, J4_Y + 2.54 * k)
+        ref_at(fps, ref, -3.3, 0.0)
     # the link's series resistors in a row just inside the socket's TVS (D1), centred on the socket
     for k, ref in enumerate(('R1', 'R2', 'R3')):
         place(fps, ref, LINK_X + 3.0 * (k - 1), LINK_Y0 - 8.0, 90)
+        ref_at(fps, ref, 0.0, -2.3)
     # the unused SO2/SO3 lines' pull-downs beside the Supermini's right-hand row, above the cut-out
     for k, ref in enumerate(('R4', 'R5')):
         place(fps, ref, SM_X + SM_W + 3.0, 9.0 + 2.54 * k)
+        ref_at(fps, ref, 3.3, 0.0)
     # at the screen's 1x14, between it and the Supermini: the 5V bulk (C3) by pin 1, LCD_RST's
     # pull-up (R10) by pin 4; the backlight FET (Q1) and its gate pull-up (R9) just below the
     # antenna's ground cut-out, the nearest they can sit to pin 8 (LCD_BL)
@@ -296,6 +310,7 @@ def main(argv):
     place(fps, 'R10', gap_x, HDR_Y0 + 3 * 2.54 - 1.8, 90)
     place(fps, 'Q1', gap_x, CUT[3] + 2.5)
     place(fps, 'R9', gap_x + 4.0, CUT[3] + 2.5, 90)
+    ref_at(fps, 'D1', 3.5, 0.0)
     holes = dict(zip(('H1', 'H2', 'H3', 'H4'), SCREEN_HOLES))
     for ref, (x, y) in holes.items():
         place(fps, ref, x, y)
