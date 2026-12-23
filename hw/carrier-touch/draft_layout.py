@@ -190,16 +190,19 @@ def main(argv):
         rect(board, bx, BRK_Y, bx + BRK_W, BRK_Y + BRK_H, pcbnew.F_Fab)
         text(board, 'LINK PORT %d (GB-BRK-LINK-B)' % k, bx + BRK_W / 2, BRK_Y + BRK_H / 2, pcbnew.F_Fab, 1.0)
         text(board, 'PORT', bx + BRK_PORT_X, BRK_Y + BRK_H - 2.0, pcbnew.F_Fab, 0.8)
-    # the Battle Chip connector and the passives, right of the breakouts
-    place(fps, 'J4', 112.0, 60.0)
-    place(fps, 'J5', 106.0, 60.0)
-    for k, (ref, x, y) in enumerate((('R1', 30, 30), ('R2', 30, 33), ('R3', 30, 36), ('R4', 30, 39),
-                                     ('R5', 30, 42), ('R6', 108, 74), ('R7', 108, 77), ('R8', 108, 80),
-                                     ('C1', 112, 74), ('C2', 112, 77), ('Q1', 30, 22), ('R9', 33, 22),
-                                     ('R10', 33, 26), ('C3', 30, 26))):
+    # the Battle Chip connector (fit J4 or J5) with its pull-ups and decoupling, at the right
+    place(fps, 'J4', 111.0, 50.0)
+    place(fps, 'J5', 103.0, 50.0, 90)
+    for ref, (x, y) in (('R6', (104.0, 70.0)), ('R7', (104.0, 73.0)), ('R8', (104.0, 76.0)),
+                        ('C1', (110.0, 70.0)), ('C2', (110.0, 73.0))):
         place(fps, ref, x, y)
+    # the link's series resistors and pull-downs, and the panel's backlight FET, pull-ups and
+    # bulk capacitor, in the strip between the USB plug's clear zone and the panel
+    for ref, y in (('R1', 24.0), ('R2', 27.0), ('R3', 30.0), ('R4', 33.0), ('R5', 36.0),
+                   ('Q1', 41.0), ('R9', 45.0), ('R10', 48.0), ('C3', 52.0)):
+        place(fps, ref, 24.0, y, 90 if ref != 'Q1' else 0)
     for ref, (x, y) in zip(('H1', 'H2', 'H3', 'H4'), ((112.5, 3.5), (3.5, BOARD_H - 3.5),
-                                                     (112.5, BOARD_H - 3.5), (24.5, 40.0))):
+                                                     (112.5, BOARD_H - 3.5), (3.5, 40.0))):
         place(fps, ref, x, y)
     text(board, 'DRAFT ON NOMINAL DIMENSIONS - NOT FOR FABRICATION', BOARD_W / 2, -3.0, pcbnew.Cmts_User, 1.5)
     pcbnew.SaveBoard(out, board)
