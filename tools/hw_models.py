@@ -365,7 +365,8 @@ class Coloured:
         shapes = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
         colours = XCAFDoc_DocumentTool.ColorTool_s(doc.Main())
         for name, w, (r, g, b) in self.parts:
-            label = shapes.AddShape(w.val().wrapped, False)
+            # always a compound: a lone solid got a colour 'by context', which KiCad does not read
+            label = shapes.AddShape(cq.Compound.makeCompound(w.vals()).wrapped, False)
             TDataStd_Name.Set_s(label, TCollection_ExtendedString(name))
             colours.SetColor(label, Quantity_Color(r, g, b, Quantity_TOC_sRGB), XCAFDoc_ColorSurf)
         writer = STEPCAFControl_Writer()
