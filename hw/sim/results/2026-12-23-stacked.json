@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-23",
+  "grid": "fixed fine grid 0.4 mm around the antenna (as 2026-12-22-converged.json); test_antenna_grid passes for both cases",
+  "run": "antenna_placement.py at d51e1a9, --no-baseline --nrts 900000 --threads 6; both stopped at the step limit with the energy flat: stacked near -51 dB from step 640,000, stacked_noscreen near -54 dB from step 350,000 (the converged cases stopped at -53 to -56 dB)",
+  "openEMS": "the openems package (hw/sim/openems-arch/PKGBUILD, pkgrel 1) on a Ryzen 7 7730U laptop (EndeavourOS), idle",
+  "source": "resonance and efficiencies as printed in each run's log; Zin in the run's stacked-zin.csv; shifts against edge (2.413 GHz, 2026-12-22-converged.json)",
+  "precision": "efficiency to about 2 points (the half-wave dipole check: 1.00 within 0.02); readings above 100% are 100% within that",
+  "note": "stand-in antenna, nominal module dimensions; the screen's PCB taken as solid metal: ranks placements, not the Supermini's performance",
+  "results": [
+    {"case": "stacked", "ran_on": "laptop", "cells": 560028, "f_res_GHz": 2.382, "shift_MHz": -31.0, "r_peak_ohm": 250.9,
+     "rad_eff_res_pct": 99.2, "rad_eff_2g44_pct": 99.8, "dmax_res_dBi": 9.0, "second_peak": "2.615 GHz, R 23.4 ohm"},
+    {"case": "stacked_noscreen", "ran_on": "laptop", "cells": 522060, "f_res_GHz": 2.303, "shift_MHz": -110.0, "r_peak_ohm": 137.4,
+     "rad_eff_res_pct": 100.4, "rad_eff_2g44_pct": 101.2, "dmax_res_dBi": 4.2}
+  ]
+}

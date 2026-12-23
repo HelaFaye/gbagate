@@ -461,8 +461,9 @@ carrier-mounted micro SD socket) are in the history of this file and
 `draft_layout.py`.
 
 **Next, for the layout:** the Supermini's footprint from its measurements; the
-screen's card slot and height checked on the module bought; the `stacked` case
-run; routing.
+screen's card slot and height checked on the module bought; routing. The
+`stacked` case ran (below): the screen 11 mm over the antenna costs no
+measurable efficiency.
 
 ## Antenna placement (simulation)
 
@@ -518,6 +519,8 @@ checked against each other):
 | panel_over | edge, the panel stacked over the module and its antenna | 2.430 GHz | +17 MHz | 78.5% |
 | notch | the draft layout: antenna end 0.6 mm in from the edge over a 12.4 x 6 mm notch through the carrier, the ground to the notch | 2.408 GHz | -5 MHz | 96.6% |
 | notch_keepout | notch, and no carrier ground within 15 mm of it (42.4 x 20 mm) | 2.467 GHz | +54 MHz | 95.8% |
+| stacked | the touch carrier as drawn: 86 x 50 mm, the module flat on it over a ground cut-out, the MSP2807 11 mm above (its PCB as solid metal, its LCD frame, its 1x14 beside the antenna) | 2.382 GHz | -31 MHz | ~100% (99.8) |
+| stacked_noscreen | the same board without the screen | 2.303 GHz | -110 MHz | ~100% (101.2) |
 
 The two notch cases (23 December 2026, `hw/sim/results/2026-12-23-notch.json`)
 ran later on the laptop with the `openems` package, on the same grid; they too
@@ -546,6 +549,18 @@ not the chip's; read them against each other and against ~100 MHz):
   and 96.0%. Taking the carrier's ground away for 15 mm around the notch
   moves the resonance +54 MHz for no gain, so the draft keeps its ground up
   to the notch.
+- **The stacked touch carrier** (23 December 2026,
+  `hw/sim/results/2026-12-23-stacked.json`): the screen 11 mm above the
+  antenna costs no efficiency the method can see (both cases read 100% to
+  within its 2 points), unlike `panel_over`'s 4 mm (78.5%). Soldered flat,
+  on the carrier's FR4, the antenna resonates 110 MHz low; the screen pulls it
+  back to 31 MHz below `edge`. With the screen the pattern is directional
+  (9.0 dBi against 4.2): signal strength will depend on which way the board
+  faces. Both runs stopped with the energy flat, `stacked` at -51 dB (about
+  3 dB above the others), and `stacked` shows a second, weak resonance at
+  2.615 GHz (R 23 ohm), likely a mode between the carrier's ground and the
+  screen. The first check of a built carrier is still Wi-Fi signal strength
+  against a bare Supermini, in several orientations.
 - **The panel beside or past the end barely matters:** -8 MHz at 3 mm, 0 at
   15 mm, +12 MHz 10 mm past the antenna end, with efficiency within 2 points
   of the baseline. (The invalid run's +130-150 MHz here was the grid.)
@@ -580,14 +595,6 @@ impedance): rounding from other compiler flags, not another answer.
   checked against the CPU with openEMS's own Engine_Compare test.
 - `--threads` defaults to openEMS's all-threads: pick the per-machine best
   automatically, or document it per machine.
-- **Queued for the laptop, when it is free** (each about 15 minutes alone at
-  6 threads; with other load on it, past the 30-minute limit of a background
-  command): the stacked carrier, `stacked` and `stacked_noscreen` (the touch
-  carrier as `draft_layout.py` draws it, since 23 December 2026), from a copy of
-  `hw/sim`:
-  `/usr/bin/python3 hw/sim/antenna_placement.py stacked --no-baseline --nrts 900000 --threads 6`,
-  then the same for `stacked_noscreen`, one at a time (560,028 cells for
-  `stacked`).
 
 Run of 22 December 2026 (`hw/sim/results/2026-12-22.json`; openEMS-Project
 71dec6f, openEMS v0.37.0-102-g37022fcd; each case stopped at -60 dB),
