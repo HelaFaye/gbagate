@@ -11,7 +11,9 @@ Each file repeats byte for byte from the same numbers.
   in GB-Link/GB-Link-USB-DIY at 863308130fbf8d8bdd4a45ba7dfd8e4bc11b35b8 (by
   fairy0715), under its MIT licence: Copyright (c) 2023 agtbaskara, Copyright (c)
   2026 fairy0715; the licence's text is in `../third_party/gblink_diy/LICENSE`.
-  Changed only by taking material away and colouring what is left: the opening
-  around the tongue, the tongue's setback (Andrew May's "GBA link port" drawing,
-  2001) and the latch windows (sellers' photos) cut; the rest split into shell,
-  plastic and gold (the contacts' areas, the pins). See `tools/hw_models.py`.
+  Changed only by taking material away and colouring what is left: cut, the
+  front lip to the sheet's inside, the opening around the tongue and the tongue's
+  setback (Andrew May's "GBA link port" drawing, 2001), C-shaped latch slots,
+  dimples and three rear contact slots (sellers' photos); the rest split into a
+  0.4 mm shell following their outline, the plastic body and block, and gold
+  (contacts, the blades in the rear slots, pins). See `tools/hw_models.py`.

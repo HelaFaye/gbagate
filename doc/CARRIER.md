@@ -341,10 +341,13 @@ licence, credited in `hw/lib/gbagate/README.md`): nothing added, the details cut
 from it: the opening around the tongue from Andrew May's "GBA link port" drawing
 (2001, in Reiner Ziegler's archive: `github.com/gb-archive/reinerziegler`,
 `GBA/GBAlinkport.pdf`: 9 x 5 mm, the 3 mm key notch under the ridge, the 6 x 1.5 mm
-tongue left standing), the tongue's front set back, and the latch windows from
-sellers' photos (shared 23 December 2026); what is left is split into shell,
-plastic and gold (the contacts' areas, the pins). The opening's depth, the
-tongue's setback, the walls and the windows are estimated.
+tongue left standing), the tongue's front set back; from sellers' photos (shared
+23 December 2026, read allowing for their perspective) a front lip showing the
+sheet's edge, C-shaped latch slots and dimples in the side walls, and three
+contact slots at the back; what is left is split into a 0.4 mm sheet-metal shell
+following their outline (their legs' thickness), the plastic body and the block
+holding the pins, and gold (the contacts, the rear blades, the pins). The depths,
+the tongue's setback, the slots and the dimples are estimated.
 
 The cable's plug, PCB-mounted (for a board that plugs straight into a GBA), is
 `loopj/gba-link-port` (commit 4c26b5c): recorded with its files' hashes under
