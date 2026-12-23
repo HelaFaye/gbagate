@@ -350,10 +350,12 @@ over a black plastic body, a raised ridge along the middle of its top (the key
 notch, on the side away from the board), the opening chamfered on that side and
 square on the board side, a latch window in each side wall, the tongue set back
 from the shell's edge with three gold contacts a face, two shell legs, six pins
-in two rows; its height about 0.7 of its width (7.2 mm here). The model is three
-single-colour STEP files (shell, body, contacts). The mouth's depth, the
-tongue's setback and the windows' size are estimated; the list below settles
-them. With calipers, on a socket you have (loose, or on
+in two rows. The shell follows the opening (no box around it): the socket is
+the opening grown by the sheet, 9.6 mm wide and 6.6 mm tall at the ridge, about
+0.7 of its width as in the photos. The model is three
+single-colour STEP files (shell, body, contacts). The sheet's thickness, the
+mouth's depth, the tongue's setback and the windows' size are estimated; the
+list below settles them. With calipers, on a socket you have (loose, or on
 a GB-BRK-LINK-B), pins down, mouth facing you, from pad 1:
 
 - [ ] Body width (across the mouth), depth (front face to back) and height

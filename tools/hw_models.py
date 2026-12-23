@@ -130,27 +130,29 @@ def panel():
 # top (the key notch, on the side away from the board); the opening's corners chamfered on that
 # side and square on the board side; a latch window in each side wall near the front; the tongue
 # set back a little from the shell's edge; two shell legs down the sides; six pins in two rows
-# of three. The chamfers (1.5 mm) and notch depth (1.0 mm) are read off the drawing's grid; the
-# body's height (7.2 mm, about 0.7 of its width in the photos), the mouth's depth, the tongue's
-# setback and the windows' size are ESTIMATED until a socket is measured.
+# of three. The shell is a sheet following the opening, so the socket is the opening grown by
+# its thickness (9.6 mm wide, 6.6 mm tall at the ridge, about 0.7 of its width as in the photos).
+# The chamfers (1.5 mm) and notch depth (1.0 mm) are read off the drawing's grid; the sheet's
+# thickness, the mouth's depth, the tongue's setback and the windows' size are ESTIMATED until
+# a socket is measured.
 LINK = dict(x=(-1.6, 6.5), y=(-3.1, 7.1), pin_below=3.0,
             mouth_w=9.0, mouth_h=5.0, chamfer=1.5, notch_w=3.0, notch_h=1.0,   # Andrew May's drawing
             tongue_w=6.0, tongue_t=1.5,                                         # Andrew May's drawing
-            shell=0.3, wall=0.6, mouth_depth=6.0, tongue_in=1.0,                # ESTIMATED
+            shell=0.3, mouth_depth=6.0, tongue_in=1.0,                          # ESTIMATED
             window=(2.0, 2.0, 1.2), legs=((1.6, -2.5), (1.6, 6.5)), leg=(1.6, 0.4, 3.0))
 LINK_COLOURS = {'shell': (0.58, 0.58, 0.60), 'body': (0.08, 0.08, 0.08), 'gold': (0.85, 0.66, 0.20)}
 
 
 def link_port_parts():
     """The socket as {part: solid}: its shell, its plastic body and tongue, its gold contacts and
-    pins. Origin at pad 1, z = 0 on the PCB, the mouth at +x."""
+    pins. Origin at pad 1, z = 0 on the PCB, the mouth at +x. The shell is the opening's outline
+    grown by the sheet's thickness, as on the real part: no box around it."""
     l = LINK
     x0, x1 = l['x']
     ya, yb = -l['y'][1], -l['y'][0]                 # footprint y down -> model y up
     yc = (ya + yb) / 2
     sh = l['shell']
-    h0 = l['mouth_h'] + 2 * l['wall']               # the shell's height but for its ridge
-    zc = l['wall'] + l['mouth_h'] / 2               # the mouth's centre above the PCB
+    zc = sh + l['mouth_h'] / 2                      # the mouth's centre: the shell's sheet under it
     w, t, c = l['mouth_w'] / 2, l['mouth_h'] / 2, l['chamfer']
     nw, nh = l['notch_w'] / 2, l['notch_h']
     # the opening (y across, z up): square on the board side, chamfered on the far side with the
@@ -158,31 +160,27 @@ def link_port_parts():
     pts = [(-w, -t), (w, -t), (w, t - c), (w - c, t), (nw, t), (nw, t + nh), (-nw, t + nh), (-nw, t),
            (-w + c, t), (-w, t - c)]
 
-    def opening(depth, grow=0.0):
-        g = [(y + (grow if y > 0 else -grow), z + (grow if z > 0 else -grow)) for y, z in pts]
-        return cq.Workplane('YZ').polyline(g).close().extrude(depth).translate((x1 - depth, yc, zc))
-    outer = cq.Workplane('XY').box(x1 - x0, yb - ya, h0, centered=False).translate((x0, ya, 0))
-    ridge = cq.Workplane('XY').box(x1 - x0, l['notch_w'] + 2 * sh, nh, centered=False) \
-        .translate((x0, yc - l['notch_w'] / 2 - sh, h0))
-    solid = outer.union(ridge)
-    # the shell: the outer form less a skin-deep inside, open at the front and below
-    inner = cq.Workplane('XY').box(x1 - x0 - sh, yb - ya - 2 * sh, h0 - sh, centered=False) \
-        .translate((x0 + sh, ya + sh, 0)).union(
-        cq.Workplane('XY').box(x1 - x0 - sh, l['notch_w'], nh + h0 - sh, centered=False)
-        .translate((x0 + sh, yc - l['notch_w'] / 2, 0)))
-    shell = solid.cut(inner).cut(opening(x1 - x0 + 1))
+    def profile(depth, grow=0.0, back=0.0):
+        """The opening's outline grown by `grow`, extruded `depth` back from the front, `back`
+        further from it."""
+        wire = cq.Workplane('YZ').polyline(pts).close()
+        if grow:
+            wire = wire.offset2D(grow, 'intersection')
+        return wire.extrude(depth).translate((x1 - depth - back, yc, zc))
+    depth = x1 - x0
+    shell = profile(depth, sh).cut(profile(depth + 1, 0.0, -0.5))
     ww, wh, wf = l['window']
-    for y in (ya - 0.1, yb - sh - 0.1):
+    for y in (yc - w - sh - 0.1, yc + w - 0.1):
         shell = shell.cut(cq.Workplane('XY').box(ww, sh + 0.2, wh, centered=False)
                           .translate((x1 - wf - ww, y, zc - wh / 2)))
     lw, lt, ll = l['leg']
     for lx, ly in l['legs']:
         y = -ly
+        y = yc - w - sh / 2 if y < yc else yc + w + sh / 2      # down from the side walls
         shell = shell.union(cq.Workplane('XY').box(lw, lt, ll + 0.5, centered=False)
                             .translate((lx - lw / 2, y - lt / 2, -ll)))
     # the plastic: filling the shell behind the mouth, and the tongue
-    body = inner.cut(opening(l['mouth_depth'], 0.0)).intersect(
-        cq.Workplane('XY').box(x1 - x0, yb - ya, h0 + nh, centered=False).translate((x0, ya, 0)))
+    body = profile(depth - l['mouth_depth'], 0.0, l['mouth_depth'])
     body = body.union(cq.Workplane('XY').box(l['mouth_depth'] - l['tongue_in'], l['tongue_w'], l['tongue_t'],
                                              centered=False)
                       .translate((x1 - l['mouth_depth'], yc - l['tongue_w'] / 2, zc - l['tongue_t'] / 2)))
