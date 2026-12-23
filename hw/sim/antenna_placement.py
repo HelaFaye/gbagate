@@ -67,6 +67,14 @@ Z_TOP = Z_MOD + MOD_T             # its top layer: ground and antenna
 # the module, folded down at its end and back along the ground edge (ret mm),
 # 1.0 mm clear of the ground and of the arm.
 IFA = dict(feed_x=-4.0, short_dx=1.0, h=3.5, w=0.8, arm_to=8.4, ret=4.0)   # tuned on 'edge' (doc/CARRIER.md)
+# --antenna chip: a stand-in kept to the Supermini's ANT-C3 ceramic antenna as the board's design
+# render places it (tools/hw_models.py SM['antenna']: 6.5 x 2.0 mm, centred 2.2 mm towards the TX
+# row, 0.06 mm in from the far end; the TX row is -x here, as on the carrier). The same IFA shape,
+# its feed on the TX side (where the render has the matching parts), its arm on the far end and
+# ending at the chip's end, under a ceramic block 1 mm thick whose permittivity (--ceramic-eps) is
+# tuned to put 'edge' where the trace stand-in has it.
+CHIP = dict(x0=-5.45, x1=1.05, y0=20.94, y1=22.94, t=1.0)
+IFA_CHIP = dict(feed_x=-4.6, short_dx=1.0, h=CHIP['y1'] - 18.0, w=0.8, arm_to=CHIP['x1'], ret=0.0)
 
 # The carrier: x [-30, 30], y [CAR_Y0, edge]; the module's USB end at y=0.
 CAR_W, CAR_Y0 = 60.0, -67.0
@@ -157,8 +165,8 @@ def geometry(case):
 STACK_X0, STACK_W, STACK_L = -(10.62 + 9.0), 86.0, 50.0
 STACK_SM_IN = 0.3                  # the module's USB end from the top edge
 # The parts as the draft and the 3D models have them (tools/hw_models.py; all NOMINAL):
-SM_LEN = 22.52                     # the Supermini's length (the antenna model's 23 mm keeps the antenna end;
-#                                    the stacked cases start the module 0.48 mm in, at the USB end)
+SM_LEN = 22.82                     # the Supermini's length (the antenna model's 23 mm keeps the antenna end;
+#                                    the stacked cases start the module 0.18 mm in, at the USB end)
 SCREEN_Z = 11.0                    # the screen module's underside above the carrier (8.5 mm socket + 2.5 mm spacer)
 SCREEN_PCB = 1.6                   # its PCB, taken as solid ground (the worst case)
 SCREEN_FRAME = (10.62, 79.6, 4.0)  # the LCD's frame: x from the board's left edge (drawing 10.40, here on the
@@ -176,7 +184,7 @@ def carrier(case):
 
 
 def module_y0(case):
-    """Where the module's USB end is: 0, or 0.48 mm in for the stacked cases (22.52 mm long)."""
+    """Where the module's USB end is: 0, or 0.18 mm in for the stacked cases (22.82 mm long)."""
     return MOD_L - SM_LEN if case.startswith('stacked') else 0.0
 
 
@@ -189,7 +197,8 @@ def notch(case):
 
 
 def build(case, sim_path, tune):
-    ifa = dict(IFA, **tune)
+    chip = tune.get('antenna') == 'chip'
+    ifa = dict(IFA_CHIP if chip else IFA, **{k: v for k, v in tune.items() if not (chip and k in ('ret', 'short_dx'))})
     fdtd = openEMS(NrTS=tune['nrts'], EndCriteria=tune['end'])
     fdtd.SetGaussExcite(F0, FC)
     fdtd.SetBoundaryCond(['MUR'] * 6)
@@ -248,6 +257,12 @@ def build(case, sim_path, tune):
     pec.AddBox([ifa['arm_to'] - w, y_ret, Z_TOP], [ifa['arm_to'], y1, Z_TOP], priority=10)          # fold down
     if ifa['ret'] > 0:
         pec.AddBox([ifa['arm_to'] - ifa['ret'], y_ret, Z_TOP], [ifa['arm_to'], y_ret + w, Z_TOP], priority=10)  # return
+    if chip:                              # the ceramic over the arm
+        cer = csx.AddMaterial('ceramic', epsilon=tune['ceramic_eps'])
+        cer.AddBox([CHIP['x0'], CHIP['y0'], Z_TOP], [CHIP['x1'], CHIP['y1'], Z_TOP + CHIP['t']], priority=3)
+        mesh.AddLine('x', [CHIP['x0'], CHIP['x1']])
+        mesh.AddLine('y', [CHIP['y0'], CHIP['y1']])
+        mesh.AddLine('z', [Z_TOP + CHIP['t']])
     port = fdtd.AddLumpedPort(1, 50, [fx, y0, Z_TOP], [fx + w, y0 + port_len, Z_TOP], 'y', 1.0, priority=5)
 
     if panel is not None and not case.startswith('panel_meshonly_'):
@@ -343,6 +358,9 @@ def main(argv):
         os.path.dirname(os.path.abspath(__file__)))), 'build', 'antenna-sim'))
     ap.add_argument('--ret', type=float, default=IFA['ret'])
     ap.add_argument('--short-dx', type=float, default=IFA['short_dx'])
+    ap.add_argument('--antenna', choices=('ifa', 'chip'), default='ifa',
+                    help="ifa: the trace stand-in; chip: kept to the ANT-C3's place, under ceramic (CHIP)")
+    ap.add_argument('--ceramic-eps', type=float, default=20.0, help='the chip stand-in ceramic permittivity')
     ap.add_argument('--lossless', action='store_true', help='FR4 without loss: a check of the method '
                     '(all accepted power must then be radiated)')
     ap.add_argument('--margin', type=float, default=45.0, help='air around the structure, mm')
@@ -364,7 +382,7 @@ def main(argv):
     os.makedirs(a.out, exist_ok=True)
     tune = {'ret': a.ret, 'short_dx': a.short_dx, 'lossless': a.lossless, 'margin': a.margin,
             'no_carrier': a.no_carrier, 'no_pins': a.no_pins, 'end': a.end, 'nrts': a.nrts, 'fine': a.fine,
-            'numThreads': a.threads, 'engine': a.engine}
+            'numThreads': a.threads, 'engine': a.engine, 'antenna': a.antenna, 'ceramic_eps': a.ceramic_eps}
     if 'edge' in cases:
         cases = ['edge'] + [c for c in cases if c != 'edge']
     elif not a.no_baseline:
@@ -380,7 +398,9 @@ def main(argv):
                   c, r['f_res_GHz'], r['shift_MHz'] if r['shift_MHz'] is not None else float('nan'), r['r_peak_ohm'], r['rad_eff_res_pct'],
                   r['rad_eff_2g44_pct'], r['dmax_res_dBi'], r['cells']), flush=True)
     with open(os.path.join(a.out, 'results.json'), 'w') as fh:
-        json.dump({'antenna': dict(IFA, ret=a.ret, short_dx=a.short_dx), 'end_criteria': a.end,
+        ant = (dict(IFA_CHIP, chip=CHIP, ceramic_eps=a.ceramic_eps) if a.antenna == 'chip'
+               else dict(IFA, ret=a.ret, short_dx=a.short_dx))
+        json.dump({'antenna': ant, 'end_criteria': a.end,
                    'baseline': 'edge', 'results': results}, fh, indent=1)
     return 0
 
