@@ -71,10 +71,11 @@ IFA = dict(feed_x=-4.0, short_dx=1.0, h=3.5, w=0.8, arm_to=8.4, ret=4.0)   # tun
 # render places it (tools/hw_models.py SM['antenna']: 6.75 x 2.1 mm, centred 2.37 mm towards the TX
 # row, its centre 1.17 mm from the far end; the TX row is -x here, as on the carrier). The same IFA shape,
 # its feed on the TX side (where the render has the matching parts), its arm on the far end and
-# ending at the chip's end, under a ceramic block 1 mm thick whose permittivity (--ceramic-eps) is
-# tuned to put 'edge' where the trace stand-in has it.
+# ending at the chip's end, folded down and back along the chip's inner edge so that its open end
+# (the strong field) is under the ceramic, as a chip antenna's is: a ceramic block 1 mm thick whose
+# permittivity (--ceramic-eps) is tuned to put 'edge' where the trace stand-in has it.
 CHIP = dict(x0=-5.75, x1=1.0, y0=20.78, y1=22.88, t=1.0)
-IFA_CHIP = dict(feed_x=-4.6, short_dx=1.0, h=CHIP['y1'] - 18.0, w=0.8, arm_to=CHIP['x1'], ret=0.0)
+IFA_CHIP = dict(feed_x=-4.6, short_dx=1.0, h=CHIP['y1'] - 18.0, w=0.8, arm_to=CHIP['x1'], ret=4.0)
 
 # The carrier: x [-30, 30], y [CAR_Y0, edge]; the module's USB end at y=0.
 CAR_W, CAR_Y0 = 60.0, -67.0
@@ -253,7 +254,7 @@ def build(case, sim_path, tune):
     pec.AddBox([fx, y0 + port_len, Z_TOP], [fx + w, y1, Z_TOP], priority=10)            # feed
     pec.AddBox([sx - w, y0, Z_TOP], [sx, y1, Z_TOP], priority=10)                     # short
     pec.AddBox([sx - w, y1 - w, Z_TOP], [ifa['arm_to'], y1, Z_TOP], priority=10)      # arm
-    y_ret = y0 + 1.0                                                                   # the return's lower edge
+    y_ret = CHIP['y0'] if chip else y0 + 1.0                                           # the return's lower edge
     pec.AddBox([ifa['arm_to'] - w, y_ret, Z_TOP], [ifa['arm_to'], y1, Z_TOP], priority=10)          # fold down
     if ifa['ret'] > 0:
         pec.AddBox([ifa['arm_to'] - ifa['ret'], y_ret, Z_TOP], [ifa['arm_to'], y_ret + w, Z_TOP], priority=10)  # return
@@ -375,6 +376,7 @@ def main(argv):
     ap.add_argument('--no-carrier', action='store_true', help=argparse.SUPPRESS)
     ap.add_argument('--no-pins', action='store_true', help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
+    a.out = os.path.abspath(a.out)        # openEMS runs in the simulation's folder
     cases = a.cases or list(CASES)
     unknown = [c for c in cases if describe(c) is None]
     if unknown:
