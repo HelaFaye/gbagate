@@ -10,11 +10,11 @@ and the Supermini's pads carry no nets: which hole carries which signal is a mea
 (doc/CARRIER.md, "Measuring a Supermini"). Nothing is routed. What the draft settles is
 the arrangement:
 
-  - the Supermini at the top-left, its antenna end flush with the top edge, over a notch
-    cut in from that edge under the antenna (narrower than the pin rows, so every pin keeps
-    a socket) with a copper keep-out around it: the board cut away on both sides of and
-    below the antenna, as Espressif advises; "overhang" (the antenna past the edge) would
-    leave the rows' last pins off the board;
+  - the Supermini at the top-left, its antenna end 0.6 mm in from the top edge, over a
+    notch cut in from that edge under the antenna (narrower than the pin rows, so every pin
+    keeps a socket), the ground running up to it (simulated as case notch: -5 MHz from the
+    baseline, 96.6%; a 15 mm keep-out around it, notch_keepout, +54 MHz for nothing);
+    "overhang" (the antenna past the edge) would leave the rows' last pins off the board;
   - USB-C at the module's other end, pointing down into a clear zone for the plug;
   - the touch panel to the right, never over the module (doc/CARRIER.md, antenna results);
   - the three link breakouts (hw/lib/GB-BRK-LINK-B, 30 x 35 mm) along the bottom edge,
@@ -47,7 +47,9 @@ BOARD_W, BOARD_H = 116.0, 92.0
 SM_X, SM_Y = 4.0, 0.6               # the Supermini's outline, top-left corner: antenna end 0.6 mm in from the top edge
 #                                     (its last holes then clear the edge rule; nominal: recheck when measured)
 NOTCH_W, NOTCH_D = 12.4, 6.0        # as simulated (hw/sim/antenna_placement.py, notch); the notch under the antenna: between the pin rows, as deep as the antenna area
-KEEPOUT = 15.0                      # copper keep-out around the antenna (Espressif: 15 mm clearance)
+KEEPOUT = 0.5                       # copper keep-out: the notch and this much around it. A 15 mm keep-out
+#                                     (Espressif's guidance) moved the stand-in's resonance +54 MHz for no
+#                                     efficiency (hw/sim/results/2026-12-23-notch.json: notch_keepout)
 PANEL_X, PANEL_Y = 28.0, 2.0
 BRK_Y = BOARD_H - BRK_H - 1.0
 
@@ -121,7 +123,7 @@ def keepout(board):
     """No copper, tracks or vias within KEEPOUT of the antenna area, on both layers."""
     cx = SM_X + SM_W / 2
     x0, x1 = max(0.0, cx - NOTCH_W / 2 - KEEPOUT), cx + NOTCH_W / 2 + KEEPOUT
-    y1 = SM_ANT + KEEPOUT
+    y1 = NOTCH_D + KEEPOUT
     z = pcbnew.ZONE(board)
     z.SetIsRuleArea(True)
     z.SetDoNotAllowTracks(True)

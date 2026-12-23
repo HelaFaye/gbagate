@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-23",
+  "grid": "fixed fine grid 0.4 mm around the antenna (as 2026-12-22-converged.json); the notch's edges on it (test_antenna_grid: unchanged)",
+  "run": "antenna_placement.py at e8508e8, --no-baseline --nrts 900000 --threads 6; both stopped at the step limit (notch -54.0 dB, notch_keepout -51.0 dB)",
+  "openEMS": "the openems package (hw/sim/openems-arch/PKGBUILD, pkgrel 1) on a Ryzen 7 7730U laptop (EndeavourOS)",
+  "source": "resonance and efficiencies as printed in each run's log; shifts against edge (2.413 GHz, 2026-12-22-converged.json)",
+  "note": "stand-in antenna, nominal module dimensions: ranks placements, not the Supermini's performance",
+  "results": [
+    {"case": "notch", "ran_on": "laptop", "cells": 645380, "f_res_GHz": 2.408, "shift_MHz": -5.0, "r_peak_ohm": 537.3,
+     "rad_eff_res_pct": 96.2, "rad_eff_2g44_pct": 96.6, "dmax_res_dBi": 2.9},
+    {"case": "notch_keepout", "ran_on": "laptop", "cells": 652395, "f_res_GHz": 2.467, "shift_MHz": 54.0, "r_peak_ohm": 578.2,
+     "rad_eff_res_pct": 96.2, "rad_eff_2g44_pct": 95.8, "dmax_res_dBi": 4.3}
+  ]
+}

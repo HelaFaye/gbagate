@@ -417,13 +417,15 @@ against their makers' datasheets before parts are ordered.
 and holes are placeholders marked NOMINAL, and the Supermini's pads carry no
 nets. Nothing is routed. What it settles is the arrangement:
 
-- the Supermini at the top-left, its antenna end at the top edge, over a
-  12 x 6 mm notch cut in under the antenna, with a 15 mm copper keep-out
-  (no pour, tracks or vias). The notch is narrower than the pin rows, so every
-  pin keeps a socket; the "overhang" case (antenna past the edge) would leave
-  the rows' last pins off the board. The notch is between "keepout" (+17 MHz,
-  96.0%) and "overhang" (+100 MHz, 97.3%) in the converged results above, and
-  was not simulated itself;
+- the Supermini at the top-left, its antenna end 0.6 mm in from the top edge,
+  over a 12.4 x 6 mm notch cut in under the antenna; the carrier ground runs
+  to the notch, and the copper keep-out is only the notch and 0.5 mm around
+  it. The notch is narrower than the pin rows, so every pin keeps a socket;
+  the "overhang" case (antenna past the edge) would leave the rows' last pins
+  off the board. Simulated as case `notch` (below): -5 MHz from the baseline,
+  96.6% efficient. A 15 mm keep-out around the notch, as Espressif's
+  guidance reads (`notch_keepout`), moved the resonance +54 MHz and gained
+  nothing (95.8%), so the draft does not use it;
 - USB-C at the module's other end, pointing into a clear zone for the plug;
 - the touch panel to the right, never over the module;
 - the three link breakouts (`hw/lib/GB-BRK-LINK-B`, 30 x 35 mm) along the
@@ -436,8 +438,8 @@ KiCad 10.0.9's design rules report only the placeholder Supermini (no library;
 its label at the edge) and 65 unrouted connections.
 
 **Next, for the layout:** the Supermini's footprint from its measurements; the
-panel module's outline, holes and header positions; then the notch simulated
-as a case of its own, and routing.
+panel module's outline, holes and header positions; the notch simulated
+again with the measured module; routing.
 
 ## Antenna placement (simulation)
 
@@ -491,6 +493,13 @@ checked against each other):
 | panel_side_3 | edge, the panel 3 mm beside the module | 2.405 GHz | -8 MHz | 90.1% |
 | panel_side_15 | edge, the panel 15 mm beside the module | 2.413 GHz | 0 | 91.9% |
 | panel_over | edge, the panel stacked over the module and its antenna | 2.430 GHz | +17 MHz | 78.5% |
+| notch | the draft layout: antenna end 0.6 mm in from the edge over a 12.4 x 6 mm notch through the carrier, the ground to the notch | 2.408 GHz | -5 MHz | 96.6% |
+| notch_keepout | notch, and no carrier ground within 15 mm of it (42.4 x 20 mm) | 2.467 GHz | +54 MHz | 95.8% |
+
+The two notch cases (23 December 2026, `hw/sim/results/2026-12-23-notch.json`)
+ran later on the laptop with the `openems` package, on the same grid; they too
+stopped at the step limit, `notch` at -54 dB and `notch_keepout` at -51 dB
+(the others near -56 dB).
 
 What they say, within the stand-in's limits (the shifts are this antenna's,
 not the chip's; read them against each other and against ~100 MHz):
@@ -509,6 +518,11 @@ not the chip's; read them against each other and against ~100 MHz):
   environment nobody publishes, so which of these it suits is the bench's to
   say: the first check of a carrier is Wi-Fi signal strength against a bare
   Supermini at the same spot.
+- **The draft's notch keeps the baseline's tuning with the cut-out's
+  efficiency:** -5 MHz and 96.6%, where the cut-out without a notch is +17 MHz
+  and 96.0%. Taking the carrier's ground away for 15 mm around the notch
+  moves the resonance +54 MHz for no gain, so the draft keeps its ground up
+  to the notch.
 - **The panel beside or past the end barely matters:** -8 MHz at 3 mm, 0 at
   15 mm, +12 MHz 10 mm past the antenna end, with efficiency within 2 points
   of the baseline. (The invalid run's +130-150 MHz here was the grid.)
