@@ -327,6 +327,27 @@ listing's text, 23 x 18 in its drawing, 23.67 x 18.50 as measured by another
 project). parts.json lists what to measure on each before a layout uses it;
 for the Supermini, the checklist below.
 
+### Measuring a GBA link socket
+
+No 3D model of the MGB-style link socket (the one the GBA, GBA SP, GBC and Pocket
+use, Gekkio's `GameBoy_LinkPort_MGB_Horizontal`) is published under a licence we
+can use. Searched 23 December 2026: Gekkio's library (043cfae, its latest: a
+footprint and a `.wrl` name, no model), Gekkio's `gb-hardware`, Palmr's
+`gb-link-cable` (footprint only), the TinyGB Printer (Gekkio's footprint copied,
+no model), Printables, MakerWorld and Thingiverse (cases and adapters, no
+socket). `tools/hw_models.py` draws a NOMINAL envelope on the footprint's fab
+outline until one is measured. With calipers, on a socket you have (loose, or on
+a GB-BRK-LINK-B), pins down, mouth facing you, from pad 1:
+
+- [ ] Body width (across the mouth), depth (front face to back) and height
+      above the PCB
+- [ ] The front face's distance from pad 1, and from the PCB edge on a breakout
+- [ ] The mouth: width, height, depth, and the height of its centre above the PCB
+- [ ] The tongue or blade inside it, if any: width, thickness, how far in
+- [ ] The shell's tabs: where they leave the body, their width and thickness
+- [ ] The pins: length below the body, cross-section
+- [ ] A photo of the front and one of the side
+
 ### Measuring a Supermini
 
 Measure the board you will build with: Superminis from different sellers
