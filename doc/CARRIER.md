@@ -489,8 +489,14 @@ the bottom.
   and its 1x14's pins between the boards beside the antenna (pin 2 joining the
   grounds).
 - **One GBA link socket** on the carrier itself, its mouth on the bottom edge.
-- The Battle Chip connector (J4 or J5) at the right; the passives under the
-  screen.
+- The Battle Chip connector (J4 or J5) at the right. Each passive sits beside
+  what it serves, under the screen: the link's series resistors (R1-R3) in a
+  row just inside its TVS (D1); the unused SO2/SO3 pull-downs (R4, R5) by the
+  Supermini's right-hand row; J4's decoupling and pull-ups (C2, C1, R6-R8) in a
+  column level with its pins; the 5V bulk (C3) and LCD_RST's pull-up (R10)
+  between the screen's 1x14 and the Supermini, by pins 1 and 4; the backlight
+  FET (Q1) and its gate pull-up (R9) just below the antenna's ground cut-out,
+  the nearest they can sit to pin 8.
 
 The 3D models (`tools/hw_models.py`, `hw/lib/gbagate/README.md`) are in colour,
 one file per colour. The Supermini's places come from the board's own design
