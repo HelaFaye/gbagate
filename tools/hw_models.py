@@ -323,7 +323,7 @@ class Coloured:
         from OCP.TDocStd import TDocStd_Document
         from OCP.TCollection import TCollection_ExtendedString, TCollection_AsciiString
         from OCP.XCAFDoc import XCAFDoc_DocumentTool, XCAFDoc_ColorSurf
-        from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
+        from OCP.Quantity import Quantity_Color, Quantity_TOC_sRGB
         from OCP.STEPCAFControl import STEPCAFControl_Writer
         from OCP.STEPControl import STEPControl_AsIs
         from OCP.TDataStd import TDataStd_Name
@@ -333,7 +333,7 @@ class Coloured:
         for name, w, (r, g, b) in self.parts:
             label = shapes.AddShape(w.val().wrapped, False)
             TDataStd_Name.Set_s(label, TCollection_ExtendedString(name))
-            colours.SetColor(label, Quantity_Color(r, g, b, Quantity_TOC_RGB), XCAFDoc_ColorSurf)
+            colours.SetColor(label, Quantity_Color(r, g, b, Quantity_TOC_sRGB), XCAFDoc_ColorSurf)
         writer = STEPCAFControl_Writer()
         writer.SetColorMode(True)
         writer.SetNameMode(True)
