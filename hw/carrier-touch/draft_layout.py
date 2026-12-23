@@ -6,26 +6,26 @@ pcbnew.
     python3 hw/carrier-touch/draft_layout.py [OUT.kicad_pcb]
 
 Not for fabrication. The Supermini and the screen module are unmeasured (hw/parts/parts.json:
-nominal), so their outlines, holes and models are placeholders marked NOMINAL, and the
-Supermini's pads carry no nets: which hole carries which signal is a measurement
-(doc/CARRIER.md, "Measuring a Supermini"). Nothing is routed.
+nominal); only the MSP2807's 86 x 50 mm outline is confirmed (LCDWiki, Akizuki's datasheet). Its
+holes and header positions here, and the Supermini's outline and holes, are placeholders marked
+NOMINAL, and the Supermini's pads carry no nets: which hole carries which signal is a
+measurement (doc/CARRIER.md, "Measuring a Supermini"). Nothing is routed.
 
-The arrangement (asked for 23 December 2026): the assembly no bigger than the screen module
-than it must be; USB-C at the top, the SD card slot along the top, the GBA link ports at the
-bottom, the screen over most of the front.
+The arrangement (asked for 23 December 2026): the 2.8" MSP2807 (ILI9341) in landscape, wider
+than tall, over most of the front; the assembly no bigger than the screen module; USB-C and the
+SD card slot along the top; one GBA link port at the bottom.
 
-  - the board is the screen module's outline, portrait (50 x 86 mm), plus a strip at the
-    bottom for the link sockets: the screen's 14-pin header runs along its bottom short edge
-    (the SD end is the top), so the sockets cannot share that edge;
-  - the screen module plugs into a 1x14 socket at the bottom and a 1x4 (its card) at the top,
-    11 mm above the carrier (8.5 mm socket + its headers' 2.5 mm spacer); its SD slot, under
-    its PCB at the far end, opens on the top edge;
+  - the board is the screen module's outline (86 x 50 mm), the module on its 1x14 socket at
+    the left short edge, 11 mm above the carrier (8.5 mm socket + its headers' 2.5 mm spacer);
+  - the MSP2807's own SD slot is at its right short end, so the carrier has its own micro SD
+    socket (Hirose DM3AT) at the top edge, its card entering from there;
   - the Supermini soldered flat at the top-left, under the screen, USB-C at the top edge; its
-    antenna end points down into the board over a cut-out in the carrier's ground (simulated
-    as case stacked; queued, doc/CARRIER.md);
-  - the three GBA link sockets on the carrier itself, their mouths on the bottom edge;
+    antenna end points down into the board over a cut-out in the carrier's ground (simulated as
+    case stacked, queued: doc/CARRIER.md); here the screen's 1x14 socket runs beside the
+    antenna, which that case does not model;
+  - one GBA link socket on the carrier, its mouth on the bottom edge;
   - the Battle Chip connector at the right edge; the passives under the screen; mounting holes
-    at the screen module's corner holes (NOMINAL), less the one the Supermini covers.
+    at the screen module's corner holes (NOMINAL).
 """
 import os
 import sys
@@ -41,31 +41,30 @@ THIRD = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'hw', 'lib')
 OWN_MODELS = os.path.join(THIRD, 'gbagate', 'gbagate.3dshapes')
 
 # NOMINAL dimensions (hw/parts/parts.json; tools/hw_models.py uses the same)
-SCREEN_W, SCREEN_L = 50.0, 86.0     # the 2.8" module's PCB, portrait (MSP2807-style listings)
-SCREEN_HDR_IN = 2.5                 # its header rows from its short edges
+SCREEN_W, SCREEN_H = 86.0, 50.0     # the MSP2807's PCB, landscape (confirmed: LCDWiki, Akizuki)
+SCREEN_HDR_IN = 2.5                 # its 1x14 header's row from its left short edge
 SCREEN_HOLES_IN = 3.0               # its corner holes from the edges
-SCREEN_SD = (14.5, 15.0, 5.0)       # its SD slot (across, along, from the right edge), under its PCB at the top end
 SOCKET_H, SPACER = 8.5, 2.5         # the carrier's 2.54 mm female headers; a module's male-header spacer
+SOCKET_CRT = 1.77                   # a 2.54 mm socket's courtyard from its pins' line (KiCad's footprint)
 SM_L, SM_W = 22.52, 18.0            # the Supermini (another unit measured 23.67 x 18.50)
 SM_ROW_DX, SM_PITCH, SM_PINS = 15.24, 2.54, 9
 SM_FIRST_PIN = 1.27                 # first hole from the USB end
 SM_ANT = 5.0                        # the antenna area at the far end
-SM_X = 1.2                          # its left edge from the board's (as simulated: case stacked)
+SM_X = SCREEN_HOLES_IN + 3.0 + 0.2  # its left edge: right of the top-left hole's pad
 SM_Y = 0.3                          # its USB end from the top edge: its first holes keep 0.5 mm copper to edge,
 #                                     the USB-C shell (0.6 mm past the module) still reaches past the edge
 SM_USB_H = 1.0 + 3.26               # its top with the USB-C shell, above the carrier (soldered flat)
+SD_FRONT = 8.125                    # the DM3AT's front (card) edge from its origin (its fab outline, +y)
+SD_X = 40.0                         # the micro SD socket's origin x
 LINK_FAB = (-1.6, 6.5, -3.1, 7.1)   # the MGB socket's fab outline in its footprint (x: mouth at +x; y)
-LINK_PITCH = 13.4                   # the sockets' spacing; a GBA link plug must fit in it (to measure)
-CUT = (0.0, 25.2, 16.5, 30.5)       # the antenna's ground cut-out: x0, x1, y0, y1 (as simulated)
+LINK_X = SCREEN_W / 2               # the link socket's centre
 HOLE_PAD_R = 3.0                    # an M3 hole's pad
 
-BOARD_W = SCREEN_W
-# the link sockets just below the screen's 1x14 socket, their mouths flush with the bottom edge
-HDR_Y = SCREEN_L - SCREEN_HDR_IN
-SOCKET_CRT = 1.77                   # a 2.54 mm socket's courtyard from its pins' line (KiCad's footprint)
-LINK_CRT_BACK = 2.0                 # the MGB socket's courtyard behind pad 1 (Gekkio's footprint: x -2.0)
-LINK_Y0 = HDR_Y + SOCKET_CRT + LINK_CRT_BACK      # pad 1's y: the two courtyards touching
-BOARD_H = LINK_Y0 + LINK_FAB[1]
+BOARD_W, BOARD_H = SCREEN_W, SCREEN_H
+CUT = (SCREEN_HDR_IN + SOCKET_CRT, SM_X + SM_W / 2 + 15.0, 16.5, 30.5)   # the antenna's ground cut-out (x0, x1, y0, y1)
+LINK_Y0 = BOARD_H - LINK_FAB[1]     # pad 1's y: the mouth on the bottom edge
+HDR_X = SCREEN_HDR_IN
+HDR_Y0 = (SCREEN_H - 13 * 2.54) / 2
 
 
 def seg(board, x0, y0, x1, y1, layer, width=0.1):
@@ -195,12 +194,6 @@ def ground_cut(board):
     text(board, 'NO COPPER', (x0 + x1) / 2, y1 - 2.0, pcbnew.Cmts_User, 0.8)
 
 
-def link_body(x0, y0):
-    """A link socket's fab box on the board, its footprint turned -90 (mouth down): x0, x1, y0, y1."""
-    fx0, fx1, fy0, fy1 = LINK_FAB
-    return x0 - fy1, x0 - fy0, y0 + fx0, y0 + fx1
-
-
 def main(argv):
     out = argv[0] if argv else os.path.join(HERE, 'carrier-touch-draft.kicad_pcb')
     comps, nets = LN.read_netlist(os.path.join(HERE, 'carrier-touch.net'))
@@ -229,64 +222,64 @@ def main(argv):
     supermini(board)
     ground_cut(board)
 
-    # the screen module: 1x14 at the bottom (pin 1, VCC, at the left), 1x4 (its card) at the top,
-    # both turned so their pins run +x; its model rides on the 1x14
-    span = 13 * 2.54
-    hdr_x = (SCREEN_W - span) / 2
-    place(fps, 'J6', hdr_x, HDR_Y, 90)
+    # the screen module on its 1x14 at the left short edge (pin 1, VCC, at the top); its model rides on it
+    place(fps, 'J6', HDR_X, HDR_Y0)
     add_model(fps.get('J6'), os.path.join(OWN_MODELS, 'TouchPanel_2.8in_NOMINAL.step'), (0, 0, SOCKET_H))
-    place(fps, 'J7', SCREEN_W / 2 - 3 * 2.54 / 2, SCREEN_HDR_IN, 90)
-    rect(board, 0, 0, SCREEN_W, SCREEN_L, pcbnew.F_Fab)
-    text(board, 'SCREEN MODULE ABOVE (NOMINAL 50 x 86)', SCREEN_W / 2, 42.0, pcbnew.F_Fab, 1.2)
-    sd0 = SCREEN_W - SCREEN_SD[2] - SCREEN_SD[0]
-    rect(board, sd0, 0, sd0 + SCREEN_SD[0], SCREEN_SD[1], pcbnew.Cmts_User, 0.1)
-    text(board, 'SD SLOT (ON THE SCREEN)', sd0 + SCREEN_SD[0] / 2, SCREEN_SD[1] / 2, pcbnew.Cmts_User, 0.6)
+    rect(board, 0, 0, SCREEN_W, SCREEN_H, pcbnew.F_Fab)
+    text(board, 'MSP2807 ABOVE (86 x 50; holes, headers NOMINAL)', SCREEN_W / 2 + 8, 34.0, pcbnew.F_Fab, 1.0)
+    text(board, "ITS OWN SD SLOT (RIGHT END) UNUSED", SCREEN_W - 14, 46.0, pcbnew.Cmts_User, 0.7)
 
-    # the link sockets: footprints turned -90 (the mouth, +x in the footprint, down), mouths on the edge
-    centres = [BOARD_W / 2 + (k - 1) * LINK_PITCH for k in range(3)]
+    # the micro SD socket, turned 180 so its card enters from the top edge, with its parts below it
+    place(fps, 'J7', SD_X, SD_FRONT, 180)
+    for ref, (x, y) in (('R11', (34.0, 21.0)), ('R12', (38.0, 21.0)), ('R13', (42.0, 21.0)),
+                        ('C4', (46.0, 21.0)), ('C5', (50.0, 21.0))):
+        place(fps, ref, x, y, 90)
+
+    # the link socket: footprint turned -90 (the mouth, +x in the footprint, down), mouth on the edge
     fy_mid = (LINK_FAB[2] + LINK_FAB[3]) / 2
-    for k, c in enumerate(centres, 1):
-        x0 = c + fy_mid
-        place(fps, 'J%d' % k, x0, LINK_Y0, -90)
-        place(fps, 'D%d' % k, c, HDR_Y - 5.0)
-        text(board, 'LINK %d' % k, c, BOARD_H - 1.0, pcbnew.F_Fab, 0.8)
+    place(fps, 'J1', LINK_X + fy_mid, LINK_Y0, -90)
+    place(fps, 'D1', LINK_X, LINK_Y0 - 6.0)
+    text(board, 'GBA LINK', LINK_X, BOARD_H - 1.0, pcbnew.F_Fab, 0.8)
 
     # the Battle Chip connector (fit J4 or J5) at the right edge, its pull-ups and decoupling
-    place(fps, 'J4', 47.5, 36.0)
-    place(fps, 'J5', 46.0, 64.0, 90)
-    for ref, (x, y) in (('R6', (42.0, 36.0)), ('R7', (42.0, 40.0)), ('R8', (42.0, 44.0)),
-                        ('C1', (42.0, 48.0)), ('C2', (42.0, 52.0))):
+    place(fps, 'J4', 83.5, 12.0)
+    place(fps, 'J5', 82.5, 40.0, 90)
+    for ref, (x, y) in (('R6', (77.0, 12.0)), ('R7', (77.0, 16.0)), ('R8', (77.0, 20.0)),
+                        ('C1', (77.0, 24.0)), ('C2', (77.0, 28.0))):
         place(fps, ref, x, y, 90)
     # the link's series resistors and pull-downs; the panel's backlight FET, pull-ups and bulk
-    for ref, (x, y) in (('R1', (14.0, 40.0)), ('R2', (18.0, 40.0)), ('R3', (22.0, 40.0)),
-                        ('R4', (26.0, 40.0)), ('R5', (30.0, 40.0)),
-                        ('Q1', (10.0, 68.0)), ('R9', (14.0, 68.0)), ('R10', (18.0, 68.0)),
-                        ('C3', (24.0, 68.0))):
+    for ref, (x, y) in (('R1', (54.0, 30.0)), ('R2', (58.0, 30.0)), ('R3', (62.0, 30.0)),
+                        ('R4', (66.0, 30.0)), ('R5', (70.0, 30.0)),
+                        ('Q1', (10.0, 38.0)), ('R9', (14.0, 38.0)), ('R10', (18.0, 38.0)),
+                        ('C3', (24.0, 38.0))):
         place(fps, ref, x, y, 0 if ref == 'Q1' else 90)
-    # mounting holes at the screen's corner holes, but its top-left one is under the Supermini:
-    # H1 goes to the left edge instead (an enclosure hole, not a screen standoff)
     i = SCREEN_HOLES_IN
-    holes = {'H1': (3.5, 40.0), 'H2': (SCREEN_W - i, i), 'H3': (i, SCREEN_L - i), 'H4': (SCREEN_W - i, SCREEN_L - i)}
+    holes = {'H1': (i, i), 'H2': (SCREEN_W - i, i), 'H3': (i, SCREEN_H - i), 'H4': (SCREEN_W - i, SCREEN_H - i)}
     for ref, (x, y) in holes.items():
         place(fps, ref, x, y)
     text(board, 'DRAFT ON NOMINAL DIMENSIONS - NOT FOR FABRICATION', BOARD_W / 2, -3.0, pcbnew.Cmts_User, 1.0)
 
     checks = []
-    bodies = [link_body(c + fy_mid, LINK_Y0) for c in centres]
-    checks.append(('the link sockets\' mouths on the bottom edge', all(abs(b[3] - BOARD_H) < 1e-6 for b in bodies), ''))
-    checks.append(('the link sockets behind the 1x14 socket (bodies %.2f mm apart)' % (bodies[0][2] - (HDR_Y + 1.27)),
-                   bodies[0][2] - (HDR_Y + 1.27) >= 0.5 - 1e-6, ''))
-    for ref in ('H3', 'H4'):
-        hx = holes[ref][0]
-        clear = all(b[0] >= hx + HOLE_PAD_R or b[1] <= hx - HOLE_PAD_R for b in bodies)
-        checks.append(('%s clear of the link sockets' % ref, clear, ''))
-    gap = min(b2[0] - b1[1] for b1, b2 in zip(bodies, bodies[1:]))
-    checks.append(('a link plug fits in %.1f mm (socket gap %.1f mm): to check with a measured plug'
-                   % (LINK_PITCH, gap), gap > 0, ''))
-    j7_x0 = SCREEN_W / 2 - 3 * 2.54 / 2 - 1.27
-    checks.append(('the Supermini clear of the screen\'s 1x4 socket (%.2f mm)' % (j7_x0 - (SM_X + SM_W)),
-                   j7_x0 - (SM_X + SM_W) >= 0.5, ''))
-    checks.append(('the Supermini\'s USB-C (%.2f mm) under the screen (%.1f mm)' % (SM_USB_H, SOCKET_H + SPACER),
+    fx0, fx1, fy0, fy1 = LINK_FAB
+    lb = (LINK_X - (fy1 - fy0) / 2, LINK_X + (fy1 - fy0) / 2, LINK_Y0 + fx0, LINK_Y0 + fx1)
+    checks.append(("the link socket's mouth on the bottom edge", abs(lb[3] - BOARD_H) < 1e-6, ''))
+    j7 = fps['J7']
+    sd_front = pcbnew.ToMM(j7.GetPosition().y) - SD_FRONT       # turned 180: its +y front faces up
+    checks.append(("the micro SD socket's mouth on the top edge (%.2f mm), its card entering there" % sd_front,
+                   abs(sd_front) < 1e-6 and abs(j7.GetOrientationDegrees()) == 180, ''))
+    checks.append(("the Supermini's USB end at the top edge (%.1f mm in)" % SM_Y, SM_Y <= 0.5, ''))
+    for ref, (hx, hy) in holes.items():
+        boxes = [(SM_X, SM_X + SM_W, SM_Y, SM_Y + SM_L), lb,
+                 (HDR_X - SOCKET_CRT, HDR_X + SOCKET_CRT, HDR_Y0 - SOCKET_CRT, HDR_Y0 + 13 * 2.54 + SOCKET_CRT)]
+        clear = all(hx + HOLE_PAD_R <= b[0] or hx - HOLE_PAD_R >= b[1] or hy + HOLE_PAD_R <= b[2] or
+                    hy - HOLE_PAD_R >= b[3] for b in boxes)
+        checks.append(('%s clear of the Supermini, the link socket and the 1x14' % ref, clear, ''))
+    checks.append(("the Supermini clear of the 1x14 socket (%.2f mm)" % (SM_X - (HDR_X + SOCKET_CRT)),
+                   SM_X - (HDR_X + SOCKET_CRT) >= 0.5, ''))
+    sd_left = SD_X - 7.88
+    checks.append(("the Supermini clear of the micro SD socket (%.2f mm)" % (sd_left - (SM_X + SM_W)),
+                   sd_left - (SM_X + SM_W) >= 0.5, ''))
+    checks.append(("the Supermini's USB-C (%.2f mm) under the screen (%.1f mm)" % (SM_USB_H, SOCKET_H + SPACER),
                    SM_USB_H < SOCKET_H + SPACER - 1.0, ''))
     pads_in_cut = []
     for fp in board.GetFootprints():
@@ -294,9 +287,9 @@ def main(argv):
             px, py = pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)
             if fp.GetReference() != 'U1' and CUT[0] <= px <= CUT[1] and CUT[2] <= py <= CUT[3]:
                 pads_in_cut.append('%s.%s' % (fp.GetReference(), p.GetNumber()))
-    checks.append(('no other part\'s pads in the antenna\'s ground cut-out', not pads_in_cut, pads_in_cut))
-    checks.append(('the board within the screen\'s width, and %.1f mm past its length' % (BOARD_H - SCREEN_L),
-                   BOARD_W <= SCREEN_W and BOARD_H - SCREEN_L < 10.0, ''))
+    checks.append(("no other part's pads in the antenna's ground cut-out", not pads_in_cut, pads_in_cut))
+    checks.append(("the board the screen module's outline (%g x %g)" % (BOARD_W, BOARD_H),
+                   (BOARD_W, BOARD_H) == (SCREEN_W, SCREEN_H), ''))
     bad = 0
     for what, ok, detail in checks:
         print('  %s  %s%s' % ('ok  ' if ok else 'FAIL', what, '' if ok else '  %s' % (detail,)))

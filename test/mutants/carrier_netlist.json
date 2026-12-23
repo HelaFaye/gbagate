@@ -28,6 +28,14 @@
     {"name": "the link socket's shell left floating",
      "file": "hw/carrier-touch/carrier_touch.py",
      "old": "        b.connect('GND', j, 'SH')          # the socket's shell\n",
+     "new": ""},
+    {"name": "the card's CMD and DAT0 swapped",
+     "file": "hw/carrier-touch/carrier_touch.py",
+     "old": "('CMD', 'SPI_MOSI'), ('CLK', 'SPI_SCK'), ('DAT0', 'SPI_MISO'),",
+     "new": "('CMD', 'SPI_MISO'), ('CLK', 'SPI_SCK'), ('DAT0', 'SPI_MOSI'),"},
+    {"name": "no pull-up on the card's CS",
+     "file": "hw/carrier-touch/carrier_touch.py",
+     "old": "    b.resistor('R11', '10k', 'SD_CS', '+3V3', 'pull-up, the card\\'s CS: deselected while the GPIO floats')\n",
      "new": ""}
   ]
 }

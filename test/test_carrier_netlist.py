@@ -135,7 +135,15 @@ def main():
     check('the backlight: from 3V3 through the P-FET, its gate on the GPIO',
           on('Q1', CT.PFET_PIN['S']) == '+3V3' and on('Q1', CT.PFET_PIN['D']) == 'LCD_BL' and
           on('J6', P['LED']) == 'LCD_BL' and on('Q1', CT.PFET_PIN['G']) == 'LCD_BL_GATE')
-    for net, value, why in (('LCD_BL_GATE', '10k', 'the backlight off at boot'),
+    M = CT.MICROSD_PIN
+    check('the micro SD socket in SPI mode: CS on SD_CS, CMD on MOSI, CLK on SCK, DAT0 on MISO, 3V3, GND, shell',
+          on('J7', M['CS']) == 'SD_CS' and on('J7', M['CMD']) == 'SPI_MOSI' and on('J7', M['CLK']) == 'SPI_SCK' and
+          on('J7', M['DAT0']) == 'SPI_MISO' and on('J7', M['VDD']) == '+3V3' and on('J7', M['VSS']) == 'GND' and
+          on('J7', 'SH') == 'GND')
+    check('the card is a footprint of hw/parts (microsd_socket)', b.parts['J7'][1] == CT.FP['microsd_socket'])
+    for net, value, why in (('SD_CS', '10k', "the card deselected while the GPIO floats"),
+                            ('SD_DAT1', '10k', 'DAT1 not left floating'), ('SD_DAT2', '10k', 'DAT2 not left floating'),
+                            ('LCD_BL_GATE', '10k', 'the backlight off at boot'),
                             ('LCD_RST', '10k', 'the panel out of reset while the GPIO floats'),
                             ('I2C_SDA', '4.7k', "the bus's pull-up"), ('I2C_SCL', '4.7k', "the bus's pull-up"),
                             ('EXP_INT', '10k', 'the shared open-drain INT')):
