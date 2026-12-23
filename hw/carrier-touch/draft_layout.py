@@ -15,7 +15,10 @@ the arrangement:
     keeps a socket), the ground running up to it (simulated as case notch: -5 MHz from the
     baseline, 96.6%; a 15 mm keep-out around it, notch_keepout, +54 MHz for nothing);
     "overhang" (the antenna past the edge) would leave the rows' last pins off the board;
-  - USB-C at the module's other end, pointing down into a clear zone for the plug;
+  - USB-C at the module's other end: the plug enters along the module, above the carrier
+    (the module is on sockets), so the carrier keeps a height-limited zone under the plug
+    and a corridor for the cable to the left edge; the socket rows keep 0.95 mm from the
+    notch's edges;
   - the touch panel to the right, never over the module (doc/CARRIER.md, antenna results);
   - the three link breakouts (hw/lib/GB-BRK-LINK-B, 30 x 35 mm) along the bottom edge,
     their sockets' link ports facing out;
@@ -46,7 +49,16 @@ BRK_PORT_X = 25.4                   # its link port, from the outline's left (th
 BOARD_W, BOARD_H = 116.0, 92.0
 SM_X, SM_Y = 4.0, 0.6               # the Supermini's outline, top-left corner: antenna end 0.6 mm in from the top edge
 #                                     (its last holes then clear the edge rule; nominal: recheck when measured)
-NOTCH_W, NOTCH_D = 12.4, 6.0        # as simulated (hw/sim/antenna_placement.py, notch); the notch under the antenna: between the pin rows, as deep as the antenna area
+NOTCH_W, NOTCH_D = 10.8, 6.0        # as simulated (hw/sim/antenna_placement.py, notch); the notch under the antenna: between the pin rows, as deep as the antenna area
+# Mechanical (NOMINAL: the sockets bought and the measured module decide)
+SOCKET_W, SOCKET_H = 2.54, 8.5      # a 2.54 mm female header's body: width, height above the carrier
+SM_T = 1.0                          # the Supermini's PCB thickness (as the antenna model's)
+SOCKET_TO_NOTCH = 0.9               # least room from a socket body to the notch's edge (routing and part tolerance)
+USB_ABOVE_TOP = 1.6                 # the USB-C opening's centre above the module's top (a 3.2 mm top-mount shell)
+USB_PLUG_W, USB_PLUG_T = 12.35, 6.5 # a Type-C plug's overmold, the spec's maximum: width, thickness (to verify)
+USB_PLUG_L = 30.0                   # overmold and strain relief, from the module's end (typical cables; assumed)
+CABLE_BAND = 10.0                   # the corridor the cable takes to the left edge, at the plug's far end
+PART_MARGIN = 0.8                   # below the plug's underside
 KEEPOUT = 0.5                       # copper keep-out: the notch and this much around it. A 15 mm keep-out
 #                                     (Espressif's guidance) moved the stand-in's resonance +54 MHz for no
 #                                     efficiency (hw/sim/results/2026-12-23-notch.json: notch_keepout)
@@ -113,10 +125,52 @@ def supermini(board):
     text(board, 'ANTENNA', cx, y0 + SM_ANT / 2, pcbnew.Cmts_User, 0.8)
     text(board, 'U1 NOMINAL', cx, y0 + SM_L / 2, pcbnew.F_Fab, 1.0)
     text(board, 'USB-C', cx, y0 + SM_L + 1.0, pcbnew.Cmts_User, 0.8)
-    # the plug's clear zone below the USB end
-    rect(board, cx - 6, y0 + SM_L, cx + 6, y0 + SM_L + 22, pcbnew.Cmts_User, 0.1)
-    text(board, 'USB PLUG CLEAR', cx, y0 + SM_L + 12, pcbnew.Cmts_User, 0.7)
+    # the socket rows' bodies as courtyards, so the design rules keep parts off them
+    for sx in (cx - SM_ROW_DX / 2, cx + SM_ROW_DX / 2):
+        for a, b in (((sx - SOCKET_W / 2, y0), (sx + SOCKET_W / 2, y0)),
+                     ((sx + SOCKET_W / 2, y0), (sx + SOCKET_W / 2, y0 + SM_L)),
+                     ((sx + SOCKET_W / 2, y0 + SM_L), (sx - SOCKET_W / 2, y0 + SM_L)),
+                     ((sx - SOCKET_W / 2, y0 + SM_L), (sx - SOCKET_W / 2, y0))):
+            c = pcbnew.PCB_SHAPE(fp, pcbnew.SHAPE_T_SEGMENT)
+            c.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1])))
+            c.SetEnd(pcbnew.VECTOR2I(MM(b[0]), MM(b[1])))
+            c.SetLayer(pcbnew.F_CrtYd)
+            c.SetWidth(MM(0.05))
+            fp.Add(c)
+    # the plug's zone: nothing taller than its underside, and the cable's corridor to the left edge
+    end = y0 + SM_L
+    hmax = usb_part_height()
+    px0, px1 = cx - USB_PLUG_W / 2 - 0.5, cx + USB_PLUG_W / 2 + 0.5
+    rect(board, px0, end, px1, end + USB_PLUG_L, pcbnew.Cmts_User, 0.1)
+    text(board, 'USB-C PLUG', cx, end + 8, pcbnew.Cmts_User, 0.8)
+    text(board, 'PARTS < %.1f mm' % hmax, cx, end + 10, pcbnew.Cmts_User, 0.7)
+    rect(board, 0, end + USB_PLUG_L - CABLE_BAND, px1, end + USB_PLUG_L, pcbnew.Cmts_User, 0.1)
+    text(board, 'CABLE TO EDGE', px0 / 2 + 1, end + USB_PLUG_L - CABLE_BAND / 2, pcbnew.Cmts_User, 0.6)
     return fp
+
+
+def usb_part_height():
+    """How tall a carrier part under the plug may be: the plug's underside above the carrier's top, less a margin."""
+    return SOCKET_H + SM_T + USB_ABOVE_TOP - USB_PLUG_T / 2 - PART_MARGIN
+
+
+def mechanical_checks():
+    """(what, ok, detail) for the clearances the nominal numbers give."""
+    cx = SM_X + SM_W / 2
+    body = cx - SM_ROW_DX / 2 + SOCKET_W / 2          # the left socket body's inner face
+    room = (cx - NOTCH_W / 2) - body
+    end = SM_Y + SM_L
+    px0 = cx - USB_PLUG_W / 2 - 0.5
+    hole_r = 3.0                                       # M3 hole's pad
+    h4 = (3.5, 40.0)
+    corridor_y0 = end + USB_PLUG_L - CABLE_BAND
+    return [
+        ('socket bodies %.2f mm from the notch (>= %.1f)' % (room, SOCKET_TO_NOTCH), room >= SOCKET_TO_NOTCH - 1e-9, ''),
+        ('parts under the plug below %.1f mm' % usb_part_height(), usb_part_height() > 3.0, ''),
+        ('the plug zone and cable corridor end above the link breakouts (y %.1f < %.1f)' %
+         (end + USB_PLUG_L, BRK_Y), end + USB_PLUG_L < BRK_Y, ''),
+        ('H4 clear of the cable corridor', h4[1] + hole_r <= corridor_y0 or h4[0] - hole_r >= px0, ''),
+    ]
 
 
 def keepout(board):
@@ -208,10 +262,14 @@ def main(argv):
                                                      (112.5, BOARD_H - 3.5), (3.5, 40.0))):
         place(fps, ref, x, y)
     text(board, 'DRAFT ON NOMINAL DIMENSIONS - NOT FOR FABRICATION', BOARD_W / 2, -3.0, pcbnew.Cmts_User, 1.5)
+    bad = 0
+    for what, ok, _ in mechanical_checks():
+        print('  %s  %s' % ('ok  ' if ok else 'FAIL', what))
+        bad += not ok
     pcbnew.SaveBoard(out, board)
     print('saved %s: %.0f x %.0f mm, %d footprints (U1 NOMINAL, no nets on it), notch %g x %g mm'
           % (out, BOARD_W, BOARD_H, len(fps) + 1, NOTCH_W, NOTCH_D))
-    return 0
+    return 1 if bad else 0
 
 
 if __name__ == '__main__':

@@ -80,16 +80,16 @@ CASES = {
     'panel_side_15': 'edge, with the panel 15 mm to the side',
     'panel_end_10':  'the carrier runs past the module with a keepout, and the panel starts 10 mm beyond the antenna end',
     'panel_over':    'edge, with the panel stacked over the module, antenna included',
-    'notch':         'the draft layout: the antenna end 0.6 mm in from the carrier edge, over a 12.4 x 6 mm notch '
+    'notch':         'the draft layout: the antenna end 0.6 mm in from the carrier edge, over a 10.8 x 6 mm notch '
                      'cut through the carrier; the carrier ground runs to the notch',
     'notch_keepout': "notch, with the draft's keep-out: no carrier ground within 15 mm of the notch "
-                     '(42.4 mm wide, 20 mm in from the edge)',
+                     '(40.8 mm wide, 20 mm in from the edge)',
 }
 
 # The draft layout's notch (hw/carrier-touch/draft_layout.py): x half-width, depth, and the
 # antenna end's distance in from the edge; on the fine grid (0.4 mm, from x = -13, y = 14),
 # so it moves no grid line
-NOTCH_HALF, NOTCH_D, NOTCH_IN = 6.2, 6.0, 0.6
+NOTCH_HALF, NOTCH_D, NOTCH_IN = 5.4, 6.0, 0.6
 
 
 PANEL = (50.0, 70.0)              # the panel module's metal, x by y (nominal: a 2.8" module)
