@@ -335,7 +335,10 @@ can use. Searched 23 December 2026: Gekkio's library (043cfae, its latest: a
 footprint and a `.wrl` name, no model), Gekkio's `gb-hardware`, Palmr's
 `gb-link-cable` (footprint only), the TinyGB Printer (Gekkio's footprint copied,
 no model), Printables, MakerWorld and Thingiverse (cases and adapters, no
-socket). `tools/hw_models.py` draws a NOMINAL envelope on the footprint's fab
+socket), GrabCAD (searched by the user: none). GB-Link's adapter (GB-Link USB
+V2) has a standard GBA/GBC link socket, but only its firmware, web client and
+launcher are published (github.com/GB-Link): no hardware files, so no model;
+its maker sells the same kind of socket loose, on a breakout (Tindie, vaguilar). `tools/hw_models.py` draws a NOMINAL envelope on the footprint's fab
 outline until one is measured. With calipers, on a socket you have (loose, or on
 a GB-BRK-LINK-B), pins down, mouth facing you, from pad 1:
 
