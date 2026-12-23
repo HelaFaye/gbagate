@@ -166,8 +166,10 @@ def supermini(board):
     text(board, 'U1 NOMINAL', cx, y0 + SM_L / 2, pcbnew.F_Fab, 1.0)
     text(board, 'USB-C', cx, y0 + 4.0, pcbnew.Cmts_User, 0.8)
     fp.Reference().SetPosition(pcbnew.VECTOR2I(MM(cx), MM(y0 + 8.0)))
+    # the model runs from the USB end towards +y (up); here the antenna points down the board, so
+    # it is turned 180 degrees about its first hole on the right-hand row (the left row's, turned)
     add_model(fp, os.path.join(OWN_MODELS, 'ESP32-S3_SuperMini_Flat_NOMINAL.step'),
-              (cx - SM_ROW_DX / 2, -(SM_Y + SM_FIRST_PIN), 0))
+              (cx + SM_ROW_DX / 2, -(SM_Y + SM_FIRST_PIN), 0), (0, 0, 180))
     return fp
 
 
