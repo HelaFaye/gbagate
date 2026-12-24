@@ -146,6 +146,52 @@ batches of 150: one cut of thousands of tools ran out of memory.
 - Openings are rectangular, sized by hand where a plug's overmold matters.
 - The skin is the union of boxes round each part (grown by a wall), so its
   outside steps rather than following curves.
+- It knows nothing yet of the material's strength (Next, below).
+
+## Next: the material's strength (planned)
+
+A future CRADL should know what its material can carry, so it knows how thin
+a skin can be before it fails, where it needs a rib (a cross beam), and where
+it must keep away. The first material is recorded:
+`hw/materials/siraya-blu-clear-v2.json`, from Siraya Tech's own data sheet
+(tensile 51 MPa at yield, modulus 1800 MPa, elongation 32 %, flexural modulus
+1750 MPa, HDT 70 C at 0.455 MPa, notched Izod 45 J/m, Shore D80; units
+inferred from the test methods, the sheet prints none).
+
+What it would do:
+
+- **Allowable stress, not yield.** Printed resin is weaker than its coupons:
+  layers, orientation, voids, post-cure, UV and creep. Use the yield stress
+  over a safety factor (about 3 for a resin part carrying load), and the
+  modulus for stiffness.
+- **Loads the case meets.** A plug pushed in and pulled out (USB-C: up to about
+  20 N; the GBA link plug: to be measured), a finger on the screen (about
+  10 N), screws clamping, a drop. The board's connectors take most of a plug's
+  force through the board, which the case holds flat.
+- **Thin where it can be.** Each skin panel between supports (the board it
+  presses on, walls, bosses) is a plate: from its span, the load and the
+  material, the thickness for an allowed stress and deflection. Where the
+  minimum printable wall (about 0.8 mm) or the wall asked for is not enough,
+  a rib across the span instead of a thicker panel.
+- **Bosses and inserts.** Heat-set inserts are made for thermoplastics: a
+  thermoset resin does not flow round them and can crack. For resin: glued-in
+  or press-fit inserts, or screws into the resin with a boss sized from the
+  hoop stress, the wall round the hole set by it.
+- **Snap fits** sized from the elongation (32 % at break; design strain a
+  fraction of it), if the halves are to clip instead of screw.
+- **Keep-outs.** Areas the case must not touch or press (an antenna, a part that
+  flexes, a button), and a temperature keep-out: HDT 70 C, so nothing hot
+  against the resin (the regulator, the module under load).
+- **Fillets** in internal corners, where a skin's stepped boxes now concentrate
+  stress.
+- **Checked, not assumed.** FreeCAD's FEM workbench (CalculiX) is on the laptop
+  with FreeCAD: the case under those loads, with the material's numbers, before
+  a print.
+
+Still missing from the material's sheet: flexural strength, the post-cure its
+figures assume, shrinkage, creep, layer anisotropy, UV ageing. A coupon print
+(tensile bars in two orientations, a bending bar) would fill the ones that
+matter here.
 
 ## The touch carrier
 
