@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""render_case.py -- put the case (tools/case_model.py) on the routed carrier for a 3D render: a
+"""render_case.py -- put a CRADL case (tools/cradl: back.step, front.step) on the routed carrier for a 3D render: a
 footprint at the board's origin carries the back shell and the front bezel, see-through, either
 in place or pulled apart along z. With KiCad's pcbnew.
 
@@ -30,9 +30,13 @@ def main(argv):
     fp.Value().SetVisible(False)
     fp.SetPosition(pcbnew.VECTOR2I(0, 0))
     board.Add(fp)
-    for name, dz in (('case_back_shell.step', -explode), ('case_front_bezel.step', explode)):
+    for names, dz in ((('back.step', 'case_back_shell.step'), -explode),
+                      (('front.step', 'case_front_bezel.step'), explode)):
+        found = [n for n in names if os.path.exists(os.path.join(case_dir, n))]
+        if not found:
+            raise SystemExit('render_case.py: none of %s in %s' % (names, case_dir))
         m = pcbnew.FP_3DMODEL()
-        m.m_Filename = os.path.abspath(os.path.join(case_dir, name))
+        m.m_Filename = os.path.abspath(os.path.join(case_dir, found[0]))
         m.m_Offset = pcbnew.VECTOR3D(0, 0, dz)
         m.m_Opacity = opacity
         fp.Models().push_back(m)
