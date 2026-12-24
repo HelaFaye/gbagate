@@ -8,8 +8,10 @@ pcbnew.
 Not for fabrication. The Supermini and the screen module are unmeasured (hw/parts/parts.json:
 nominal). The MSP2807's outline, holes and header rows are from LCDWiki's outline drawing
 (MSP2807_Size.pdf, V1.0) and Akizuki's datasheet photo of its back; its card slot's size is
-estimated from that photo. The Supermini's outline and holes are placeholders marked NOMINAL, and the Supermini's pads carry no nets: which hole carries which signal is a
-measurement (doc/CARRIER.md, "Measuring a Supermini"). Nothing is routed.
+estimated from that photo. The Supermini's outline is marked NOMINAL (the user's working figures);
+its pads carry the netlist's nets, by the pin order its schematic, a published footprint and the
+user's board agree on; its underside pads' places are approximate (doc/CARRIER.md, "Measuring a
+Supermini"). route_board.py routes it.
 
 The arrangement (asked for 23 December 2026): the 2.8" MSP2807 (ILI9341) in landscape, wider
 than tall, over most of the front; the assembly no bigger than the screen module; USB-C and the
@@ -160,6 +162,20 @@ def place(fps, ref, x, y, rot=0):
         fp.SetOrientationDegrees(rot)
 
 
+# The Supermini's pads, from the top, USB up (its footprint's frame: x right, y down from its centre):
+# the edge rows as its schematic (DeepBlue Embedded's, 2024-10-08: H1, H2), 9veedz's footprint
+# (github.com/9veedz/esp32s3supermini at 3fb5b0c, MIT) and the user's board agree; the underside
+# pads at 9veedz's places, approximate until measured, by its labels (the schematic agrees on the
+# set; the column 39-42/45-48 is cross-labelled there, and unused here)
+SM_EDGE_L = ['GPIO43', 'GPIO44'] + ['GPIO%d' % n for n in range(1, 8)]   # TX, RX, 1-7
+SM_EDGE_R = ['5V', 'GND', '3V3'] + ['GPIO%d' % n for n in range(13, 7, -1)]
+SM_INNER = {14: (5.4, 8.2), 15: (5.5, 6.3), 16: (5.5, 4.5), 17: (5.5, 2.7), 18: (5.6, 0.9), 21: (5.6, -0.9),
+            33: (5.6, -2.7), 34: (5.6, -4.5), 35: (3.0, 0.9), 36: (3.0, -0.9), 37: (3.0, -2.7), 38: (3.0, -4.6),
+            39: (-5.8, 8.1), 40: (-5.8, 6.3), 41: (-5.7, 4.5), 42: (-5.7, 2.7), 45: (-5.75, 0.9),
+            46: (-5.65, -0.9), 47: (-5.65, -2.7), 48: (-5.7, -4.4)}
+SM_USB_LEGS = ((4.75, -10.7), (-4.75, -10.7), (4.75, -6.5), (-4.75, -6.5))   # the USB-C's legs (tools/hw_models.py)
+
+
 def ref_at(fps, ref, dx, dy):
     """Put a part's reference beside it (dx, dy mm from its centre, upright), clear of its
     neighbours in a tight row."""
@@ -171,25 +187,37 @@ def ref_at(fps, ref, dx, dy):
         r.SetPosition(pcbnew.VECTOR2I(p.x + MM(dx), p.y + MM(dy)))
 
 
-def supermini(board):
-    """A placeholder footprint, soldered flat: the nominal outline and edge-row holes, no nets."""
+def supermini(board, nets):
+    """The Supermini soldered flat: its edge rows as plated holes, its underside pads as plated holes
+    under them (soldered from the back), clearance holes for the USB-C's legs; pads named and netted
+    as the netlist's U1 (nets: pad name -> NETINFO_ITEM)."""
     fp = pcbnew.FOOTPRINT(board)
     fp.SetReference('U1')
     fp.SetValue('ESP32-S3 SuperMini (NOMINAL footprint)')
     fp.SetFPID(pcbnew.LIB_ID('gbagate', 'ESP32-S3_SuperMini_Flat_NOMINAL'))
     board.Add(fp)
     cx = SM_X + SM_W / 2
-    for side, sx in (('L', cx - SM_ROW_DX / 2), ('R', cx + SM_ROW_DX / 2)):
-        for k in range(SM_PINS):
-            pad = pcbnew.PAD(fp)
-            pad.SetNumber('%s%d' % (side, k + 1))
-            pad.SetAttribute(pcbnew.PAD_ATTRIB_PTH)
-            pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
-            pad.SetSize(pcbnew.VECTOR2I(MM(1.7), MM(1.7)))
-            pad.SetDrillSize(pcbnew.VECTOR2I(MM(1.0), MM(1.0)))
-            pad.SetLayerSet(pcbnew.PAD.PTHMask())
-            pad.SetPosition(pcbnew.VECTOR2I(MM(sx), MM(SM_Y + SM_FIRST_PIN + k * SM_PITCH)))
-            fp.Add(pad)
+    cy = SM_Y + SM_L / 2
+
+    def hole(name, x, y, size, drill, plated=True):
+        pad = pcbnew.PAD(fp)
+        pad.SetNumber(name)
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_PTH if plated else pcbnew.PAD_ATTRIB_NPTH)
+        pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
+        pad.SetSize(pcbnew.VECTOR2I(MM(size), MM(size)))
+        pad.SetDrillSize(pcbnew.VECTOR2I(MM(drill), MM(drill)))
+        pad.SetLayerSet(pcbnew.PAD.PTHMask() if plated else pcbnew.PAD.UnplatedHoleMask())
+        pad.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+        fp.Add(pad)
+        if name in nets:
+            pad.SetNet(nets[name])
+    for names, sx in ((SM_EDGE_L, cx - SM_ROW_DX / 2), (SM_EDGE_R, cx + SM_ROW_DX / 2)):
+        for k, name in enumerate(names):
+            hole(name, sx, SM_Y + SM_FIRST_PIN + k * SM_PITCH, 1.7, 1.0)
+    for n, (fx, fy) in SM_INNER.items():
+        hole('GPIO%d' % n, cx + fx, cy + fy, 1.2, 0.6)
+    for fx, fy in SM_USB_LEGS:
+        hole('', cx + fx, cy + fy, 1.6, 1.6, plated=False)
     # its outline as the courtyard: soldered flat, nothing goes under it
     y0, y1 = SM_Y, SM_Y + SM_L
     for a, b in (((SM_X, y0), (SM_X + SM_W, y0)), ((SM_X + SM_W, y0), (SM_X + SM_W, y1)),
@@ -211,6 +239,41 @@ def supermini(board):
     add_models(fp, 'ESP32-S3_SuperMini_Flat_NOMINAL',
               (cx + SM_ROW_DX / 2, -(SM_Y + SM_FIRST_PIN), 0), (0, 0, 180))
     return fp
+
+
+def rule_area(board, name, layers, box, tracks=True, vias=True, fill=True):
+    x0, x1, y0, y1 = box
+    z = pcbnew.ZONE(board)
+    z.SetIsRuleArea(True)
+    z.SetDoNotAllowTracks(tracks)
+    z.SetDoNotAllowVias(vias)
+    z.SetDoNotAllowZoneFills(fill)
+    z.SetDoNotAllowPads(False)
+    z.SetDoNotAllowFootprints(False)
+    ls = pcbnew.LSET()
+    for l in layers:
+        ls.AddLayer(l)
+    z.SetLayerSet(ls)
+    poly = z.Outline()
+    poly.NewOutline()
+    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        poly.Append(MM(x), MM(y))
+    z.SetZoneName(name)
+    board.Add(z)
+
+
+def keepouts(board):
+    """For routing: no top-layer copper under the Supermini but its pads (its underside pads and
+    vias sit on it), no vias under it at all; no tracks in the antenna's cut-out beyond the
+    module, nor under the antenna itself (tools/hw_models.py SM['antenna'], with 0.75 mm round)."""
+    cx, cy = SM_X + SM_W / 2, SM_Y + SM_L / 2
+    rule_area(board, 'no top copper under the Supermini', (pcbnew.F_Cu,), (SM_X, SM_X + SM_W, 0.0, SM_Y + SM_L))
+    rule_area(board, 'no vias under the Supermini', (pcbnew.F_Cu, pcbnew.B_Cu),
+              (SM_X, SM_X + SM_W, 0.0, SM_Y + SM_L), tracks=False, fill=False)
+    rule_area(board, 'no tracks in the antenna cut-out past the module', (pcbnew.F_Cu, pcbnew.B_Cu),
+              (CUT[0], CUT[1], SM_Y + SM_L, CUT[3]))
+    rule_area(board, 'no tracks under the antenna', (pcbnew.F_Cu, pcbnew.B_Cu),
+              (cx - 5.75 - 0.75, cx + 1.0 + 0.75, cy + 9.53 - 0.75, SM_Y + SM_L))
 
 
 def ground_cut(board):
@@ -262,8 +325,14 @@ def main(argv):
                     if p.GetNumber() == pin:
                         p.SetNet(net)
     rect(board, 0, 0, BOARD_W, BOARD_H, pcbnew.Edge_Cuts, 0.1)
-    supermini(board)
+    netmap = {}
+    for name, nodes in nets:
+        for ref, pin in nodes:
+            if ref == 'U1':
+                netmap[pin] = board.FindNet(name)
+    supermini(board, netmap)
     ground_cut(board)
+    keepouts(board)
 
     # the screen module on its 1x14 at the left short edge (pin 1, VCC, at the top); its model rides on it
     place(fps, 'J6', HDR_X, HDR_Y0)
@@ -352,7 +421,7 @@ def main(argv):
         print('  %s  %s%s' % ('ok  ' if ok else 'FAIL', what, '' if ok else '  %s' % (detail,)))
         bad += not ok
     pcbnew.SaveBoard(out, board)
-    print('saved %s: %.1f x %.1f mm, %d footprints (U1 NOMINAL, no nets on it)'
+    print('saved %s: %.1f x %.1f mm, %d footprints (U1 NOMINAL, its pads netted)'
           % (out, BOARD_W, BOARD_H, len(fps) + 1))
     return 1 if bad else 0
 
