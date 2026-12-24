@@ -52,13 +52,22 @@ see-through, in place or pulled apart, for `kicad-cli pcb render`.
 - A box round the board's outline (edge clearance, walls) from below its lowest
   part to above its tallest, cut in two at the parting plane (`split` mm above
   the board's front).
-- Every part, the board included, is relieved by its bounding box grown by
-  `clear`, carried to the parting plane so each half lifts straight off. The
-  board is grown by `edge_clear` round its edge and not at all on its back:
-  that face presses on the case.
+- Every part is relieved by its own shape: its solid grown by `clear`
+  (OpenCASCADE's offset), and the volume it sweeps to the parting plane (a prism
+  from each face that looks that way, run to the plane), so each half lifts
+  straight off. Where the offset fails (KiCad's library models with rounded
+  edges, often), that part takes its bounding box, grown and carried the same
+  way; the report counts them. `"recess": "box"` gives every part its box
+  (seconds, not minutes). The board is grown by `edge_clear` round its edge and
+  not at all on its back: that face presses on the case.
+- A part whose dimensions are not sure gets extra room along the axes in
+  doubt: a footprint's `CRADL_TOLERANCE` field (`x 0.3 y 0.5 z 0.4`, any of the
+  axes, or one number for all three), or `"tolerance": {"U1": "z 0.4"}` in the
+  config. The grown part is copied, moved that far both ways along each axis
+  (in steps where a feature is thinner than that), before the sweep; a box
+  grows by it.
 - Mounting holes: the screw's clearance and counterbore in the front half, a
   heat-set insert's hole in the back half under the board.
-- Bounding boxes keep it robust: an oddly shaped part gets a box-shaped recess.
 
 ### The markers on the board
 
@@ -68,8 +77,9 @@ see-through, in place or pulled apart, for `kicad-cli pcb render`.
 - A rule area named `CRADL window ...`: a hole through that side's cover (a
   display's active area).
 - A footprint field `CRADL_OPENING` = `top|bottom|left|right [WxH] [:part]`: a
-  hole through that wall for what the footprint's model has at that edge (a
-  connector's mouth), W x H mm if given, else the part grown by `plug_margin`;
+  hole through that wall, from the face of what the footprint's model has at
+  that edge (a connector's mouth) outwards, W x H mm if given, else the part
+  grown by `plug_margin`;
   `:part` picks the model files whose names contain it (a module whose model
   has several files). If nothing of the model reaches the edge (a cable leaving
   a connector inside), the opening runs from the whole model to the wall.
@@ -82,14 +92,18 @@ are hidden.
 `split` (parting plane above the board's front), `clear` (0.25), `edge_clear`
 (0.3), `wall` (1.6), `back_wall` (1.0), `top_wall` (1.2), `plug_margin` (1.8),
 `screw` ([3.4, 6.2, 2.2]: clearance, counterbore diameter and depth), `insert`
-([4.0, 4.6]: hole, depth). Any left out take these defaults.
+([4.0, 4.6]: hole, depth), `tolerance` (by reference, as above), `recess`
+(`shape` or `box`). Any left out take these defaults.
 
 ### Running it
 
 KiCad 10 (`kicad-cli`, its Python) and FreeCAD (26.3 here). In a sandbox that
 keeps `~/.config` read-only, point `KICAD_CONFIG_HOME`, `KICAD_CACHE_HOME`,
 `FREECAD_USER_HOME` and `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME` at
-writable folders. On the touch carrier the whole run takes about 9 seconds.
+writable folders. On the touch carrier (250 solids, 178 of them with extra
+tolerance) the case takes about 5 minutes with shaped recesses, alongside a
+Linux build on the same laptop, and 9 seconds with boxes. The cuts go in
+batches of 150: one cut of thousands of tools ran out of memory.
 
 ### Things KiCad's export does that the tools allow for
 
@@ -102,7 +116,8 @@ writable folders. On the touch carrier the whole run takes about 9 seconds.
 
 ### Not yet
 
-- Recesses are boxes, not the parts' own shapes.
+- Tolerance corners: between two axes the moved copies leave the corner a
+  little short of a full box sum.
 - The case is a plain box: no rounded corners, no draft angles, no snap fits.
 - Openings are rectangular, sized by hand where a plug's overmold matters.
 - Spacers between stacked boards are not drawn.

@@ -592,11 +592,14 @@ The touch carrier and its case are made by CRADL, the user's name (24 December
 everything on it: `doc/CRADL.md` has the method and its tools, which take any
 KiCad board. For this board: the draft draws its markers (the antenna pocket of
 case `back_pocket`, the screen's window, openings for the USB-C, the link plug,
-the card slot and J5's cable), and `hw/carrier-touch/cradl.json` holds its
+the card slot and J5's cable; extra tolerance on the Supermini, x 0.3, y 0.5,
+z 0.4 mm, while its dimensions are working figures), and
+`hw/carrier-touch/cradl.json` holds its
 numbers (parting at the screen's PCB, 12.6 mm over the carrier; 0.25 mm
 clearances; M3 screws into heat-set inserts). The case it gives (24 December
-2026, on the laptop): back 89.9 x 53.9 x 19.8 mm, front 89.9 x 53.9 x 5.4 mm,
-both valid solids, 30.2 and 7.8 cm3.
+2026, on the laptop, shaped recesses): back 89.9 x 53.9 x 19.8 mm, front
+89.9 x 53.9 x 5.4 mm, both valid solids, 30.1 and 7.8 cm3; 35 of its 250
+solids fell back to boxes (KiCad's resistor, socket, SOT and JST models).
 
 ## Antenna placement (simulation)
 
