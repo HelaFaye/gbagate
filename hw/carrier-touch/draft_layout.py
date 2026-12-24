@@ -329,6 +329,7 @@ def cradl_markers(board, fps):
         fp = fps.get(ref) if ref != 'U1' else [f for f in board.GetFootprints() if f.GetReference() == 'U1'][0]
         if fp is not None:
             fp.SetField('CRADL_OPENING', opening)
+            fp.GetField('CRADL_OPENING').SetVisible(False)   # data for the case, not silkscreen
 
 
 def ground_cut(board):
