@@ -174,6 +174,8 @@ SM_INNER = {14: (5.4, 8.2), 15: (5.5, 6.3), 16: (5.5, 4.5), 17: (5.5, 2.7), 18: 
             39: (-5.8, 8.1), 40: (-5.8, 6.3), 41: (-5.7, 4.5), 42: (-5.7, 2.7), 45: (-5.75, 0.9),
             46: (-5.65, -0.9), 47: (-5.65, -2.7), 48: (-5.7, -4.4)}
 SM_USB_LEGS = ((4.75, -10.7), (-4.75, -10.7), (4.75, -6.5), (-4.75, -6.5))   # the USB-C's legs (tools/hw_models.py)
+EDGE_CLR = 0.5                        # no tracks this close to the board edge (KiCad's default; Freerouting
+#                                       otherwise keeps only its track clearance from the outline)
 SM_LAND_W, SM_LAND_OUT = 1.5, 1.3     # a castellation's land: its width, and how far it runs past the module's edge
 
 
@@ -298,6 +300,9 @@ def keepouts(board):
     for fx, fy in ((1.7, -9.8), (-1.8, -9.8)):           # B+, B- (9veedz), mirrored
         rule_area(board, 'no copper under the Supermini\'s battery pad', (pcbnew.B_Cu,),
                   (cx - fx - 1.3, cx - fx + 1.3, cy + fy - 1.3, cy + fy + 1.3))
+    for box in ((0, BOARD_W, 0, EDGE_CLR), (0, BOARD_W, BOARD_H - EDGE_CLR, BOARD_H),
+                (0, EDGE_CLR, 0, BOARD_H), (BOARD_W - EDGE_CLR, BOARD_W, 0, BOARD_H)):
+        rule_area(board, 'no tracks by the board edge', (pcbnew.F_Cu, pcbnew.B_Cu), box, fill=False)
     ax0, ax1 = cx - 1.0, cx + 5.75                        # the antenna, across
     rule_area(board, 'no tracks under the antenna', (pcbnew.F_Cu, pcbnew.B_Cu),
               (ax0 - 0.75, ax1 + 0.75, cy + 9.53 - 0.75, SM_Y + SM_L))

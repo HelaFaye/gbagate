@@ -661,6 +661,16 @@ not the chip's; read them against each other and against ~100 MHz):
   and 96.0%. Taking the carrier's ground away for 15 mm around the notch
   moves the resonance +54 MHz for no gain, so the draft keeps its ground up
   to the notch.
+- **The Supermini on the carrier's back, under the case** (24 December 2026,
+  `hw/sim/results/2026-12-24-back.json`; cases `back`, `back_noresin`). On
+  the back with no case the antenna barely moves: 2.380 GHz, -33 MHz, ~100%
+  efficiency, as the stacked case. With the case's resin solid against it
+  (Blu Clear V2's figures unpublished: permittivity 3.0 and 3.6, loss tangent
+  0.03), its resonance falls about 500 MHz, to 1.91 and 1.86 GHz: at 2.44 GHz
+  its input resistance is 3-4 ohm and the resin takes about 17%. **Keep the
+  resin off the antenna**: an air pocket over it in the case, to be simulated.
+  The stand-in is the trace IFA; the real ceramic chip is likely less
+  sensitive, but not immune.
 - **A chip-shaped stand-in** (23 December 2026,
   `hw/sim/results/2026-12-23-chip-standin.json`): kept to the ANT-C3's
   place on the board's design render (6.8 x 2.0 mm, 2.37 mm towards the TX
