@@ -190,8 +190,10 @@ What it would do:
 
 The resin catalog, `hw/materials/resins.json`, holds the popular community resins
 and those bundled with printers, each from its maker's own data sheet with the
-date read: Siraya Tech Blu, Fast ABS-Like and Tenacious, Resione M58, K+ and
-TH72 so far, Elegoo Plant-Based in part; the rest list where their sheets are.
+date read: Siraya Tech, Resione, Formlabs, Anycubic, Sunlu and Phrozen (21
+resins, three of them in part). Resins whose makers publish no figures (Elegoo
+but its Plant-Based, Creality, Uniformation, Phrozen Onyx Impact Plus) are left
+out until their figures can be had without asking the maker.
 No maker publishes the RF properties (permittivity, loss tangent near 2.4 GHz)
 that decide how far a resin detunes an antenna: the catalog keeps a bracket for
 cured acrylates (3.0-3.6, 0.03) until a resin is measured.
