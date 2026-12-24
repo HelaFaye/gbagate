@@ -179,7 +179,7 @@ def main(argv):
     for name, shape in (('case_back_shell', back_shell()), ('case_front_bezel', front_bezel())):
         col = H.Coloured([(name, shape, CLEAR_RESIN)])
         path = os.path.join(out, name + '.step')
-        col.write(path)
+        H.write_step(col, path)                    # the header's date fixed: reruns repeat
         bb = shape.val().BoundingBox()
         print('%s: %.1f x %.1f x %.1f mm (z %.2f..%.2f), %.1f cm3'
               % (path, bb.xlen, bb.ylen, bb.zlen, bb.zmin, bb.zmax, shape.val().Volume() / 1000))
