@@ -267,18 +267,22 @@ def rule_area(board, name, layers, box, tracks=True, vias=True, fill=True):
 
 
 def keepouts(board):
-    """For routing: no back-layer copper under the Supermini but its pads (it sits on the back:
-    its underside pads lie on it), no vias under it at all; no tracks in the antenna's cut-out
-    beyond the module, nor under the antenna itself (tools/hw_models.py SM['antenna'], with
-    0.75 mm round; seen from the front, mirrored: towards +x)."""
+    """For routing. The module sits on the back: solder mask on solder mask is fine, so tracks and
+    tented vias may run under its body, but nothing under its own exposed underside copper (its
+    B+/B- pads; its castellations, underside GPIO pads and USB-C legs have their own pads and
+    holes here). No tracks under the antenna nor within 6 mm of it in the cut-out past the module
+    (tools/hw_models.py SM['antenna'], seen from the front mirrored: towards +x); the rest of the
+    cut-out stays free of ground pour (ground_cut) but may carry tracks, leaving a corridor between
+    the screen's 1x14 and the module."""
     cx, cy = SM_X + SM_W / 2, SM_Y + SM_L / 2
-    rule_area(board, 'no back copper under the Supermini', (pcbnew.B_Cu,), (SM_X, SM_X + SM_W, 0.0, SM_Y + SM_L))
-    rule_area(board, 'no vias under the Supermini', (pcbnew.F_Cu, pcbnew.B_Cu),
-              (SM_X, SM_X + SM_W, 0.0, SM_Y + SM_L), tracks=False, fill=False)
-    rule_area(board, 'no tracks in the antenna cut-out past the module', (pcbnew.F_Cu, pcbnew.B_Cu),
-              (CUT[0], CUT[1], SM_Y + SM_L, CUT[3]))
+    for fx, fy in ((1.7, -9.8), (-1.8, -9.8)):           # B+, B- (9veedz), mirrored
+        rule_area(board, 'no copper under the Supermini\'s battery pad', (pcbnew.B_Cu,),
+                  (cx - fx - 1.3, cx - fx + 1.3, cy + fy - 1.3, cy + fy + 1.3))
+    ax0, ax1 = cx - 1.0, cx + 5.75                        # the antenna, across
     rule_area(board, 'no tracks under the antenna', (pcbnew.F_Cu, pcbnew.B_Cu),
-              (cx - 1.0 - 0.75, cx + 5.75 + 0.75, cy + 9.53 - 0.75, SM_Y + SM_L))
+              (ax0 - 0.75, ax1 + 0.75, cy + 9.53 - 0.75, SM_Y + SM_L))
+    rule_area(board, 'no tracks within 6 mm of the antenna', (pcbnew.F_Cu, pcbnew.B_Cu),
+              (max(CUT[0], ax0 - 6.0), min(CUT[1], ax1 + 6.0), SM_Y + SM_L, min(CUT[3], SM_Y + SM_L + 6.0)))
 
 
 def ground_cut(board):
