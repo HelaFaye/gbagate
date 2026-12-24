@@ -99,6 +99,11 @@ CASES = {
                      '(its PCB as metal, its LCD frame) on sockets 11 mm above, over everything, its 1x14 '
                      'header beside the antenna',
     'stacked_noscreen': 'stacked without the screen (what the carrier alone does)',
+    'back':          "the touch carrier as routed (24 December 2026): the module soldered flat on the carrier's "
+                     'back, its antenna facing out into the case; the screen on the front, 11 mm below the '
+                     "carrier, its LCD frame facing away; the case's resin (--resin-eps, --resin-tand) filling "
+                     'the back from the carrier to 1 mm past the USB-C, pressed against everything',
+    'back_noresin':  'back without the case (what the carrier and screen alone do)',
     'notch_keepout': "notch, with the draft's keep-out: no carrier ground within 15 mm of the notch "
                      '(40.8 mm wide, 20 mm in from the edge)',
 }
@@ -141,6 +146,9 @@ def geometry(case):
     elif case.startswith('stacked'):
         edge = MOD_L - SM_LEN - STACK_SM_IN + STACK_L
         cut = ([STACK_X0 + SCREEN_CUT_X0, GND_END - 1.0], [15.0, MOD_L + 8.0])
+    elif case.startswith('back'):                 # the same board seen from its back: mirrored in x
+        edge = MOD_L - SM_LEN - STACK_SM_IN + STACK_L
+        cut = ([-15.0, GND_END - 1.0], [BACK_X1 - SCREEN_CUT_X0, MOD_L + 8.0])
     elif case in ('notch', 'notch_keepout'):
         edge = MOD_L + NOTCH_IN
         if case == 'notch_keepout':
@@ -156,6 +164,10 @@ def geometry(case):
     elif case == 'stacked':
         y0 = MOD_L - SM_LEN - STACK_SM_IN
         panel = ([STACK_X0, y0, Z_MOD + SCREEN_Z], [STACK_X0 + STACK_W, edge, Z_MOD + SCREEN_Z + SCREEN_PCB])
+    elif case.startswith('back'):
+        y0 = MOD_L - SM_LEN - STACK_SM_IN
+        kz = Z_MOD - CAR_T                         # the carrier's front (its ground)
+        panel = ([BACK_X1 - STACK_W, y0, kz - SCREEN_Z - SCREEN_PCB], [BACK_X1, edge, kz - SCREEN_Z])
     elif case == 'panel_over':
         panel = ([-25.0, MOD_L - 60.0, Z_TOP + 4.0], [25.0, MOD_L + 10.0, Z_TOP + 8.0])
     return edge, cut, panel
@@ -176,6 +188,13 @@ SCREEN_FRAME = (10.62, 79.6, 4.0)  # the LCD's frame: x from the board's left ed
 #                                    module's edge line: 0.22 mm off, so no grid line moves), to 79.60; its height
 SCREEN_HDR = (2.0, 8.49, 14)       # the screen's 1x14: its row from the left edge, pin 1 from the top, pins
 SCREEN_CUT_X0 = 2.0 + 1.77         # the ground cut-out from the 1x14 socket's courtyard (the draft's CUT)
+# The back-mounted carrier (back, back_noresin): seen from the module's side the board is mirrored,
+# so the board's left edge (seen from the front) is at +x: x = BACK_X1 - X for a front-view X.
+BACK_X1 = 10.62 + 9.0
+# The case's back over it: Siraya Tech's Blu Clear V2, whose dielectric figures are not published;
+# cured photopolymers measure about 2.8-3.6 and a loss tangent 0.02-0.04 near 2.4 GHz (the defaults
+# are mid-range; run both ends). Solid from the carrier's back to 1 mm past the USB-C (3.26 mm).
+RESIN_EPS, RESIN_TAND, RESIN_TOP = 3.3, 0.03, 3.26 + 1.0
 
 
 def carrier(case):
@@ -183,12 +202,14 @@ def carrier(case):
     edge = geometry(case)[0]
     if case.startswith('stacked'):
         return STACK_X0, STACK_X0 + STACK_W, MOD_L - SM_LEN - STACK_SM_IN, edge, Z_MOD - CAR_T
+    if case.startswith('back'):
+        return BACK_X1 - STACK_W, BACK_X1, MOD_L - SM_LEN - STACK_SM_IN, edge, Z_MOD - CAR_T
     return -CAR_W / 2, CAR_W / 2, CAR_Y0, edge, 0.0
 
 
 def module_y0(case):
     """Where the module's USB end is: 0, or 0.5 mm out for the stacked cases (23.5 mm long)."""
-    return MOD_L - SM_LEN if case.startswith('stacked') else 0.0
+    return MOD_L - SM_LEN if case.startswith(('stacked', 'back')) else 0.0
 
 
 def notch(case):
@@ -281,6 +302,21 @@ def build(case, sim_path, tune):
         for k in range(n):
             y = panel[0][1] + hy + 2.54 * k
             pec.AddBox([STACK_X0 + hx, y, kz if k == 1 else kz + CAR_T], [STACK_X0 + hx, y, panel[0][2]], priority=10)
+    if case.startswith('back') and panel is not None:   # the frame under the screen's PCB, facing away; the 1x14
+        fx0, fx1, fh = SCREEN_FRAME
+        frame = ([BACK_X1 - fx1, panel[0][1], panel[0][2] - fh], [BACK_X1 - fx0, panel[1][1], panel[0][2]])
+        pec.AddBox(frame[0], frame[1], priority=10)
+        hx, hy, n = SCREEN_HDR                    # pin 2 (GND) from the carrier's ground, the rest from its top
+        for k in range(n):
+            y = panel[0][1] + hy + 2.54 * k
+            pec.AddBox([BACK_X1 - hx, y, kz if k == 1 else kz + CAR_T], [BACK_X1 - hx, y, panel[1][2]], priority=10)
+    resin = None
+    if case == 'back':                            # the case's back, pressed against the carrier and the module
+        tand = tune.get('resin_tand', RESIN_TAND)
+        eps = tune.get('resin_eps', RESIN_EPS)
+        mat = csx.AddMaterial('resin', epsilon=eps, kappa=0.0 if tune.get('lossless') else tand * 2 * np.pi * F0 * EPS0 * eps)
+        resin = ([kx0, ky0, kz + CAR_T], [kx1, ky1, Z_TOP + RESIN_TOP])
+        mat.AddBox(resin[0], resin[1], priority=1)
 
     # mesh: the structure's edges, fine at the antenna, then the air box
     for d, lines in (('x', [kx0, kx1, -MOD_W / 2, MOD_W / 2, -PIN_X, PIN_X, -g, g,
@@ -297,7 +333,7 @@ def build(case, sim_path, tune):
     if cut is not None:
         mesh.AddLine('x', [cut[0][0], cut[1][0]])
         mesh.AddLine('y', [cut[0][1], cut[1][1]])
-    for box in (panel, frame):
+    for box in (panel, frame, resin):
         if box is not None:
             for i, d in enumerate('xyz'):
                 mesh.AddLine(d, [box[0][i], box[1][i]])
@@ -364,6 +400,8 @@ def main(argv):
     ap.add_argument('--antenna', choices=('ifa', 'chip'), default='ifa',
                     help="ifa: the trace stand-in; chip: kept to the ANT-C3's place, under ceramic (CHIP)")
     ap.add_argument('--ceramic-eps', type=float, default=20.0, help='the chip stand-in ceramic permittivity')
+    ap.add_argument('--resin-eps', type=float, default=RESIN_EPS, help="the case's resin permittivity (back)")
+    ap.add_argument('--resin-tand', type=float, default=RESIN_TAND, help="the case's resin loss tangent (back)")
     ap.add_argument('--lossless', action='store_true', help='FR4 without loss: a check of the method '
                     '(all accepted power must then be radiated)')
     ap.add_argument('--margin', type=float, default=45.0, help='air around the structure, mm')
@@ -386,7 +424,8 @@ def main(argv):
     os.makedirs(a.out, exist_ok=True)
     tune = {'ret': a.ret, 'short_dx': a.short_dx, 'lossless': a.lossless, 'margin': a.margin,
             'no_carrier': a.no_carrier, 'no_pins': a.no_pins, 'end': a.end, 'nrts': a.nrts, 'fine': a.fine,
-            'numThreads': a.threads, 'engine': a.engine, 'antenna': a.antenna, 'ceramic_eps': a.ceramic_eps}
+            'numThreads': a.threads, 'engine': a.engine, 'antenna': a.antenna, 'ceramic_eps': a.ceramic_eps,
+            'resin_eps': a.resin_eps, 'resin_tand': a.resin_tand}
     if 'edge' in cases:
         cases = ['edge'] + [c for c in cases if c != 'edge']
     elif not a.no_baseline:
