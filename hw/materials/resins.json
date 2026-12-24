@@ -444,23 +444,113 @@
    "maker": "Formlabs",
    "name": "Grey (V5)",
    "group": "bundled",
-   "status": "no data sheet read yet",
-   "where_to_look": "formlabs.com/materials/data-sheets/?product=grey-v5: the PDF is on formlabs-media.formlabs.com, not yet allowed; closed ecosystem (Formlabs printers)",
+   "status": "read",
    "rf": {
     "permittivity": null,
     "loss_tangent": null
-   }
+   },
+   "source": "https://formlabs-media.formlabs.com/datasheets/2401898-TDS-ENUS-0.pdf",
+   "read": "2026-12-24",
+   "mechanical": {
+    "green": {
+     "tensile_mpa": 46,
+     "tensile_modulus_mpa": 2200,
+     "elongation_break_pct": 22,
+     "flexural_strength_mpa": 82,
+     "flexural_modulus_mpa": 2000,
+     "izod_notched_j_per_m": 36,
+     "hdt_c_1_8mpa": 54,
+     "hdt_c_0_45mpa": 62
+    },
+    "post_cured_5min_ambient": {
+     "tensile_mpa": 54,
+     "tensile_modulus_mpa": 2500,
+     "elongation_break_pct": 15,
+     "flexural_strength_mpa": 91,
+     "flexural_modulus_mpa": 2450,
+     "izod_notched_j_per_m": 34,
+     "hdt_c_1_8mpa": 54,
+     "hdt_c_0_45mpa": 62
+    },
+    "post_cured_15min_60c": {
+     "tensile_mpa": 62,
+     "tensile_modulus_mpa": 2675,
+     "elongation_break_pct": 13,
+     "flexural_strength_mpa": 103,
+     "flexural_modulus_mpa": 2750,
+     "izod_notched_j_per_m": 32,
+     "hdt_c_1_8mpa": 59,
+     "hdt_c_0_45mpa": 71
+    },
+    "methods": {
+     "tensile": "ASTM D638-14",
+     "flexural": "ASTM D790-15",
+     "izod": "ASTM D4812-11",
+     "hdt": "ASTM D648-16"
+    }
+   },
+   "missing": [
+    "Shore hardness",
+    "density",
+    "shrinkage"
+   ],
+   "note": "closed ecosystem (Formlabs printers); cure states as in Form Cure, the 15 min at 60 C column the one to design with"
   },
   {
    "maker": "Formlabs",
    "name": "Clear (V5)",
    "group": "bundled",
-   "status": "no data sheet read yet",
-   "where_to_look": "as Grey (V5), ?product=clearv5",
+   "status": "read",
    "rf": {
     "permittivity": null,
     "loss_tangent": null
-   }
+   },
+   "source": "https://formlabs-media.formlabs.com/datasheets/2401900-TDS-ENUS-0.pdf",
+   "read": "2026-12-24",
+   "mechanical": {
+    "green": {
+     "tensile_mpa": 46,
+     "tensile_modulus_mpa": 2200,
+     "elongation_break_pct": 13,
+     "flexural_strength_mpa": 83,
+     "flexural_modulus_mpa": 2100,
+     "izod_notched_j_per_m": 32,
+     "hdt_c_1_8mpa": 47,
+     "hdt_c_0_45mpa": 52
+    },
+    "post_cured_5min_ambient": {
+     "tensile_mpa": 51,
+     "tensile_modulus_mpa": 2575,
+     "elongation_break_pct": 10,
+     "flexural_strength_mpa": 92,
+     "flexural_modulus_mpa": 2450,
+     "izod_notched_j_per_m": 29,
+     "hdt_c_1_8mpa": 49,
+     "hdt_c_0_45mpa": 56
+    },
+    "post_cured_15min_60c": {
+     "tensile_mpa": 60,
+     "tensile_modulus_mpa": 2750,
+     "elongation_break_pct": 8,
+     "flexural_strength_mpa": 105,
+     "flexural_modulus_mpa": 2700,
+     "izod_notched_j_per_m": 29,
+     "hdt_c_1_8mpa": 59,
+     "hdt_c_0_45mpa": 74
+    },
+    "methods": {
+     "tensile": "ASTM D638-14",
+     "flexural": "ASTM D790-15",
+     "izod": "ASTM D4812-11",
+     "hdt": "ASTM D648-16"
+    }
+   },
+   "missing": [
+    "Shore hardness",
+    "density",
+    "shrinkage"
+   ],
+   "note": "closed ecosystem (Formlabs printers); cure states as in Form Cure, the 15 min at 60 C column the one to design with"
   }
  ]
 }
