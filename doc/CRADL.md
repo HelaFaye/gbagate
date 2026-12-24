@@ -188,6 +188,14 @@ What it would do:
   with FreeCAD: the case under those loads, with the material's numbers, before
   a print.
 
+The resin catalog, `hw/materials/resins.json`, holds the popular community resins
+and those bundled with printers, each from its maker's own data sheet with the
+date read: Siraya Tech Blu, Fast ABS-Like and Tenacious, Resione M58, K+ and
+TH72 so far, Elegoo Plant-Based in part; the rest list where their sheets are.
+No maker publishes the RF properties (permittivity, loss tangent near 2.4 GHz)
+that decide how far a resin detunes an antenna: the catalog keeps a bracket for
+cured acrylates (3.0-3.6, 0.03) until a resin is measured.
+
 Still missing from the material's sheet: flexural strength, the post-cure its
 figures assume, shrinkage, creep, layer anisotropy, UV ageing. A coupon print
 (tensile bars in two orientations, a bending bar) would fill the ones that

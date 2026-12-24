@@ -1,0 +1,466 @@
+{
+ "_note": "Resins for CRADL cases (doc/CRADL.md, 'Next: the material's strength'): mechanical properties from each maker's own data sheet, as read on the date given, and the RF properties that decide how much the resin detunes an antenna (permittivity, loss tangent near 2.4 GHz), which no maker here publishes. Missing means not on the sheet. Units as the sheet states them, or as its ASTM method reports where it states none.",
+ "rf_default": {
+  "permittivity": [
+   3.0,
+   3.6
+  ],
+  "loss_tangent": 0.03,
+  "note": "unmeasured: a bracket for cured acrylate photopolymers near 2.4 GHz, as hw/sim/antenna_placement.py uses for Blu Clear V2 (cases back, back_pocket). Solid resin on the touch carrier's antenna moved it about 500 MHz; an air pocket brought it back (hw/sim/results/2026-12-24-back.json)."
+ },
+ "resins": [
+  {
+   "maker": "Siraya Tech",
+   "name": "Blu (Clear V2 / Emerald Blue / Obsidian Black)",
+   "group": "community",
+   "status": "read",
+   "source": "https://siraya.tech/pages/blu-tough-resin-tds-for-regular-blu",
+   "read": "2026-12-24",
+   "mechanical": {
+    "tensile_yield_mpa": 51,
+    "tensile_break_mpa": 50,
+    "youngs_modulus_mpa": 1800,
+    "elongation_break_pct": 32,
+    "flexural_modulus_mpa": 1750,
+    "hdt_c_0_455mpa": 70,
+    "izod_notched_j_per_m": 45,
+    "shore_d": 80,
+    "solid_density_g_cm3": 1.15,
+    "water_absorption_24h_pct": 0.75
+   },
+   "missing": [
+    "flexural strength",
+    "post-cure",
+    "shrinkage"
+   ],
+   "note": "full record: hw/materials/siraya-blu-clear-v2.json; units inferred (the sheet prints none)",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Siraya Tech",
+   "name": "Fast ABS-Like (Creamy, Grey, White, Navy Grey, Green, Metal Grey, Smoky Black)",
+   "group": "community",
+   "status": "read",
+   "source": "https://siraya.tech/pages/abs-like-fast-resin-tds-for-basic-fast",
+   "read": "2026-12-24",
+   "mechanical": {
+    "tensile_yield_mpa": 64,
+    "tensile_break_mpa": 60,
+    "youngs_modulus_mpa": 1700,
+    "elongation_break_pct": 18,
+    "flexural_modulus_mpa": 2400,
+    "hdt_c_0_455mpa": 65,
+    "izod_notched_j_per_m": 25,
+    "shore_d": 75,
+    "solid_density_g_cm3": 1.2,
+    "water_absorption_24h_pct": 0.75
+   },
+   "missing": [
+    "flexural strength",
+    "post-cure",
+    "shrinkage"
+   ],
+   "note": "the sheet labels tensile at break '(%)': read as MPa (60, beside 64 at yield); Izod labelled 'J', ASTM D256 reports J/m",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Siraya Tech",
+   "name": "Tenacious (65D, Clear / Obsidian Black)",
+   "group": "community",
+   "status": "read",
+   "source": "https://siraya.tech/pages/65d-flexible-resin-tenacious-clear-and-obsidian-black-tds",
+   "read": "2026-12-24",
+   "mechanical": {
+    "tensile_yield_mpa": 30,
+    "tensile_break_mpa": 28,
+    "youngs_modulus_mpa": 800,
+    "elongation_break_pct": 70,
+    "flexural_modulus_mpa": 770,
+    "hdt_c_0_455mpa": 55,
+    "izod_notched_j_per_m": 57,
+    "shore_d": 65,
+    "solid_density_g_cm3": 1.15,
+    "water_absorption_24h_pct": 0.75
+   },
+   "missing": [
+    "flexural strength",
+    "post-cure",
+    "shrinkage"
+   ],
+   "note": "flexible: for parts that bend, not for a skin that must stay put; units inferred",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Resione",
+   "name": "M58 Gray Tough ABS-Like",
+   "group": "community",
+   "status": "read",
+   "source": "https://www.resione.com/products/m58-gray-tough-abs-like-3d-printer-resin-1kg-1",
+   "read": "2026-12-24",
+   "mechanical": {
+    "tensile_mpa": 52.3,
+    "tensile_modulus_mpa": 1820,
+    "elongation_break_pct": 22.55,
+    "flexural_strength_mpa": 71.36,
+    "flexural_modulus_mpa": 2129,
+    "izod_notched_j_per_m": 43.8,
+    "shore_d": 88,
+    "solid_density_g_cm3": 1.2,
+    "water_absorption_24h_pct": 1.25
+   },
+   "missing": [
+    "HDT",
+    "post-cure",
+    "shrinkage"
+   ],
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Resione",
+   "name": "K+ Black Tough ABS-Like (the K line as sold now)",
+   "group": "community",
+   "status": "read",
+   "source": "https://www.resione.com/products/k-plus",
+   "read": "2026-12-24",
+   "mechanical": {
+    "tensile_mpa": 41,
+    "tensile_modulus_mpa": 1444,
+    "elongation_break_pct": 25.7,
+    "flexural_strength_mpa": 63.41,
+    "flexural_modulus_mpa": 2020,
+    "izod_notched_j_per_m": 30.3,
+    "shore_d": 85,
+    "solid_density_g_cm3": 1.182,
+    "water_absorption_24h_pct": 0.3
+   },
+   "missing": [
+    "HDT",
+    "post-cure",
+    "shrinkage"
+   ],
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Resione",
+   "name": "TH72 Long-lasting Non-brittle",
+   "group": "community",
+   "status": "read",
+   "source": "https://www.resione.com/products/th72",
+   "read": "2026-12-24",
+   "mechanical": {
+    "tensile_mpa": 26.23,
+    "tensile_modulus_mpa": 541,
+    "elongation_break_pct": 29.35,
+    "flexural_strength_mpa": 16.9,
+    "flexural_modulus_mpa": 556,
+    "izod_notched_j_per_m": 27,
+    "shore_d": 75,
+    "solid_density_g_cm3": 1.198,
+    "water_absorption_24h_pct": 0.69
+   },
+   "missing": [
+    "HDT",
+    "post-cure",
+    "shrinkage"
+   ],
+   "note": "soft and low in modulus",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Elegoo",
+   "name": "Plant-Based (standard)",
+   "group": "bundled",
+   "status": "partial",
+   "source": "https://us.elegoo.com/products/elegoo-plant-based-resin",
+   "read": "2026-12-24",
+   "mechanical": {
+    "shore_d": "80-84",
+    "solid_density_g_cm3": "1.05-1.25"
+   },
+   "missing": [
+    "tensile",
+    "modulus",
+    "elongation",
+    "flexural",
+    "HDT",
+    "impact"
+   ],
+   "note": "only hardness and density in the product text",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Elegoo",
+   "name": "ABS-Like V3.0",
+   "group": "community",
+   "status": "no data sheet read yet",
+   "where_to_look": "product pages carry the table as images: Elegoo's TDS download (elegoo.com support) to be read",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Elegoo",
+   "name": "8K Standard",
+   "group": "community",
+   "status": "no data sheet read yet",
+   "where_to_look": "as ABS-Like V3.0",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Elegoo",
+   "name": "Standard",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "as ABS-Like V3.0",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Elegoo",
+   "name": "Water-Washable (V2.0)",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "as ABS-Like V3.0",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Anycubic",
+   "name": "ABS-Like Pro 2",
+   "group": "community",
+   "status": "no data sheet read yet",
+   "where_to_look": "product page tables are images: wiki.anycubic.com / the TDS PDF to be read",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Anycubic",
+   "name": "High Clear",
+   "group": "community",
+   "status": "no data sheet read yet",
+   "where_to_look": "as ABS-Like Pro 2",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Anycubic",
+   "name": "Tough 2.0",
+   "group": "community",
+   "status": "no data sheet read yet",
+   "where_to_look": "as ABS-Like Pro 2",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Anycubic",
+   "name": "Standard (V2)",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "as ABS-Like Pro 2",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Anycubic",
+   "name": "Plant-Based 2.0",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "as ABS-Like Pro 2",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Anycubic",
+   "name": "High Speed 2.0",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "as ABS-Like Pro 2",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Sunlu",
+   "name": "ABS-Like",
+   "group": "community",
+   "status": "no data sheet read yet",
+   "where_to_look": "sunlu.com: no product feed; the TDS (often a PDF) to be found",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Sunlu",
+   "name": "Standard",
+   "group": "community",
+   "status": "no data sheet read yet",
+   "where_to_look": "as ABS-Like",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Sunlu",
+   "name": "Water-Washable",
+   "group": "community",
+   "status": "no data sheet read yet",
+   "where_to_look": "as ABS-Like",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Phrozen",
+   "name": "Aqua 8K",
+   "group": "community",
+   "status": "no data sheet read yet",
+   "where_to_look": "phrozen3d.com (the list's phrozenfoods.com is not Phrozen): TDS pages to be found",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Phrozen",
+   "name": "Aqua 4K",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "as Aqua 8K",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Phrozen",
+   "name": "RPG",
+   "group": "community",
+   "status": "no data sheet read yet",
+   "where_to_look": "as Aqua 8K",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Phrozen",
+   "name": "Onyx Impact Plus",
+   "group": "community",
+   "status": "no data sheet read yet",
+   "where_to_look": "as Aqua 8K",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Creality",
+   "name": "Standard",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "creality.com: TDS to be found",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Creality",
+   "name": "Halot High Precision",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "as Standard",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Uniformation",
+   "name": "PLA Plant-Based",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "uniformation.com did not answer (24 December 2026)",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Uniformation",
+   "name": "X11",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "as PLA Plant-Based",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Formlabs",
+   "name": "Grey (V5)",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "formlabs.com/materials/data-sheets/?product=grey-v5: the PDF is on formlabs-media.formlabs.com, not yet allowed; closed ecosystem (Formlabs printers)",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  },
+  {
+   "maker": "Formlabs",
+   "name": "Clear (V5)",
+   "group": "bundled",
+   "status": "no data sheet read yet",
+   "where_to_look": "as Grey (V5), ?product=clearv5",
+   "rf": {
+    "permittivity": null,
+    "loss_tangent": null
+   }
+  }
+ ]
+}
