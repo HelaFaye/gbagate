@@ -104,6 +104,6 @@
    ]
   }
  ],
- "_stops_note": "the screen's PCB (the full outline, 11.09-12.69 mm above the carrier's front in the board's STEP) sits the edge clearance behind the front's walls: a wall pushed in rests on it (CRADL stops). 24 December 2026, Blu Clear V2, rebuilt with the window's corners rounded (1.5 mm): the 30 N grip on the long side falls from 61.8 to 40.0 MPa at 1.6 mm, its peak now on the contact line, still over the 17 MPa allowable (1.3x on yield)",
+ "_stops_note": "the screen's PCB (the full outline, 11.09-12.69 mm above the carrier's front) is a stop for the front's walls, its gap measured (0.10 mm with edge_clear 0.1, the PCB now relieved as the board is). 24 December 2026, Blu Clear V2: a 30 N grip on the long side gives 43.6 MPa and 1.65 mm and never reaches it: the wall hangs from the cap, its bottom edge free at the parting line, so it swings in below the screen. Needs a hold at the parting line (a lip joint)",
  "_fit_note": "a precise fit, no pads (24 December 2026): 0.1 mm round the boards' outline (KiCad's outline includes its 0.1 mm edge line, so about 0.15 mm to the board's edge), so a squeezed wall rests on the screen's PCB almost at once. Print scaled for shrinkage: Blu Clear V2 shrinks 1.5-2 % per axis (Siraya Tech), 1.35-1.8 mm over this case, and that spread is wider than this gap: calibrate the scale on one print first (CRADL README, 'Shrinkage')"
 }
