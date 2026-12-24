@@ -19,7 +19,7 @@
   4.6
  ],
  "material": {
-  "catalog": "hw/materials/resins.json",
+  "catalog": "materials/resins.json",
   "name": "Blu"
  },
  "safety_factor": 3.0,
