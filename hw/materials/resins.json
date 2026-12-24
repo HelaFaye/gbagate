@@ -594,21 +594,37 @@
   },
   {
    "maker": "Creality",
-   "name": "Standard",
+   "name": "Standard Rigid (LCD UV)",
    "group": "bundled",
-   "status": "no data sheet read yet",
-   "where_to_look": "store.creality.com and wiki.creality.com (not yet allowed); Creality's high-precision resin page gives no figures",
+   "status": "claim only",
    "rf": {
     "permittivity": null,
     "loss_tangent": null
-   }
+   },
+   "read": "2026-12-24",
+   "source": "https://store.creality.com/products/standard-rigid-lcd-uv-resin-1kg",
+   "mechanical": {
+    "tensile_mpa_claimed": 68,
+    "notched_impact_kj_m2_claimed": 7.5,
+    "shore_d_claimed": "85-90",
+    "density_g_cm3": 1.14
+   },
+   "missing": [
+    "modulus",
+    "elongation",
+    "flexural",
+    "HDT",
+    "test methods",
+    "post-cure"
+   ],
+   "note": "figures as a web search quoted Creality's listing; not in the page's text as fetched (likely an image): unconfirmed. 68 MPa is high for a standard resin, and with no elongation or modulus it cannot be designed with"
   },
   {
    "maker": "Creality",
-   "name": "Halot High Precision",
+   "name": "LCD 8K High Precision",
    "group": "bundled",
    "status": "no data sheet read yet",
-   "where_to_look": "store.creality.com and wiki.creality.com (not yet allowed); Creality's high-precision resin page gives no figures",
+   "where_to_look": "store.creality.com/products/lcd-8k-high-precision-uv-curable-resin: claims only ('excellent impact strength', low shrinkage), no figures; wiki.creality.com has print settings, not properties",
    "rf": {
     "permittivity": null,
     "loss_tangent": null
