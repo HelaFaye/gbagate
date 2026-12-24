@@ -49,9 +49,12 @@ DEFAULTS = {
     'back_wall': 1.0,        # under the lowest part
     'top_wall': 1.2,         # over the tallest part
     'plug_margin': 1.8,      # an opening's growth round its part, where no size is given
+    'shape_margin': 0.5,     # a shaped opening's growth round the part's outline at the wall
     'screw': [3.4, 6.2, 2.2],    # clearance, counterbore diameter and depth
     'insert': [4.0, 4.6],        # heat-set insert's hole: diameter, depth
     'tolerance': {},         # extra per-axis tolerance by reference, as a CRADL_TOLERANCE field: {"U1": "z 0.4"}
+    'skin': True,            # True: each piece a skin a wall thick round what it holds (a thin profile,
+    #                          material only where it carries); False: a solid block less the reliefs
     'recess': 'shape',       # 'shape': each part's own shape, grown and swept to the parting plane;
     #                          'box': its bounding box (quicker, looser)
 }
@@ -96,6 +99,40 @@ def tolerance_pieces(g, tol, up):
                 c.translate(App.Vector(*[sign * t * k / steps if i == axis else 0 for i in range(3)]))
                 out.append(c)
     return out
+
+
+def shaped_opening(s, wall, edge, outer, margin):
+    """A hole the shape of a part where it meets a wall: the part sliced 0.3 mm inside the board's
+    edge, the outer wire of the biggest piece (a sheet-metal shell's outline, not its inside) grown
+    by margin, run from 1 mm inside the edge out past the wall's outer face. None if the slice
+    gives nothing to work with (the opening then falls back to its box)."""
+    n = App.Vector(*{'top': (0, 1, 0), 'bottom': (0, -1, 0), 'left': (-1, 0, 0), 'right': (1, 0, 0)}[wall])
+    plane_n = App.Vector(abs(n.x), abs(n.y), 0)
+    at = edge - 0.3 * (n.x + n.y)                  # 0.3 mm inside the edge, along the wall's axis
+    try:
+        wires = s.slice(plane_n, at)
+    except Exception:
+        return None
+    faces = []
+    for wr in wires:
+        try:
+            if wr.isClosed():
+                faces.append(Part.Face(wr))
+        except Exception:
+            pass
+    if not faces:
+        return None
+    f = Part.Face(max(faces, key=lambda x: x.Area).OuterWire)
+    if margin > 0:
+        try:
+            f = f.makeOffset2D(margin, 2, False, False, False)
+        except Exception:
+            return None
+    f.translate(n * (-0.7))                        # back to 1 mm inside the edge
+    try:
+        return f.extrude(n * (abs(outer - edge) + 2.0))
+    except Exception:
+        return None
 
 
 def swept(g, zs, up):
@@ -214,6 +251,8 @@ def main():
     w = cfg['wall']
     ex0, ex1, ey0, ey1 = X0 - ec - w, X1 + ec + w, Y0 - ec - w, Y1 + ec + w
     cuts = [[] for _ in range(nl)]
+    envs = [[] for _ in range(nl)]       # the skin: what each piece keeps round its reliefs
+    bw, tw = cfg['back_wall'], cfg['top_wall']
 
     def layers_of(z0, z1):
         return [i for i in range(nl) if z0 < bounds[i + 1] and z1 > bounds[i]]
@@ -233,6 +272,13 @@ def main():
     zb_top = above[0] if above else top
     for i in layers_of(zb, zb_top):
         cuts[i].append(box(X0 - ec, X1 + ec, Y0 - ec, Y1 + ec, zb, zb_top))
+    # the skin's plate under the board (its back presses there) and the walls round it all
+    for i in layers_of(zb - bw, zb):
+        envs[i].append(box(X0 - ec, X1 + ec, Y0 - ec, Y1 + ec, zb - bw, zb))
+    for i in range(nl):
+        ring = box(ex0, ex1, ey0, ey1, bounds[i], bounds[i + 1]).cut(
+            box(X0 - ec, X1 + ec, Y0 - ec, Y1 + ec, bounds[i] - 1, bounds[i + 1] + 1))
+        envs[i].append(ring)
     # extra tolerance per footprint (its CRADL_TOLERANCE field, or the config's 'tolerance' by
     # reference), for the export's parts of its models near it
     tolerances = {f['ref']: f.get('tolerance') for f in spec['footprints']}
@@ -251,7 +297,7 @@ def main():
                 return tl
         return None
     solids = [(name, s, tolerance_of(name, sh)) for name, sh in parts for s in sh.Solids]
-    boxed = tolerated = 0
+    boxed = tolerated = shaped = 0
     for _, s, tol in solids:
         b = s.BoundBox
         tx, ty, tz = tol or (0.0, 0.0, 0.0)
@@ -263,6 +309,9 @@ def main():
         for i in layers_of(z0, z1):
             up = toward(i, b.ZMax)
             target = bounds[i + 1] if up else bounds[i]
+            # its skin: its box a wall thick all round, from beyond it to the plane it opens to
+            envs[i].append(box(x0 - w, x1 + w, y0 - w, y1 + w, z0 - bw, target) if up
+                           else box(x0 - w, x1 + w, y0 - w, y1 + w, target, z1 + tw))
             if g is None:
                 cuts[i].append(box(x0, x1, y0, y1, z0, target) if up else box(x0, x1, y0, y1, target, z1))
                 continue
@@ -272,8 +321,10 @@ def main():
         px0, py0, px1, py1 = p['box']
         if p['side'] in ('back', 'both'):
             cuts[0].append(box(X(px0), X(px1), Y(py1), Y(py0), floor + cfg['back_wall'], zb))
+            envs[0].append(box(X(px0) - w, X(px1) + w, Y(py1) - w, Y(py0) + w, floor, zb))
         if p['side'] in ('front', 'both'):
             cuts[nl - 1].append(box(X(px0), X(px1), Y(py1), Y(py0), bounds[nl - 1], top - cfg['top_wall']))
+            envs[nl - 1].append(box(X(px0) - w, X(px1) + w, Y(py1) - w, Y(py0) + w, bounds[nl - 1], top))
     for wdw in spec['windows']:
         px0, py0, px1, py1 = wdw['box']
         if wdw['side'] in ('front', 'both'):
@@ -296,6 +347,21 @@ def main():
             for s in cands[1:]:
                 u.add(s.BoundBox)
             hits = [u]
+        if o.get('shape') is not None:                             # the part's own outline at the wall
+            margin = cfg['shape_margin'] if o['shape'] < 0 else o['shape']
+            edge = {'top': Y1, 'bottom': Y0, 'left': X0, 'right': X1}[wall]
+            outer = {'top': ey1, 'bottom': ey0, 'left': ex0, 'right': ex1}[wall]
+            done = []
+            for s in [s for s in cands if reach(s.BoundBox)]:
+                g = shaped_opening(s, wall, edge, outer, margin)
+                if g is not None:
+                    gb = g.BoundBox
+                    for i in layers_of(gb.ZMin, gb.ZMax):
+                        cuts[i].append(g)
+                    done.append(g)
+            shaped += bool(done)
+            if done:
+                continue
         for b in hits:
             if wall in ('top', 'bottom'):
                 a0, a1 = b.XMin, b.XMax
@@ -331,12 +397,22 @@ def main():
         cuts[nl - 1].append(cyl(hx, hy, top - cbh, top + 1, cbd))
         for i in layers_of(zb - idep, zb):
             cuts[i].append(cyl(hx, hy, zb - idep, zb + 0.1, idia))
+            envs[i].append(cyl(hx, hy, zb - idep - bw, zb, idia + 2 * w))     # the insert's boss
+        for i in range(nl):                                        # the screw's boss in the front
+            if bounds[i + 1] > zf + 1e-6:
+                envs[i].append(cyl(hx, hy, max(bounds[i], zb), bounds[i + 1], cbd + 2 * w if i == nl - 1 else sd + 2 * w))
     def cut_all(shape, tools, batch=150):     # in batches: one cut of thousands runs out of memory
         for i in range(0, len(tools), batch):
             shape = shape.cut(tools[i:i + batch])
         return shape
     names = ['back'] + ['middle%d' % i for i in range(1, nl - 1)] + ['front'] if nl > 1 else ['case']
-    pieces = [cut_all(box(ex0, ex1, ey0, ey1, bounds[i], bounds[i + 1]), cuts[i]) for i in range(nl)]
+    def body_of(i):
+        slab = box(ex0, ex1, ey0, ey1, bounds[i], bounds[i + 1])
+        if not cfg['skin']:
+            return slab
+        skin = envs[i][0].multiFuse(envs[i][1:]) if len(envs[i]) > 1 else envs[i][0]
+        return slab.common(skin).removeSplitter()
+    pieces = [cut_all(body_of(i), cuts[i]) for i in range(nl)]
     move = App.Vector(-dx, -dy, -zf)                               # to KiCad's model frame
     report = {}
     for name, shape in zip(names, pieces):
@@ -355,6 +431,7 @@ def main():
                  '' if shape.isValid() else ', NOT VALID'))
     report.update({'parts': len(parts), 'solids': len(solids), 'files': names, 'cuts': [len(x) for x in cuts],
                    'recess': cfg['recess'], 'boxed_solids': boxed, 'tolerated_solids': tolerated,
+                   'shaped_openings': shaped,
                    'pockets': len(spec['pockets']), 'windows': len(spec['windows']),
                    'openings': len(spec['openings']), 'holes': len(spec['holes'])})
     json.dump(report, open(os.path.join(out, 'report.json'), 'w'), indent=1)

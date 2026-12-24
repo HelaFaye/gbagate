@@ -323,7 +323,7 @@ def cradl_markers(board, fps):
     rule_area(board, 'CRADL window (screen)', (pcbnew.F_Cu,), (ax0, ax1, ay0, ay1),
               tracks=False, vias=False, fill=False)
     for ref, opening in (('U1', 'top 12.5x7 :metal'),             # its USB-C (a plug's overmold)
-                         ('J1', 'bottom 15x9 :shell'),            # the GBA link plug
+                         ('J1', 'bottom shape+0.5 :shell'),       # the GBA link plug: the socket's own outline
                          ('J6', 'top 29x3.2 :metal'),             # the screen's card slot (its model's)
                          ('J5', 'right 14x6')):                   # the Battle Chip board's cable
         fp = fps.get(ref) if ref != 'U1' else [f for f in board.GetFootprints() if f.GetReference() == 'U1'][0]

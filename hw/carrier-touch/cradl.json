@@ -1,8 +1,7 @@
 {
- "_note": "the touch carrier's CRADL numbers (tools/cradl/cradl_case.py, doc/CRADL.md): three printed parts, parted at the carrier's front and at the screen's underside (11 mm: the sockets and the headers' spacer), so the part between them is a conformal frame round everything between the boards and the screen sits in the front part; 0.25 mm round every part until Blu Clear V2's shrinkage is known; M3 screws through the front, the screen, the frame and the carrier into heat-set inserts in the back",
+ "_note": "the touch carrier's CRADL numbers (tools/cradl/cradl_case.py, doc/CRADL.md): two printed parts, parted at the carrier's front: the back conformal round the Supermini, the carrier pressed flat on it; the front over the carrier with the screen plugged in, holding the screen (the space under the screen stays open: both boards pass through it as the parts go together); 0.25 mm round every part until Blu Clear V2's shrinkage is known; M3 screws through the front, the screen, 11 mm spacers and the carrier into heat-set inserts",
  "splits": [
-  0.0,
-  11.0
+  0.0
  ],
  "clear": 0.25,
  "edge_clear": 0.3,

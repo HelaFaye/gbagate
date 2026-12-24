@@ -12,10 +12,12 @@ Writes JSON with, in board mm (X right, Y down, as KiCad draws):
     none): their bounding boxes and side ('front' if on F.Cu, else 'back'). A pocket is air in the
     case on that side, from the board to the case's outer wall (an antenna's); a window is a hole
     through that side's cover (a display's active area);
-  - openings: footprints with a CRADL_OPENING field, 'top|bottom|left|right [WxH] [:part]': a hole
-    through that wall for what the footprint's model has at that edge (a connector's mouth), W x H
-    mm if given (else the part grown by the config's plug margin); ':part' picks the footprint's
-    model files whose names contain it (a module whose model has several files);
+  - openings: footprints with a CRADL_OPENING field, 'top|bottom|left|right [WxH] [shape[+M]]
+    [:part]': a hole through that wall for what the footprint's model has at that edge (a
+    connector's mouth), W x H mm if given (else the part grown by the config's plug margin), or,
+    with 'shape', the part's own outline where it meets the wall grown by M mm (the config's
+    shape_margin if not given); ':part' picks the footprint's model files whose names contain it
+    (a module whose model has several files);
   - footprints: reference, side, position, courtyard box, model file names (for matching the 3D
     export's parts, which it labels by model file name), and the extra tolerance its
     CRADL_TOLERANCE field asks for: 'x 0.3 y 0.5 z 0.4' (any of the axes), or one number for all
@@ -76,10 +78,12 @@ def main(argv):
         if fp.HasField('CRADL_OPENING'):
             words = fp.GetFieldText('CRADL_OPENING').split()
             spec = {'ref': ref, 'side': side, 'wall': words[0], 'size': None, 'part': None,
-                    'courtyard': box, 'models': models}
+                    'shape': None, 'courtyard': box, 'models': models}
             for w in words[1:]:
                 if w.startswith(':'):
                     spec['part'] = w[1:]
+                elif w.startswith('shape'):
+                    spec['shape'] = float(w[6:]) if w.startswith('shape+') else -1.0   # -1: the config's
                 elif 'x' in w:
                     spec['size'] = [float(v) for v in w.split('x')]
             out['openings'].append(spec)
