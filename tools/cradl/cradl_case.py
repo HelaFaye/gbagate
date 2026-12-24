@@ -14,14 +14,15 @@ footprint at the board's origin carries them (hw/carrier-touch/render_case.py).
 The rules, for any board:
   - The case is a box round the board's outline (edge clearance, walls), from below its lowest
     part to above its tallest, cut in two at the parting plane, `split` mm above the board's front.
-  - Every part, the board included, is relieved: its bounding box grown by `clear` (the board:
-    by `edge_clear` round its edge and not at all on its back, which presses on the case: the
-    direct contact), carried to the parting plane so that each half lifts off straight.
+  - Every part is relieved by its own shape grown by `clear` (OpenCASCADE's offset) and the
+    volume it sweeps to the parting plane (a prism from each face that looks that way), so that
+    each half lifts off straight; a part whose offset fails takes its bounding box, and
+    'recess': 'box' gives every part its box. The board is relieved by its outline grown by
+    `edge_clear`, and not at all on its back, which presses on the case: the direct contact.
   - Pockets (air, from the board to the outer wall less its thickness), windows (through the
     cover) and openings (through a wall, for a connector's plug) come from the markers on the
     board (cradl_board.py); holes get the screw's clearance and counterbore in the front half and
     a heat-set insert's hole in the back half.
-Bounding boxes keep it simple and robust; a part with an odd shape gets a box-shaped recess.
 """
 import json
 import os
@@ -42,7 +43,54 @@ DEFAULTS = {
     'plug_margin': 1.8,      # an opening's growth round its part, where no size is given
     'screw': [3.4, 6.2, 2.2],    # clearance, counterbore diameter and depth
     'insert': [4.0, 4.6],        # heat-set insert's hole: diameter, depth
+    'recess': 'shape',       # 'shape': each part's own shape, grown and swept to the parting plane;
+    #                          'box': its bounding box (quicker, looser)
 }
+
+
+def grown(s, d):
+    """A solid grown by d all round (OpenCASCADE's offset, sharp corners kept), or None where the
+    offset fails or comes out wrong (then the part takes its box)."""
+    if d <= 0:
+        return s
+    for join in (2, 0):                       # intersection (sharp), then arcs
+        try:
+            g = s.makeOffsetShape(d, 0.01, False, False, 0, join, False)
+        except Exception:
+            continue
+        if g.isNull() or not g.Solids:
+            continue
+        g = g.Solids[0] if len(g.Solids) == 1 else Part.makeCompound(g.Solids)
+        b, sb = g.BoundBox, s.BoundBox
+        if g.isValid() and g.Volume > s.Volume and abs(b.XLength - sb.XLength - 2 * d) < 0.05 * max(1.0, sb.XLength):
+            return g
+    return None
+
+
+def swept(g, zs, up):
+    """The volume a solid sweeps on its way to the parting plane zs (up: towards +z): itself and a
+    prism from each face that looks that way (a face's normal, at its middle, has some z that way),
+    run to the plane. What the case must leave for the part to come out of it straight."""
+    out = [g]
+    for f in g.Faces:
+        try:
+            u0, u1, v0, v1 = f.ParameterRange
+            n = f.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
+        except Exception:
+            continue
+        if (n.z if up else -n.z) < 0.02:
+            continue
+        b = f.BoundBox
+        dz = (zs - b.ZMin) if up else (zs - b.ZMax)
+        if (dz <= 0) if up else (dz >= 0):
+            continue
+        try:
+            pr = f.extrude(App.Vector(0, 0, dz))
+        except Exception:
+            continue
+        if not pr.isNull() and pr.Solids:
+            out.append(pr)
+    return out
 
 
 def env(name):
@@ -137,13 +185,22 @@ def main():
     cut_back, cut_front = [], []
     if zs > zb:                                                    # the board, its back on the case
         cut_back.append(box(X0 - ec, X1 + ec, Y0 - ec, Y1 + ec, zb, zs))
+    boxed = 0
     for _, s in solids:
         b = s.BoundBox
         x0, x1, y0, y1, z0, z1 = b.XMin - c, b.XMax + c, b.YMin - c, b.YMax + c, b.ZMin - c, b.ZMax + c
+        g = grown(s, c) if cfg['recess'] == 'shape' else None
+        if g is None:
+            boxed += cfg['recess'] == 'shape'
+            if z0 < zs:
+                cut_back.append(box(x0, x1, y0, y1, z0, zs))
+            if z1 > zs:
+                cut_front.append(box(x0, x1, y0, y1, zs, z1))
+            continue
         if z0 < zs:
-            cut_back.append(box(x0, x1, y0, y1, z0, zs))
+            cut_back.extend(swept(g, zs, True))
         if z1 > zs:
-            cut_front.append(box(x0, x1, y0, y1, zs, z1))
+            cut_front.extend(swept(g, zs, False))
     for p in spec['pockets']:
         px0, py0, px1, py1 = p['box']
         if p['side'] in ('back', 'both'):
@@ -220,11 +277,12 @@ def main():
               % (path, b.XLength, b.YLength, b.ZLength, b.ZMin, b.ZMax, shape.Volume / 1000,
                  '' if shape.isValid() else ', NOT VALID'))
     report.update({'parts': len(parts), 'solids': len(solids), 'recesses': [len(cut_back), len(cut_front)],
+                   'recess': cfg['recess'], 'boxed_solids': boxed,
                    'pockets': len(spec['pockets']), 'windows': len(spec['windows']),
                    'openings': len(spec['openings']), 'holes': len(spec['holes'])})
     json.dump(report, open(os.path.join(out, 'report.json'), 'w'), indent=1)
-    print('%d parts (%d solids), %d/%d recesses back/front, %d pockets, %d windows, %d openings, %d holes'
-          % (len(parts), len(solids), len(cut_back), len(cut_front), len(spec['pockets']),
+    print('%d parts (%d solids, %d boxed), %d/%d cuts back/front, %d pockets, %d windows, %d openings, %d holes'
+          % (len(parts), len(solids), boxed, len(cut_back), len(cut_front), len(spec['pockets']),
              len(spec['windows']), len(spec['openings']), len(spec['holes'])))
 
 
