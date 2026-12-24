@@ -50,13 +50,22 @@ see-through, in place or pulled apart, for `kicad-cli pcb render`.
 
 ### The rules
 
-- A box round the board's outline (edge clearance, walls) from below its lowest
-  part to above its tallest, cut into printed parts at the parting planes
+- CRADL balances mechanical stability against a thin profile; it is not about
+  more material. Each printed part is a skin: a plate a `back_wall` thick under
+  the board where its back presses (the direct contact), each part's relief
+  grown by a `wall` all round (so a bump follows a module instead of the whole
+  back being as thick as its tallest part), the walls round the outline,
+  bosses round the inserts and screws, a wall round each pocket; less the
+  reliefs. `"skin": false` gives a solid block less the reliefs instead.
+- The parts' extent: a box round the board's outline (edge clearance, walls)
+  from below its lowest part to above its tallest, cut into printed parts at
+  the parting planes
   (`splits`, mm above the board's front). One plane gives a back and a front;
-  with a module stacked on the board (a screen on sockets), a plane at the
-  board's front and one under the module make the part between them a
-  conformal frame, solid but for each part's relief, in place of spacers and
-  an empty column, and the module sits in the front part.
+  two pieces keep the profile and the part count down, and are the default.
+  With a module stacked on the board (a screen on sockets), the space between
+  the two boards stays open in two pieces, since both boards pass through it as
+  the parts go together; a plane at the board's front and one under the module
+  would make a third part, a frame round everything between the boards.
 - Each relief opens towards the plane its part arrives from: in the bottom part
   upwards (the board is lowered in), in the top part downwards (it is lowered
   on), and in a part between two planes upwards for what touches the upper
@@ -89,7 +98,10 @@ see-through, in place or pulled apart, for `kicad-cli pcb render`.
 - A footprint field `CRADL_OPENING` = `top|bottom|left|right [WxH] [:part]`: a
   hole through that wall, from the face of what the footprint's model has at
   that edge (a connector's mouth) outwards, W x H mm if given, else the part
-  grown by `plug_margin`;
+  grown by `plug_margin`; with `shape` (`shape+0.5` for a margin), the part's own
+  outline where it meets the wall (sliced just inside the edge, the outer wire
+  of the biggest piece: a sheet-metal shell's outline) grown by the margin
+  (`shape_margin`, 0.5), so the cutout is moulded to the connector;
   `:part` picks the model files whose names contain it (a module whose model
   has several files). If nothing of the model reaches the edge (a cable leaving
   a connector inside), the opening runs from the whole model to the wall.
@@ -100,8 +112,9 @@ are hidden.
 ### The numbers (`CRADL.json`)
 
 `splits` (parting planes above the board's front, a list; `split` for one),
-`clear` (0.25), `edge_clear`
+`skin` (true), `clear` (0.25), `edge_clear`
 (0.3), `wall` (1.6), `back_wall` (1.0), `top_wall` (1.2), `plug_margin` (1.8),
+`shape_margin` (0.5),
 `screw` ([3.4, 6.2, 2.2]: clearance, counterbore diameter and depth), `insert`
 ([4.0, 4.6]: hole, depth), `tolerance` (by reference, as above), `recess`
 (`shape` or `box`). Any left out take these defaults.
@@ -131,8 +144,8 @@ batches of 150: one cut of thousands of tools ran out of memory.
   little short of a full box sum.
 - The case is a plain box: no rounded corners, no draft angles, no snap fits.
 - Openings are rectangular, sized by hand where a plug's overmold matters.
-- A frame between stacked boards is solid resin: heavier than spacers, and
-  more resin to print (the touch carrier's three parts: about 80 cm3).
+- The skin is the union of boxes round each part (grown by a wall), so its
+  outside steps rather than following curves.
 
 ## The touch carrier
 
