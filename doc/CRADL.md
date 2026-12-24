@@ -40,8 +40,9 @@ For any KiCad board (`tools/cradl/`):
 2. `cradl_board.py` (KiCad's Python) reads what the export does not say: the
    outline and thickness, the mounting holes, and the CRADL markers drawn on the
    board (below), into `OUTDIR/board.json`.
-3. `cradl_case.py` (FreeCAD's `freecadcmd`: OpenCASCADE) makes
-   `OUTDIR/back.step` and `OUTDIR/front.step`, in KiCad's 3D model frame (x = the
+3. `cradl_case.py` (FreeCAD's `freecadcmd`: OpenCASCADE) makes the printed
+   parts, `OUTDIR/back.step`, `OUTDIR/middle1.step`... and `OUTDIR/front.step`,
+   in KiCad's 3D model frame (x = the
    board's X, y = minus its Y, z = 0 at its front), and `OUTDIR/report.json`.
 
 To see it: `hw/carrier-touch/render_case.py` puts the two halves on the board,
@@ -50,8 +51,17 @@ see-through, in place or pulled apart, for `kicad-cli pcb render`.
 ### The rules
 
 - A box round the board's outline (edge clearance, walls) from below its lowest
-  part to above its tallest, cut in two at the parting plane (`split` mm above
-  the board's front).
+  part to above its tallest, cut into printed parts at the parting planes
+  (`splits`, mm above the board's front). One plane gives a back and a front;
+  with a module stacked on the board (a screen on sockets), a plane at the
+  board's front and one under the module make the part between them a
+  conformal frame, solid but for each part's relief, in place of spacers and
+  an empty column, and the module sits in the front part.
+- Each relief opens towards the plane its part arrives from: in the bottom part
+  upwards (the board is lowered in), in the top part downwards (it is lowered
+  on), and in a part between two planes upwards for what touches the upper
+  plane (it hangs from the module above) and downwards for the rest (it stands
+  on the board below).
 - Every part is relieved by its own shape: its solid grown by `clear`
   (OpenCASCADE's offset), and the volume it sweeps to the parting plane (a prism
   from each face that looks that way, run to the plane), so each half lifts
@@ -89,7 +99,8 @@ are hidden.
 
 ### The numbers (`CRADL.json`)
 
-`split` (parting plane above the board's front), `clear` (0.25), `edge_clear`
+`splits` (parting planes above the board's front, a list; `split` for one),
+`clear` (0.25), `edge_clear`
 (0.3), `wall` (1.6), `back_wall` (1.0), `top_wall` (1.2), `plug_margin` (1.8),
 `screw` ([3.4, 6.2, 2.2]: clearance, counterbore diameter and depth), `insert`
 ([4.0, 4.6]: hole, depth), `tolerance` (by reference, as above), `recess`
@@ -120,7 +131,8 @@ batches of 150: one cut of thousands of tools ran out of memory.
   little short of a full box sum.
 - The case is a plain box: no rounded corners, no draft angles, no snap fits.
 - Openings are rectangular, sized by hand where a plug's overmold matters.
-- Spacers between stacked boards are not drawn.
+- A frame between stacked boards is solid resin: heavier than spacers, and
+  more resin to print (the touch carrier's three parts: about 80 cm3).
 
 ## The touch carrier
 

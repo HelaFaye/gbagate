@@ -595,11 +595,17 @@ case `back_pocket`, the screen's window, openings for the USB-C, the link plug,
 the card slot and J5's cable; extra tolerance on the Supermini, x 0.3, y 0.5,
 z 0.4 mm, while its dimensions are working figures), and
 `hw/carrier-touch/cradl.json` holds its
-numbers (parting at the screen's PCB, 12.6 mm over the carrier; 0.25 mm
-clearances; M3 screws into heat-set inserts). The case it gives (24 December
-2026, on the laptop, shaped recesses): back 89.9 x 53.9 x 19.8 mm, front
-89.9 x 53.9 x 5.4 mm, both valid solids, 30.1 and 7.8 cm3; 35 of its 250
-solids fell back to boxes (KiCad's resistor, socket, SOT and JST models).
+numbers (three parts, parted at the carrier's front and at the screen's
+underside; 0.25 mm clearances; M3 screws through the front, the screen, the
+frame and the carrier into heat-set inserts in the back). The case it gives
+(24 December 2026, on the laptop, shaped recesses, about 5 minutes): the back,
+89.9 x 53.9 x 7.2 mm (24.9 cm3), holding the Supermini and the antenna's
+pocket; a frame, 11.0 mm (46.5 cm3), solid round everything between the boards
+(the sockets, the link socket, J4/J5, the passives, the screen's underside),
+which replaces the spacers; the front, 7.0 mm (8.6 cm3), holding the screen's
+PCB and LCD with a window on its active area. All three valid solids; 25.25 mm
+overall, set by the ports, which stay where they are. 35 of the 250 solids
+fell back to boxes (KiCad's resistor, socket, SOT and JST models).
 
 ## Antenna placement (simulation)
 
