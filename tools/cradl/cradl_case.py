@@ -97,15 +97,16 @@ def main():
     doc = App.newDocument('cradl')
     Import.insert(step, doc.Name)
     parts = leaves(doc)
-    # the board's own body: the part that is the outline's size and the board's thickness
-    body = None
-    for name, s in parts:
-        bb = s.BoundBox
-        if abs(bb.ZLength - t) < 0.05 and abs(bb.XLength - (ox1 - ox0)) < 0.1 and abs(bb.YLength - (oy1 - oy0)) < 0.1:
-            body = (name, s)
-            break
-    if body is None:
+    # the board's own body: the outline's size and the board's thickness, and no footprint's model
+    # (a module of the same outline, as the touch carrier's screen, is one)
+    models = {m for f in spec['footprints'] for m in f['models']}
+    same = [(name, s) for name, s in parts
+            if abs(s.BoundBox.ZLength - t) < 0.05 and abs(s.BoundBox.XLength - (ox1 - ox0)) < 0.1
+            and abs(s.BoundBox.YLength - (oy1 - oy0)) < 0.1]
+    bodies = [p for p in same if p[0] not in models] or sorted(same, key=lambda p: abs(p[1].BoundBox.ZMin))
+    if not bodies:
         raise SystemExit('cradl_case.py: no board body in %s' % step)
+    body = bodies[0]
     parts = [p for p in parts if p is not body]
     bb = body[1].BoundBox
     dx, dy, zb = bb.XMin - ox0, bb.YMax + oy0, bb.ZMin           # board -> export: x = X + dx, y = -Y + dy
