@@ -7,13 +7,20 @@ OpenCASCADE's:
 
 board.json is tools/cradl/cradl_board.py's; board.step is the populated board from
 `kicad-cli pcb export step --subst-models` (every part where KiCad puts it); cradl.json the
-board's numbers (below; any left out take the defaults). Writes back.step and front.step in
+board's numbers (below; any left out take the defaults). Writes back.step, middle*.step and front.step in
 KiCad's 3D model frame (x = the board's X, y = minus its Y, z = 0 at its front face), so a
 footprint at the board's origin carries them (hw/carrier-touch/render_case.py).
 
 The rules, for any board:
   - The case is a box round the board's outline (edge clearance, walls), from below its lowest
-    part to above its tallest, cut in two at the parting plane, `split` mm above the board's front.
+    part to above its tallest, cut at the parting planes ('splits', mm above the board's front)
+    into printed parts, bottom up: back.step, middle1.step..., front.step. A plane at the board's
+    front and one under a module stacked on it make the part between them a conformal frame (the
+    spacer), solid but for each part's relief, instead of an empty column.
+  - Each relief opens towards the plane its part arrives from: in the bottom part upwards (the
+    board is lowered in), in the top part downwards (it is lowered on), in a part between two
+    planes upwards for what touches the upper plane (it hangs from the module above) and
+    downwards for the rest (it stands on the board below).
   - Every part is relieved by its own shape grown by `clear` (OpenCASCADE's offset) and the
     volume it sweeps to the parting plane (a prism from each face that looks that way), so that
     each half lifts off straight; a part whose offset fails takes its bounding box, and
@@ -34,7 +41,8 @@ import Import
 import Part
 
 DEFAULTS = {
-    'split': 0.0,            # the parting plane, mm above the board's front face
+    'split': 0.0,            # one parting plane, mm above the board's front face ('splits' for several)
+    'splits': None,          # parting planes, mm above the board's front: a printed part between each
     'clear': 0.25,           # round every part in a recess
     'edge_clear': 0.3,       # round the board's edge
     'wall': 1.6,             # side walls
@@ -195,18 +203,36 @@ def main():
         return -y + dy
     X0, X1, Y0, Y1 = X(ox0), X(ox1), Y(oy1), Y(oy0)
     zf = zb + t                                                    # the board's front face
-    zs = zf + cfg['split']
+    # the parting planes, bottom up: 'splits' (mm above the board's front), or the older 'split'
+    planes = sorted(zf + v for v in (cfg.get('splits') or [cfg['split']]))
     zmin = min([s.BoundBox.ZMin for _, sh in parts for s in sh.Solids] + [zb])
-    zmax = max([s.BoundBox.ZMax for _, sh in parts for s in sh.Solids] + [zs])
+    zmax = max([s.BoundBox.ZMax for _, sh in parts for s in sh.Solids] + planes)
     floor = min(zmin - c, zb) - cfg['back_wall']
-    top = max(zmax + c, zs) + cfg['top_wall']
+    top = max(zmax + c, planes[-1]) + cfg['top_wall']
+    bounds = [floor] + planes + [top]
+    nl = len(bounds) - 1                                           # layers: printed parts, bottom up
     w = cfg['wall']
     ex0, ex1, ey0, ey1 = X0 - ec - w, X1 + ec + w, Y0 - ec - w, Y1 + ec + w
-    back = box(ex0, ex1, ey0, ey1, floor, zs)
-    front = box(ex0, ex1, ey0, ey1, zs, top)
-    cut_back, cut_front = [], []
-    if zs > zb:                                                    # the board, its back on the case
-        cut_back.append(box(X0 - ec, X1 + ec, Y0 - ec, Y1 + ec, zb, zs))
+    cuts = [[] for _ in range(nl)]
+
+    def layers_of(z0, z1):
+        return [i for i in range(nl) if z0 < bounds[i + 1] and z1 > bounds[i]]
+
+    def toward(i, zmax_raw):
+        """Which way a part's relief opens in layer i: towards the plane the part comes from. The
+        bottom layer is lowered onto from above (up), the top layer lowered onto what is below it
+        (down); in a layer between two planes, a part touching the upper plane hangs from what
+        sits on it (up), anything else stands on what is under it (down)."""
+        if i == 0:
+            return True
+        if i == nl - 1:
+            return False
+        return zmax_raw >= bounds[i + 1] - 0.3
+    # the board: its back presses on the case, its edge has edge_clear, up to the first plane
+    above = [z for z in planes if z >= zf - 1e-6]
+    zb_top = above[0] if above else top
+    for i in layers_of(zb, zb_top):
+        cuts[i].append(box(X0 - ec, X1 + ec, Y0 - ec, Y1 + ec, zb, zb_top))
     # extra tolerance per footprint (its CRADL_TOLERANCE field, or the config's 'tolerance' by
     # reference), for the export's parts of its models near it
     tolerances = {f['ref']: f.get('tolerance') for f in spec['footprints']}
@@ -216,13 +242,13 @@ def main():
                            [dict(zip(words[::2], map(float, words[1::2]))).get(a, 0.0) for a in 'xyz'])
     def tolerance_of(name, shape):
         for f in spec['footprints']:
-            t = tolerances.get(f['ref'])
-            if not t or name not in f['models']:
+            tl = tolerances.get(f['ref'])
+            if not tl or name not in f['models']:
                 continue
             cx0, cy0, cx1, cy1 = f['courtyard']
             ctr = shape.BoundBox.Center
             if X(cx0) - 3 <= ctr.x <= X(cx1) + 3 and Y(cy1) - 3 <= ctr.y <= Y(cy0) + 3:
-                return t
+                return tl
         return None
     solids = [(name, s, tolerance_of(name, sh)) for name, sh in parts for s in sh.Solids]
     boxed = tolerated = 0
@@ -233,31 +259,27 @@ def main():
         x0, x1, y0, y1 = b.XMin - c - tx, b.XMax + c + tx, b.YMin - c - ty, b.YMax + c + ty
         z0, z1 = b.ZMin - c - tz, b.ZMax + c + tz
         g = grown(s, c) if cfg['recess'] == 'shape' else None
-        if g is None:
-            boxed += cfg['recess'] == 'shape'
-            if z0 < zs:
-                cut_back.append(box(x0, x1, y0, y1, z0, zs))
-            if z1 > zs:
-                cut_front.append(box(x0, x1, y0, y1, zs, z1))
-            continue
-        if z0 < zs:
-            for piece in (tolerance_pieces(g, tol, True) if tol else [g]):
-                cut_back.extend(swept(piece, zs, True))
-        if z1 > zs:
-            for piece in (tolerance_pieces(g, tol, False) if tol else [g]):
-                cut_front.extend(swept(piece, zs, False))
+        boxed += g is None and cfg['recess'] == 'shape'
+        for i in layers_of(z0, z1):
+            up = toward(i, b.ZMax)
+            target = bounds[i + 1] if up else bounds[i]
+            if g is None:
+                cuts[i].append(box(x0, x1, y0, y1, z0, target) if up else box(x0, x1, y0, y1, target, z1))
+                continue
+            for piece in (tolerance_pieces(g, tol, up) if tol else [g]):
+                cuts[i].extend(swept(piece, target, up))
     for p in spec['pockets']:
         px0, py0, px1, py1 = p['box']
         if p['side'] in ('back', 'both'):
-            cut_back.append(box(X(px0), X(px1), Y(py1), Y(py0), floor + cfg['back_wall'], zb))
+            cuts[0].append(box(X(px0), X(px1), Y(py1), Y(py0), floor + cfg['back_wall'], zb))
         if p['side'] in ('front', 'both'):
-            cut_front.append(box(X(px0), X(px1), Y(py1), Y(py0), zs, top - cfg['top_wall']))
+            cuts[nl - 1].append(box(X(px0), X(px1), Y(py1), Y(py0), bounds[nl - 1], top - cfg['top_wall']))
     for wdw in spec['windows']:
         px0, py0, px1, py1 = wdw['box']
         if wdw['side'] in ('front', 'both'):
-            cut_front.append(box(X(px0), X(px1), Y(py1), Y(py0), zs - 1, top + 1))
+            cuts[nl - 1].append(box(X(px0), X(px1), Y(py1), Y(py0), bounds[nl - 1] - 1, top + 1))
         if wdw['side'] in ('back', 'both'):
-            cut_back.append(box(X(px0), X(px1), Y(py1), Y(py0), floor - 1, zb))
+            cuts[0].append(box(X(px0), X(px1), Y(py1), Y(py0), floor - 1, zb))
     for o in spec['openings']:
         cx0, cy0, cx1, cy1 = o['courtyard']
         near = (X(cx0) - 3, X(cx1) + 3, Y(cy1) - 3, Y(cy0) + 3)
@@ -296,24 +318,28 @@ def main():
                 g = box(ex0 - 1, max(b.XMin, X0) + 1.0, a0, a1, z0, z1)
             else:
                 g = box(min(b.XMax, X1) - 1.0, ex1 + 1, a0, a1, z0, z1)
-            cut_back.append(g)
-            cut_front.append(g)
+            for i in layers_of(z0, z1):
+                cuts[i].append(g)
+    # screws from the front through every layer above the board into heat-set inserts under it
     sd, cbd, cbh = cfg['screw']
     idia, idep = cfg['insert']
     for h in spec['holes']:
         hx, hy = X(h['x']), Y(h['y'])
-        cut_front.append(cyl(hx, hy, zs - 1, top + 1, sd))
-        cut_front.append(cyl(hx, hy, top - cbh, top + 1, cbd))
-        cut_back.append(cyl(hx, hy, zb - idep, zb + 0.1, idia))
+        for i in range(nl):
+            if bounds[i + 1] > zf + 1e-6:
+                cuts[i].append(cyl(hx, hy, max(bounds[i], zb) - 1, bounds[i + 1] + 1, sd))
+        cuts[nl - 1].append(cyl(hx, hy, top - cbh, top + 1, cbd))
+        for i in layers_of(zb - idep, zb):
+            cuts[i].append(cyl(hx, hy, zb - idep, zb + 0.1, idia))
     def cut_all(shape, tools, batch=150):     # in batches: one cut of thousands runs out of memory
         for i in range(0, len(tools), batch):
             shape = shape.cut(tools[i:i + batch])
         return shape
-    back = cut_all(back, cut_back)
-    front = cut_all(front, cut_front)
+    names = ['back'] + ['middle%d' % i for i in range(1, nl - 1)] + ['front'] if nl > 1 else ['case']
+    pieces = [cut_all(box(ex0, ex1, ey0, ey1, bounds[i], bounds[i + 1]), cuts[i]) for i in range(nl)]
     move = App.Vector(-dx, -dy, -zf)                               # to KiCad's model frame
     report = {}
-    for name, shape in (('back', back), ('front', front)):
+    for name, shape in zip(names, pieces):
         shape.translate(move)
         path = os.path.join(out, name + '.step')
         shape.exportStep(path)
@@ -327,14 +353,14 @@ def main():
         print('%s: %.1f x %.1f x %.1f mm (z %.2f..%.2f), %.1f cm3%s'
               % (path, b.XLength, b.YLength, b.ZLength, b.ZMin, b.ZMax, shape.Volume / 1000,
                  '' if shape.isValid() else ', NOT VALID'))
-    report.update({'parts': len(parts), 'solids': len(solids), 'recesses': [len(cut_back), len(cut_front)],
+    report.update({'parts': len(parts), 'solids': len(solids), 'files': names, 'cuts': [len(x) for x in cuts],
                    'recess': cfg['recess'], 'boxed_solids': boxed, 'tolerated_solids': tolerated,
                    'pockets': len(spec['pockets']), 'windows': len(spec['windows']),
                    'openings': len(spec['openings']), 'holes': len(spec['holes'])})
     json.dump(report, open(os.path.join(out, 'report.json'), 'w'), indent=1)
-    print('%d parts (%d solids, %d boxed, %d with extra tolerance), %d/%d cuts back/front, %d pockets, '
+    print('%d parts (%d solids, %d boxed, %d with extra tolerance), cuts per piece %s, %d pockets, '
           '%d windows, %d openings, %d holes'
-          % (len(parts), len(solids), boxed, tolerated, len(cut_back), len(cut_front), len(spec['pockets']),
+          % (len(parts), len(solids), boxed, tolerated, [len(x) for x in cuts], len(spec['pockets']),
              len(spec['windows']), len(spec['openings']), len(spec['holes'])))
 
 
