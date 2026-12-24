@@ -43,6 +43,7 @@ DEFAULTS = {
     'plug_margin': 1.8,      # an opening's growth round its part, where no size is given
     'screw': [3.4, 6.2, 2.2],    # clearance, counterbore diameter and depth
     'insert': [4.0, 4.6],        # heat-set insert's hole: diameter, depth
+    'tolerance': {},         # extra per-axis tolerance by reference, as a CRADL_TOLERANCE field: {"U1": "z 0.4"}
     'recess': 'shape',       # 'shape': each part's own shape, grown and swept to the parting plane;
     #                          'box': its bounding box (quicker, looser)
 }
@@ -65,6 +66,33 @@ def grown(s, d):
         if g.isValid() and g.Volume > s.Volume and abs(b.XLength - sb.XLength - 2 * d) < 0.05 * max(1.0, sb.XLength):
             return g
     return None
+
+
+def tolerance_pieces(g, tol):
+    """A grown solid with its tolerance added: itself and a prism from each face that looks along
+    an axis, run tol[axis] mm that way, both ways on each axis (the corners between two axes come
+    out a little short: a small buffer, not an exact box sum)."""
+    out = [g]
+    for axis, t in enumerate(tol):
+        if t <= 0:
+            continue
+        for sign in (1, -1):
+            d = App.Vector(*[sign * t if i == axis else 0 for i in range(3)])
+            for f in g.Faces:
+                try:
+                    u0, u1, v0, v1 = f.ParameterRange
+                    n = f.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
+                except Exception:
+                    continue
+                if (n.x, n.y, n.z)[axis] * sign < 0.02:
+                    continue
+                try:
+                    pr = f.extrude(d)
+                except Exception:
+                    continue
+                if not pr.isNull() and pr.Solids:
+                    out.append(pr)
+    return out
 
 
 def swept(g, zs, up):
@@ -173,9 +201,8 @@ def main():
     X0, X1, Y0, Y1 = X(ox0), X(ox1), Y(oy1), Y(oy0)
     zf = zb + t                                                    # the board's front face
     zs = zf + cfg['split']
-    solids = [(name, s) for name, sh in parts for s in sh.Solids]
-    zmin = min([s.BoundBox.ZMin for _, s in solids] + [zb])
-    zmax = max([s.BoundBox.ZMax for _, s in solids] + [zs])
+    zmin = min([s.BoundBox.ZMin for _, sh in parts for s in sh.Solids] + [zb])
+    zmax = max([s.BoundBox.ZMax for _, sh in parts for s in sh.Solids] + [zs])
     floor = min(zmin - c, zb) - cfg['back_wall']
     top = max(zmax + c, zs) + cfg['top_wall']
     w = cfg['wall']
@@ -185,10 +212,31 @@ def main():
     cut_back, cut_front = [], []
     if zs > zb:                                                    # the board, its back on the case
         cut_back.append(box(X0 - ec, X1 + ec, Y0 - ec, Y1 + ec, zb, zs))
-    boxed = 0
-    for _, s in solids:
+    # extra tolerance per footprint (its CRADL_TOLERANCE field, or the config's 'tolerance' by
+    # reference), for the export's parts of its models near it
+    tolerances = {f['ref']: f.get('tolerance') for f in spec['footprints']}
+    for ref, text in cfg.get('tolerance', {}).items():
+        words = str(text).replace(',', ' ').split()
+        tolerances[ref] = ([float(words[0])] * 3 if len(words) == 1 else
+                           [dict(zip(words[::2], map(float, words[1::2]))).get(a, 0.0) for a in 'xyz'])
+    def tolerance_of(name, shape):
+        for f in spec['footprints']:
+            t = tolerances.get(f['ref'])
+            if not t or name not in f['models']:
+                continue
+            cx0, cy0, cx1, cy1 = f['courtyard']
+            ctr = shape.BoundBox.Center
+            if X(cx0) - 3 <= ctr.x <= X(cx1) + 3 and Y(cy1) - 3 <= ctr.y <= Y(cy0) + 3:
+                return t
+        return None
+    solids = [(name, s, tolerance_of(name, sh)) for name, sh in parts for s in sh.Solids]
+    boxed = tolerated = 0
+    for _, s, tol in solids:
         b = s.BoundBox
-        x0, x1, y0, y1, z0, z1 = b.XMin - c, b.XMax + c, b.YMin - c, b.YMax + c, b.ZMin - c, b.ZMax + c
+        tx, ty, tz = tol or (0.0, 0.0, 0.0)
+        tolerated += bool(tol)
+        x0, x1, y0, y1 = b.XMin - c - tx, b.XMax + c + tx, b.YMin - c - ty, b.YMax + c + ty
+        z0, z1 = b.ZMin - c - tz, b.ZMax + c + tz
         g = grown(s, c) if cfg['recess'] == 'shape' else None
         if g is None:
             boxed += cfg['recess'] == 'shape'
@@ -197,10 +245,11 @@ def main():
             if z1 > zs:
                 cut_front.append(box(x0, x1, y0, y1, zs, z1))
             continue
-        if z0 < zs:
-            cut_back.extend(swept(g, zs, True))
-        if z1 > zs:
-            cut_front.extend(swept(g, zs, False))
+        for piece in (tolerance_pieces(g, tol) if tol else [g]):
+            if z0 < zs:
+                cut_back.extend(swept(piece, zs, True))
+            if z1 > zs:
+                cut_front.extend(swept(piece, zs, False))
     for p in spec['pockets']:
         px0, py0, px1, py1 = p['box']
         if p['side'] in ('back', 'both'):
@@ -277,12 +326,13 @@ def main():
               % (path, b.XLength, b.YLength, b.ZLength, b.ZMin, b.ZMax, shape.Volume / 1000,
                  '' if shape.isValid() else ', NOT VALID'))
     report.update({'parts': len(parts), 'solids': len(solids), 'recesses': [len(cut_back), len(cut_front)],
-                   'recess': cfg['recess'], 'boxed_solids': boxed,
+                   'recess': cfg['recess'], 'boxed_solids': boxed, 'tolerated_solids': tolerated,
                    'pockets': len(spec['pockets']), 'windows': len(spec['windows']),
                    'openings': len(spec['openings']), 'holes': len(spec['holes'])})
     json.dump(report, open(os.path.join(out, 'report.json'), 'w'), indent=1)
-    print('%d parts (%d solids, %d boxed), %d/%d cuts back/front, %d pockets, %d windows, %d openings, %d holes'
-          % (len(parts), len(solids), boxed, len(cut_back), len(cut_front), len(spec['pockets']),
+    print('%d parts (%d solids, %d boxed, %d with extra tolerance), %d/%d cuts back/front, %d pockets, '
+          '%d windows, %d openings, %d holes'
+          % (len(parts), len(solids), boxed, tolerated, len(cut_back), len(cut_front), len(spec['pockets']),
              len(spec['windows']), len(spec['openings']), len(spec['holes'])))
 
 

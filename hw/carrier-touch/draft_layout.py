@@ -330,6 +330,11 @@ def cradl_markers(board, fps):
         if fp is not None:
             fp.SetField('CRADL_OPENING', opening)
             fp.GetField('CRADL_OPENING').SetVisible(False)   # data for the case, not silkscreen
+    # the Supermini's dimensions are the user's working figures (23.5 x 18 mm, the USB-C 1.4 mm past
+    # its end, its parts' heights from a render): a little more room round it until it is measured
+    u1 = [f for f in board.GetFootprints() if f.GetReference() == 'U1'][0]
+    u1.SetField('CRADL_TOLERANCE', 'x 0.3 y 0.5 z 0.4')
+    u1.GetField('CRADL_TOLERANCE').SetVisible(False)
 
 
 def ground_cut(board):

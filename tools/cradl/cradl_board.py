@@ -17,7 +17,9 @@ Writes JSON with, in board mm (X right, Y down, as KiCad draws):
     mm if given (else the part grown by the config's plug margin); ':part' picks the footprint's
     model files whose names contain it (a module whose model has several files);
   - footprints: reference, side, position, courtyard box, model file names (for matching the 3D
-    export's parts, which it labels by model file name).
+    export's parts, which it labels by model file name), and the extra tolerance its
+    CRADL_TOLERANCE field asks for: 'x 0.3 y 0.5 z 0.4' (any of the axes), or one number for all
+    three, mm, on top of the clearance, for a part whose dimensions are not sure.
 """
 import json
 import os
@@ -30,6 +32,18 @@ M = pcbnew.ToMM
 
 def bbox_mm(b):
     return [round(M(b.GetLeft()), 3), round(M(b.GetTop()), 3), round(M(b.GetRight()), 3), round(M(b.GetBottom()), 3)]
+
+
+def parse_tolerance(text):
+    """'x 0.3 y 0.5 z 0.4' (any of them) or '0.4' (all three) -> [x, y, z] mm."""
+    words = text.replace(',', ' ').split()
+    if len(words) == 1:
+        v = float(words[0])
+        return [v, v, v]
+    tol = [0.0, 0.0, 0.0]
+    for axis, v in zip(words[::2], words[1::2]):
+        tol['xyz'.index(axis.lower())] = float(v)
+    return tol
 
 
 def main(argv):
@@ -48,8 +62,9 @@ def main(argv):
         crt = fp.GetCourtyard(pcbnew.B_CrtYd if fp.IsFlipped() else pcbnew.F_CrtYd)
         box = bbox_mm(crt.BBox()) if crt.OutlineCount() else bbox_mm(fp.GetBoundingBox(False))
         models = [os.path.splitext(os.path.basename(m.m_Filename))[0] for m in fp.Models()]
+        tol = parse_tolerance(fp.GetFieldText('CRADL_TOLERANCE')) if fp.HasField('CRADL_TOLERANCE') else None
         out['footprints'].append({'ref': ref, 'side': side, 'pos': [round(M(pos.x), 3), round(M(pos.y), 3)],
-                                  'courtyard': box, 'models': models})
+                                  'courtyard': box, 'models': models, 'tolerance': tol})
         pads = list(fp.Pads())
         lib = fp.GetFPID().GetLibNickname().wx_str() if hasattr(fp.GetFPID().GetLibNickname(), 'wx_str') \
             else str(fp.GetFPID().GetLibNickname())
