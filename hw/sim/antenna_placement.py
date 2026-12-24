@@ -381,7 +381,8 @@ def run(case, out, tune, simulate=True):
     zin = port.uf_tot / port.if_tot
     np.savetxt(os.path.join(out, case + '-zin.csv'), np.column_stack([f / 1e9, zin.real, zin.imag]),
                delimiter=',', header='f_GHz,re_ohm,im_ohm', comments='', fmt='%.5f')
-    band = (f > 1.9e9) & (f < 3.2e9)
+    band = (f > F0 - FC + 50e6) & (f < F0 + FC - 50e6)   # the whole sweep but its ends (1.9-3.2 GHz missed
+    #                                                        the resin cases' resonance, 24 December 2026)
     i_res = int(np.argmax(np.where(band, zin.real, -np.inf)))
     eff_res, dmax_res = efficiency(sim_path, port, nf2ff, f[i_res])
     eff_wifi, _ = efficiency(sim_path, port, nf2ff, F_WIFI)
