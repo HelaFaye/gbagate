@@ -104,6 +104,9 @@ CASES = {
                      "carrier, its LCD frame facing away; the case's resin (--resin-eps, --resin-tand) filling "
                      'the back from the carrier to 1 mm past the USB-C, pressed against everything',
     'back_noresin':  'back without the case (what the carrier and screen alone do)',
+    'back_pocket':   'back, with an air pocket in the resin over the antenna: the module\'s antenna end and '
+                     'about 1.2 mm round it (20.4 x 10 mm), up to 3.4 mm over the module, under a 1 mm wall',
+    'back_pocket_wide': 'back_pocket, the pocket about 3 mm round the antenna end (24.4 x 15.2 mm)',
     'notch_keepout': "notch, with the draft's keep-out: no carrier ground within 15 mm of the notch "
                      '(40.8 mm wide, 20 mm in from the edge)',
 }
@@ -195,6 +198,10 @@ BACK_X1 = 10.62 + 9.0
 # cured photopolymers measure about 2.8-3.6 and a loss tangent 0.02-0.04 near 2.4 GHz (the defaults
 # are mid-range; run both ends). Solid from the carrier's back to 1 mm past the USB-C (3.26 mm).
 RESIN_EPS, RESIN_TAND, RESIN_TOP = 3.3, 0.03, 3.26 + 1.0
+# The air pockets over the antenna (x0, x1, y0, y1): on the fine grid (x from -13, y from 14, z from
+# Z_MOD - 4, all 0.4 mm), from the carrier's back to 3.4 mm over the module's top
+POCKETS = {'back_pocket': (-10.2, 10.2, 16.0, 26.0), 'back_pocket_wide': (-12.2, 12.2, 14.0, 29.2)}
+POCKET_TOP = 3.4
 
 
 def carrier(case):
@@ -311,12 +318,19 @@ def build(case, sim_path, tune):
             y = panel[0][1] + hy + 2.54 * k
             pec.AddBox([BACK_X1 - hx, y, kz if k == 1 else kz + CAR_T], [BACK_X1 - hx, y, panel[1][2]], priority=10)
     resin = None
-    if case == 'back':                            # the case's back, pressed against the carrier and the module
+    if case == 'back' or case in POCKETS:         # the case's back, pressed against the carrier and the module
         tand = tune.get('resin_tand', RESIN_TAND)
         eps = tune.get('resin_eps', RESIN_EPS)
         mat = csx.AddMaterial('resin', epsilon=eps, kappa=0.0 if tune.get('lossless') else tand * 2 * np.pi * F0 * EPS0 * eps)
         resin = ([kx0, ky0, kz + CAR_T], [kx1, ky1, Z_TOP + RESIN_TOP])
-        mat.AddBox(resin[0], resin[1], priority=1)
+        mat.AddBox(resin[0], resin[1], priority=0)  # under the module's FR4 (2) and any pocket (1)
+        if case in POCKETS:
+            px0, px1, py0, py1 = POCKETS[case]
+            air = csx.AddMaterial('pocket', epsilon=1.0)
+            air.AddBox([px0, py0, kz + CAR_T], [px1, py1, Z_TOP + POCKET_TOP], priority=1)
+            mesh.AddLine('x', [px0, px1])
+            mesh.AddLine('y', [py0, py1])
+            mesh.AddLine('z', [Z_TOP + POCKET_TOP])
 
     # mesh: the structure's edges, fine at the antenna, then the air box
     for d, lines in (('x', [kx0, kx1, -MOD_W / 2, MOD_W / 2, -PIN_X, PIN_X, -g, g,
