@@ -94,5 +94,16 @@
  "rib": {
   "max": 3.0
  },
- "_walls_note": "the room each wall may take before it takes ribs instead (tools/cradl/cradl_strength.py): every 0.1 mm on back_wall or top_wall is 0.1 mm on the whole case's thickness; a first budget, to be set by how thin the case must be; 24 December 2026, Blu Clear V2, confirmed by a rebuild: top_wall 1.1 (needs 0.94), back_wall 1.0 (needs 0.96). The front's long side under a 30 N grip is over (55 MPa at 2.0 mm with a rib, 61.8 at 1.6): its peak is at the screen window's corner, where the cap leaves a 3.4 mm strip; a rib mid-wall barely helps, so the wall stays 1.6 until a corner fillet or the screen's PCB as a stop is tried"
+ "_walls_note": "the room each wall may take before it takes ribs instead (tools/cradl/cradl_strength.py): every 0.1 mm on back_wall or top_wall is 0.1 mm on the whole case's thickness; a first budget, to be set by how thin the case must be; 24 December 2026, Blu Clear V2, confirmed by a rebuild: top_wall 1.1 (needs 0.94), back_wall 1.0 (needs 0.96). The front's long side under a 30 N grip is over (55 MPa at 2.0 mm with a rib, 61.8 at 1.6): its peak is at the screen window's corner, where the cap leaves a 3.4 mm strip; a rib mid-wall barely helps, so the wall stays 1.6 until a corner fillet or the screen's PCB as a stop is tried",
+ "stops": [
+  {
+   "piece": "front",
+   "z": [
+    11.09,
+    12.69
+   ],
+   "gap": 0.3
+  }
+ ],
+ "_stops_note": "the screen's PCB (the full outline, 11.09-12.69 mm above the carrier's front in the board's STEP) sits the edge clearance behind the front's walls: a wall pushed in rests on it (CRADL stops). 24 December 2026, Blu Clear V2, rebuilt with the window's corners rounded (1.5 mm): the 30 N grip on the long side falls from 61.8 to 40.0 MPa at 1.6 mm, its peak now on the contact line, still over the 17 MPa allowable (1.3x on yield)"
 }
