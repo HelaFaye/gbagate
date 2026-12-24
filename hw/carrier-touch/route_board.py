@@ -16,8 +16,8 @@ left 11 connections, the second 1, which the ground pour joined).
 
 export sets the design rules (tracks 0.25 mm, power 0.5 mm, 0.2 mm clearance, vias 0.6/0.3 mm:
 any board house's 2-layer service) and writes the DSN. import reads the routes back, pours GND
-on both layers (the rule areas from draft_layout.py keep it out of the antenna's cut-out and
-off the top under the Supermini), stitches the two pours with vias, fills, and saves. Not for
+on both layers (the rule areas from draft_layout.py keep it out of the antenna's cut-out),
+stitches the two pours with vias on a 5 mm grid wherever both have room, fills, and saves. Not for
 fabrication: the draft is on NOMINAL dimensions (draft_layout.py).
 """
 import sys
@@ -119,6 +119,37 @@ def ground(board):
         board.Add(z)
     filler = pcbnew.ZONE_FILLER(board)
     filler.Fill(board.Zones())
+    n = stitch(board, gnd)
+    filler.Fill(board.Zones())
+    return n
+
+
+def stitch(board, gnd, pitch=5.0, r=0.4):
+    """Ground stitching vias on a pitch-mm grid, wherever both layers' fills have room for one
+    with the fills' own clearance kept round it: they join the two pours (and any piece of one
+    cut off by tracks) and keep them at one potential."""
+    fills = [z.GetFilledPolysList(z.GetLayer()) for z in board.Zones()
+             if not z.GetIsRuleArea() and z.GetNetname() == 'GND']
+    edge = board.GetBoardEdgesBoundingBox()
+    import math
+    ring = [(math.cos(a * math.pi / 4) * (r + 0.35), math.sin(a * math.pi / 4) * (r + 0.35)) for a in range(8)]
+    n = 0
+    x = pcbnew.ToMM(edge.GetLeft()) + pitch / 2
+    while x < pcbnew.ToMM(edge.GetRight()):
+        y = pcbnew.ToMM(edge.GetTop()) + pitch / 2
+        while y < pcbnew.ToMM(edge.GetBottom()):
+            pts = [pcbnew.VECTOR2I(MM(x + dx), MM(y + dy)) for dx, dy in ring + [(0, 0)]]
+            if all(f.Contains(p) for f in fills for p in pts):
+                v = pcbnew.PCB_VIA(board)
+                v.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+                v.SetWidth(MM(2 * r))
+                v.SetDrill(MM(0.3))
+                v.SetNet(gnd)
+                board.Add(v)
+                n += 1
+            y += pitch
+        x += pitch
+    return n
 
 
 def main(argv):
@@ -145,9 +176,10 @@ def main(argv):
             return 1
         n = dedupe(board)
         trim_stubs(board)
-        ground(board)
+        vias = ground(board)
         if n:
             print('dropped %d duplicate tracks and vias' % n)
+        print('%d ground stitching vias' % vias)
         pcbnew.SaveBoard(argv[3], board)
         tracks = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
         vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
