@@ -11,8 +11,10 @@ Checked:
   - the pins left alone stay unconnected: BOOT (0), the strapping pins 3, 45, 46, USB (19,
     20), the RGB LED (48), UART0 (43, 44: the console);
   - the link chain: SC and SD shared by the three ports and driven through series resistors;
-    the board's SO through one to port 1's SI; each port's SO to the next port's SI and back
-    to the board; 100 k pull-downs on SI2 and SI3; the ports' VDD open;
+    the board's SO through one to port 1's socket's SO pin (pin 2: a socket is wired as a
+    GBA's own, and the cable crosses SO and SI to the GBA at its far end); each port's SI pin
+    (its GBA's SO) to the next port's SO pin and back to the board; 100 k pull-downs on SI2
+    and SI3; the ports' VDD open;
   - the panel: VCC on 5V, SDO open, the backlight through the P-FET with its gate pulled up,
     RESET pulled up; the I2C pull-ups and INT's;
   - every node is a pad of its footprint (hw/lib/third_party), every net has two nodes.
@@ -111,11 +113,11 @@ def main():
         check('%s reaches %s through a series resistor' % (mcu, port),
               len(rs) == 1 and b.parts[rs[0]][0] == '100', rs)
         check('... and only through it', len(b.nets[mcu]) == 2, b.nets[mcu])
-    check("port 1's SI is the board's SO", on('J1', L['SI']) == 'LINK_SO0')
+    check("port 1's SO pin (2) is the board's SO, as a GBA's own socket", on('J1', L['SO']) == 'LINK_SO0')
     for k in range(1, ports + 1):
-        check('port %d: its SO is SO%d, the next one\'s SI and SI%d back to the board' % (k, k, k),
-              on('J%d' % k, L['SO']) == 'LINK_SO%d' % k and
-              (k == ports or on('J%d' % (k + 1), L['SI']) == 'LINK_SO%d' % k))
+        check('port %d: its SI pin (its GBA\'s SO) is SO%d, the next one\'s SO pin and SI%d back to the board' % (k, k, k),
+              on('J%d' % k, L['SI']) == 'LINK_SO%d' % k and
+              (k == ports or on('J%d' % (k + 1), L['SO']) == 'LINK_SO%d' % k))
         check('port %d: VDD open, as Nintendo\'s cables leave it' % k, on('J%d' % k, L['VDD']) is None)
         check('port %d: GND, and the shell on it' % k,
               on('J%d' % k, L['GND']) == 'GND' and on('J%d' % k, 'SH') == 'GND')

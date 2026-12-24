@@ -91,14 +91,19 @@ def build():
 
     # The link ports: one Multi-Play chain (doc/CARRIER.md, "The link ports: one chain").
     # SC and SD shared, driven through 100 R at the board; the board's SO through 100 R to
-    # port 1's SI; each port's SO to the next port's SI and back to the board (SI1..SI3);
-    # 100 k pull-downs on SI2 and SI3 so an empty port reads absent; VDD left open.
+    # port 1's GBA's SI; each port's GBA's SO to the next port's GBA's SI and back to the board
+    # (SI1..SI3); 100 k pull-downs on SI2 and SI3 so an empty port reads absent; VDD left open.
+    # Each socket is wired as a GBA's own socket is, because a cable plugs into it as into a
+    # GBA: pin 2 (SO) is this side's output, pin 3 (SI) its input, and the cable crosses 2 and 3
+    # to the GBA at its other end. As GB-Link's DIY board wires the same socket (its firmware,
+    # third_party/gblink-firmware src/module/gb.cpp: PIN_SOUT 2 an output, to the socket's pin 2;
+    # GB-Link/GB-Link-USB-DIY at 8633081, game-boy-pico-link-board.kicad_pcb).
     mcu('LINK_SC_MCU', 'GPIO4')
     mcu('LINK_SD_MCU', 'GPIO5')
     mcu('LINK_SO_MCU', 'GPIO7')
     b.resistor('R1', '100', 'LINK_SC_MCU', 'LINK_SC', 'series, SC (all ports)')
     b.resistor('R2', '100', 'LINK_SD_MCU', 'LINK_SD', 'series, SD (all ports)')
-    b.resistor('R3', '100', 'LINK_SO_MCU', 'LINK_SO0', "series, the board's SO to port 1's SI")
+    b.resistor('R3', '100', 'LINK_SO_MCU', 'LINK_SO0', "series, the board's SO to port 1's GBA's SI")
     mcu('LINK_SO1', 'GPIO6')           # SI1: port 1's GBA's SO
     mcu('LINK_SO2', 'GPIO8')           # SI2
     mcu('LINK_SO3', 'GPIO14')          # SI3
@@ -109,8 +114,8 @@ def build():
         b.part(j, 'link port %d' % k, FP['link_port_connector'], 'GBA link socket, port %d' % k)
         b.connect('LINK_SC', j, LINK_PIN['SC'])
         b.connect('LINK_SD', j, LINK_PIN['SD'])
-        b.connect('LINK_SO%d' % (k - 1), j, LINK_PIN['SI'])
-        b.connect('LINK_SO%d' % k, j, LINK_PIN['SO'])
+        b.connect('LINK_SO%d' % (k - 1), j, LINK_PIN['SO'])     # out to this port's GBA's SI
+        b.connect('LINK_SO%d' % k, j, LINK_PIN['SI'])           # in: this port's GBA's SO
         b.connect('GND', j, LINK_PIN['GND'])
         b.connect('GND', j, 'SH')          # the socket's shell
         # VDD (pin 1) unconnected, as Nintendo's cables leave it

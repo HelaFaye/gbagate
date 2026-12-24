@@ -57,8 +57,8 @@ if it is not on the 2.54 mm grid, give it its own pads and route them.
 | 2 | edge | I2C SCL | I2C SCL |
 | 4 | edge | link SC (all ports) | link SC (all ports) |
 | 5 | edge | link SD (all ports) | link SD (all ports) |
-| 6 | edge | SI1: port 1's SO | SI1: port 1's SO |
-| 7 | edge | SO: to port 1's SI | SO: to port 1's SI |
+| 6 | edge | SI1: port 1's GBA's SO (the socket's pin 3) | SI1: port 1's GBA's SO (the socket's pin 3) |
+| 7 | edge | SO: to port 1's GBA's SI (the socket's pin 2) | SO: to port 1's GBA's SI (the socket's pin 2) |
 | 8 | edge | SI2: port 2's SO | SI2: port 2's SO |
 | 9 | edge | LCD DC | LCD DC |
 | 10 | edge | LCD CS | LCD CS |
