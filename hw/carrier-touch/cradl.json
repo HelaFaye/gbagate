@@ -17,5 +17,67 @@
  "insert": [
   4.0,
   4.6
+ ],
+ "material": {
+  "catalog": "hw/materials/resins.json",
+  "name": "Blu"
+ },
+ "safety_factor": 3.0,
+ "_loads_note": "loads for tools/cradl/cradl_strength.py: a thumb (20 N) where the back skin spans free (the antenna's air pocket, the Supermini's relief), a finger (20 N) on the front's frame either side of the screen's window, a grip squeezing the front's long side (30 N). Deflection limits: the clearance the skin keeps (0.25 mm; the edge clearance, 0.3, for the side wall)",
+ "loads": [
+  {
+   "name": "thumb on the back, over the antenna air pocket",
+   "piece": "back",
+   "at": {
+    "pocket": 0
+   },
+   "push": "+z",
+   "force": 20,
+   "radius": 4
+  },
+  {
+   "name": "thumb on the back, over the Supermini",
+   "piece": "back",
+   "at": [
+    19.6,
+    12.0
+   ],
+   "push": "+z",
+   "force": 20,
+   "radius": 4
+  },
+  {
+   "name": "finger on the front frame, left of the screen",
+   "piece": "front",
+   "at": [
+    10.0,
+    25.0
+   ],
+   "push": "-z",
+   "force": 20,
+   "radius": 4
+  },
+  {
+   "name": "finger on the front frame, right of the screen",
+   "piece": "front",
+   "at": [
+    81.5,
+    25.0
+   ],
+   "push": "-z",
+   "force": 20,
+   "radius": 3
+  },
+  {
+   "name": "grip squeezing the front long side",
+   "piece": "front",
+   "at": {
+    "edge": "+y"
+   },
+   "push": "-y",
+   "force": 30,
+   "radius": 5,
+   "limit": 0.3
+  }
  ]
 }
