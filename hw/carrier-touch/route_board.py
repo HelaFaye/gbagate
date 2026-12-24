@@ -47,6 +47,24 @@ def rules(board):
     board.SynchronizeNetsAndNetClasses(True)
 
 
+def dedupe(board):
+    """Remove exact duplicate tracks and vias (a second pass's session carries the first's wiring
+    again). Returns how many went."""
+    seen, dup = set(), []
+    for t in board.GetTracks():
+        if t.Type() == pcbnew.PCB_VIA_T:
+            k = ('v', t.GetNetCode(), t.GetPosition().x, t.GetPosition().y)
+        else:
+            a, b = (t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y)
+            k = ('t', t.GetNetCode(), t.GetLayer(), t.GetWidth()) + tuple(sorted((a, b)))
+        if k in seen:
+            dup.append(t)
+        seen.add(k)
+    for t in dup:
+        board.Remove(t)
+    return len(dup)
+
+
 def trim_stubs(board):
     """Remove track ends that touch nothing (the router leaves the odd stub), until none is left."""
     def key(p):
@@ -125,8 +143,11 @@ def main(argv):
         if not ok:
             print('SES import failed')
             return 1
+        n = dedupe(board)
         trim_stubs(board)
         ground(board)
+        if n:
+            print('dropped %d duplicate tracks and vias' % n)
         pcbnew.SaveBoard(argv[3], board)
         tracks = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
         vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
