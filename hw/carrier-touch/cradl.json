@@ -1,0 +1,12 @@
+{
+ "_note": "the touch carrier's CRADL numbers (tools/cradl/cradl_case.py, doc/CRADL.md): the case parts at the screen's PCB's front (11 mm sockets and spacer + its 1.6 mm PCB); 0.25 mm round every part until Blu Clear V2's shrinkage is known; M3 screws through the bezel, the screen and 11 mm spacers into heat-set inserts",
+ "split": 12.6,
+ "clear": 0.25,
+ "edge_clear": 0.3,
+ "wall": 1.6,
+ "back_wall": 1.0,
+ "top_wall": 1.2,
+ "plug_margin": 1.8,
+ "screw": [3.4, 6.2, 2.2],
+ "insert": [4.0, 4.6]
+}

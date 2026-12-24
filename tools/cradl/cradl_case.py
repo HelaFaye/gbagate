@@ -1,0 +1,215 @@
+"""cradl_case.py -- a two-part CRADL case (Conformal Relief and Direct Contact Layout: doc/CRADL.md)
+for any KiCad board, from its 3D export. Runs in FreeCAD (freecadcmd), whose geometry is
+OpenCASCADE's:
+
+    CRADL_BOARD=board.json CRADL_STEP=board.step CRADL_CONFIG=cradl.json CRADL_OUT=outdir \\
+        freecadcmd tools/cradl/cradl_case.py
+
+board.json is tools/cradl/cradl_board.py's; board.step is the populated board from
+`kicad-cli pcb export step --subst-models` (every part where KiCad puts it); cradl.json the
+board's numbers (below; any left out take the defaults). Writes back.step and front.step in
+KiCad's 3D model frame (x = the board's X, y = minus its Y, z = 0 at its front face), so a
+footprint at the board's origin carries them (hw/carrier-touch/render_case.py).
+
+The rules, for any board:
+  - The case is a box round the board's outline (edge clearance, walls), from below its lowest
+    part to above its tallest, cut in two at the parting plane, `split` mm above the board's front.
+  - Every part, the board included, is relieved: its bounding box grown by `clear` (the board:
+    by `edge_clear` round its edge and not at all on its back, which presses on the case: the
+    direct contact), carried to the parting plane so that each half lifts off straight.
+  - Pockets (air, from the board to the outer wall less its thickness), windows (through the
+    cover) and openings (through a wall, for a connector's plug) come from the markers on the
+    board (cradl_board.py); holes get the screw's clearance and counterbore in the front half and
+    a heat-set insert's hole in the back half.
+Bounding boxes keep it simple and robust; a part with an odd shape gets a box-shaped recess.
+"""
+import json
+import os
+import re
+import sys
+
+import FreeCAD as App
+import Import
+import Part
+
+DEFAULTS = {
+    'split': 0.0,            # the parting plane, mm above the board's front face
+    'clear': 0.25,           # round every part in a recess
+    'edge_clear': 0.3,       # round the board's edge
+    'wall': 1.6,             # side walls
+    'back_wall': 1.0,        # under the lowest part
+    'top_wall': 1.2,         # over the tallest part
+    'plug_margin': 1.8,      # an opening's growth round its part, where no size is given
+    'screw': [3.4, 6.2, 2.2],    # clearance, counterbore diameter and depth
+    'insert': [4.0, 4.6],        # heat-set insert's hole: diameter, depth
+}
+
+
+def env(name):
+    v = os.environ.get(name)
+    if not v:
+        sys.stderr.write(__doc__)
+        raise SystemExit('cradl_case.py: %s not set' % name)
+    return v
+
+
+def box(x0, x1, y0, y1, z0, z1):
+    return Part.makeBox(x1 - x0, y1 - y0, z1 - z0, App.Vector(x0, y0, z0))
+
+
+def cyl(x, y, z0, z1, d):
+    return Part.makeCylinder(d / 2, z1 - z0, App.Vector(x, y, z0))
+
+
+def leaves(doc):
+    """The 3D export's placed parts: App::Part objects with no App::Part in them, and their
+    model name (the label without FreeCAD's numeric suffix)."""
+    out = []
+    for o in doc.Objects:
+        if o.TypeId != 'App::Part':
+            continue
+        if any(c.TypeId == 'App::Part' for c in o.Group):
+            continue
+        if o.Shape.isNull() or not o.Shape.Solids:
+            continue
+        out.append((re.sub(r'\d{3}$', '', o.Label), o.Shape))
+    return out
+
+
+def main():
+    spec = json.load(open(env('CRADL_BOARD')))
+    cfg = dict(DEFAULTS)
+    cfg.update(json.load(open(env('CRADL_CONFIG'))))
+    step, out = env('CRADL_STEP'), env('CRADL_OUT')
+    os.makedirs(out, exist_ok=True)
+    c, ec, t = cfg['clear'], cfg['edge_clear'], spec['board']['thickness']
+    ox0, oy0, ox1, oy1 = spec['board']['outline']
+
+    doc = App.newDocument('cradl')
+    Import.insert(step, doc.Name)
+    parts = leaves(doc)
+    # the board's own body: the part that is the outline's size and the board's thickness
+    body = None
+    for name, s in parts:
+        bb = s.BoundBox
+        if abs(bb.ZLength - t) < 0.05 and abs(bb.XLength - (ox1 - ox0)) < 0.1 and abs(bb.YLength - (oy1 - oy0)) < 0.1:
+            body = (name, s)
+            break
+    if body is None:
+        raise SystemExit('cradl_case.py: no board body in %s' % step)
+    parts = [p for p in parts if p is not body]
+    bb = body[1].BoundBox
+    dx, dy, zb = bb.XMin - ox0, bb.YMax + oy0, bb.ZMin           # board -> export: x = X + dx, y = -Y + dy
+
+    def X(x):
+        return x + dx
+
+    def Y(y):
+        return -y + dy
+    X0, X1, Y0, Y1 = X(ox0), X(ox1), Y(oy1), Y(oy0)
+    zf = zb + t                                                    # the board's front face
+    zs = zf + cfg['split']
+    solids = [(name, s) for name, sh in parts for s in sh.Solids]
+    zmin = min([s.BoundBox.ZMin for _, s in solids] + [zb])
+    zmax = max([s.BoundBox.ZMax for _, s in solids] + [zs])
+    floor = min(zmin - c, zb) - cfg['back_wall']
+    top = max(zmax + c, zs) + cfg['top_wall']
+    w = cfg['wall']
+    ex0, ex1, ey0, ey1 = X0 - ec - w, X1 + ec + w, Y0 - ec - w, Y1 + ec + w
+    back = box(ex0, ex1, ey0, ey1, floor, zs)
+    front = box(ex0, ex1, ey0, ey1, zs, top)
+    cut_back, cut_front = [], []
+    if zs > zb:                                                    # the board, its back on the case
+        cut_back.append(box(X0 - ec, X1 + ec, Y0 - ec, Y1 + ec, zb, zs))
+    for _, s in solids:
+        b = s.BoundBox
+        x0, x1, y0, y1, z0, z1 = b.XMin - c, b.XMax + c, b.YMin - c, b.YMax + c, b.ZMin - c, b.ZMax + c
+        if z0 < zs:
+            cut_back.append(box(x0, x1, y0, y1, z0, zs))
+        if z1 > zs:
+            cut_front.append(box(x0, x1, y0, y1, zs, z1))
+    for p in spec['pockets']:
+        px0, py0, px1, py1 = p['box']
+        if p['side'] in ('back', 'both'):
+            cut_back.append(box(X(px0), X(px1), Y(py1), Y(py0), floor + cfg['back_wall'], zb))
+        if p['side'] in ('front', 'both'):
+            cut_front.append(box(X(px0), X(px1), Y(py1), Y(py0), zs, top - cfg['top_wall']))
+    for wdw in spec['windows']:
+        px0, py0, px1, py1 = wdw['box']
+        if wdw['side'] in ('front', 'both'):
+            cut_front.append(box(X(px0), X(px1), Y(py1), Y(py0), zs - 1, top + 1))
+        if wdw['side'] in ('back', 'both'):
+            cut_back.append(box(X(px0), X(px1), Y(py1), Y(py0), floor - 1, zb))
+    for o in spec['openings']:
+        cx0, cy0, cx1, cy1 = o['courtyard']
+        near = (X(cx0) - 3, X(cx1) + 3, Y(cy1) - 3, Y(cy0) + 3)
+        cands = [s for name, sh in parts
+                 if name in o['models'] and (not o['part'] or o['part'] in name)
+                 and near[0] <= sh.BoundBox.Center.x <= near[1] and near[2] <= sh.BoundBox.Center.y <= near[3]
+                 for s in sh.Solids]
+        wall = o['wall']
+        reach = {'top': lambda b: b.YMax >= Y1 - 0.5, 'bottom': lambda b: b.YMin <= Y0 + 0.5,
+                 'left': lambda b: b.XMin <= X0 + 0.5, 'right': lambda b: b.XMax >= X1 - 0.5}[wall]
+        hits = [s.BoundBox for s in cands if reach(s.BoundBox)]
+        if not hits and cands:                                     # nothing at the edge: the whole part
+            u = cands[0].BoundBox
+            for s in cands[1:]:
+                u.add(s.BoundBox)
+            hits = [u]
+        for b in hits:
+            if wall in ('top', 'bottom'):
+                a0, a1 = b.XMin, b.XMax
+            else:
+                a0, a1 = b.YMin, b.YMax
+            z0, z1 = b.ZMin, b.ZMax
+            if o['size']:
+                ac, zc, W, H = (a0 + a1) / 2, (z0 + z1) / 2, o['size'][0], o['size'][1]
+                a0, a1, z0, z1 = ac - W / 2, ac + W / 2, zc - H / 2, zc + H / 2
+            else:
+                m = cfg['plug_margin']
+                a0, a1, z0, z1 = a0 - m, a1 + m, z0 - m, z1 + m
+            if wall == 'top':
+                g = box(a0, a1, min(b.YMin, Y1) - 1.0, ey1 + 1, z0, z1)
+            elif wall == 'bottom':
+                g = box(a0, a1, ey0 - 1, max(b.YMax, Y0) + 1.0, z0, z1)
+            elif wall == 'left':
+                g = box(ex0 - 1, max(b.XMax, X0) + 1.0, a0, a1, z0, z1)
+            else:
+                g = box(min(b.XMin, X1) - 1.0, ex1 + 1, a0, a1, z0, z1)
+            cut_back.append(g)
+            cut_front.append(g)
+    sd, cbd, cbh = cfg['screw']
+    idia, idep = cfg['insert']
+    for h in spec['holes']:
+        hx, hy = X(h['x']), Y(h['y'])
+        cut_front.append(cyl(hx, hy, zs - 1, top + 1, sd))
+        cut_front.append(cyl(hx, hy, top - cbh, top + 1, cbd))
+        cut_back.append(cyl(hx, hy, zb - idep, zb + 0.1, idia))
+    back = back.cut(cut_back)
+    front = front.cut(cut_front)
+    move = App.Vector(-dx, -dy, -zf)                               # to KiCad's model frame
+    report = {}
+    for name, shape in (('back', back), ('front', front)):
+        shape.translate(move)
+        path = os.path.join(out, name + '.step')
+        shape.exportStep(path)
+        text = open(path).read()
+        text = re.sub(r"(FILE_NAME\('[^']*',)'[^']*'", r"\1'2026-12-24T00:00:00'", text, count=1)
+        open(path, 'w').write(text)
+        b = shape.BoundBox
+        report[name] = {'size_mm': [round(b.XLength, 2), round(b.YLength, 2), round(b.ZLength, 2)],
+                        'z_mm': [round(b.ZMin, 2), round(b.ZMax, 2)], 'volume_cm3': round(shape.Volume / 1000, 2),
+                        'valid': shape.isValid()}
+        print('%s: %.1f x %.1f x %.1f mm (z %.2f..%.2f), %.1f cm3%s'
+              % (path, b.XLength, b.YLength, b.ZLength, b.ZMin, b.ZMax, shape.Volume / 1000,
+                 '' if shape.isValid() else ', NOT VALID'))
+    report.update({'parts': len(parts), 'solids': len(solids), 'recesses': [len(cut_back), len(cut_front)],
+                   'pockets': len(spec['pockets']), 'windows': len(spec['windows']),
+                   'openings': len(spec['openings']), 'holes': len(spec['holes'])})
+    json.dump(report, open(os.path.join(out, 'report.json'), 'w'), indent=1)
+    print('%d parts (%d solids), %d/%d recesses back/front, %d pockets, %d windows, %d openings, %d holes'
+          % (len(parts), len(solids), len(cut_back), len(cut_front), len(spec['pockets']),
+             len(spec['windows']), len(spec['openings']), len(spec['holes'])))
+
+
+main()

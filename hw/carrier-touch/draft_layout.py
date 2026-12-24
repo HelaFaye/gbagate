@@ -310,6 +310,27 @@ def keepouts(board):
               (max(CUT[0], ax0 - 6.0), min(CUT[1], ax1 + 6.0), SM_Y + SM_L, min(CUT[3], SM_Y + SM_L + 6.0)))
 
 
+def cradl_markers(board, fps):
+    """What the case (tools/cradl, doc/CRADL.md) needs that the 3D models do not say: the antenna's
+    air pocket (case back_pocket: hw/sim/results/2026-12-24-back.json), the screen's window (its
+    active area), and the openings for the plugs (CRADL_OPENING fields). The rule areas restrict
+    nothing."""
+    cx, cy = SM_X + SM_W / 2, SM_Y + SM_L / 2
+    # back_pocket, in the board's frame: 20.4 mm across the module's centre, from 16.8 to 26.8 mm
+    rule_area(board, 'CRADL pocket (antenna)', (pcbnew.B_Cu,), (cx - 10.2, cx + 10.2, 16.8, 26.8),
+              tracks=False, vias=False, fill=False)
+    ax0, ax1, ay0, ay1 = 19.1, 76.7, 3.4, 46.6                     # the MSP2807's active area (drawing)
+    rule_area(board, 'CRADL window (screen)', (pcbnew.F_Cu,), (ax0, ax1, ay0, ay1),
+              tracks=False, vias=False, fill=False)
+    for ref, opening in (('U1', 'top 12.5x7 :metal'),             # its USB-C (a plug's overmold)
+                         ('J1', 'bottom 15x9 :shell'),            # the GBA link plug
+                         ('J6', 'top 29x3.2 :metal'),             # the screen's card slot (its model's)
+                         ('J5', 'right 14x6')):                   # the Battle Chip board's cable
+        fp = fps.get(ref) if ref != 'U1' else [f for f in board.GetFootprints() if f.GetReference() == 'U1'][0]
+        if fp is not None:
+            fp.SetField('CRADL_OPENING', opening)
+
+
 def ground_cut(board):
     """The antenna's ground cut-out: no copper pour on either layer (the module's own pins and
     their tracks may cross it, as in the simulation; no other parts in it)."""
@@ -415,6 +436,7 @@ def main(argv):
     place(fps, 'Q1', gap_x, CUT[3] + 2.5)
     place(fps, 'R9', gap_x + 4.0, CUT[3] + 2.5, 90)
     ref_at(fps, 'D1', 3.5, 0.0)
+    cradl_markers(board, fps)
     holes = dict(zip(('H1', 'H2', 'H3', 'H4'), SCREEN_HOLES))
     for ref, (x, y) in holes.items():
         place(fps, ref, x, y)
