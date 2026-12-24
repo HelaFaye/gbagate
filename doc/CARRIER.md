@@ -120,6 +120,18 @@ What that gives:
   is half of how the board counts the GBAs it has (`gblink_cable_gbas`).
   The other half is the handshake words (`mp_detect` in `src/mp_relay.c`).
 
+**Each socket is wired as a GBA's own socket is**, because a cable plugs into
+it as it plugs into a GBA: pin 2 (SO) is this side's output and pin 3 (SI)
+its input, and the cable crosses 2 and 3 to the GBA at its far end. So the
+board's SO (through R3) goes to port 1's pin 2, and port 1's GBA's SO comes
+in on its pin 3. GB-Link's DIY board, with the same socket footprint, does
+the same: its firmware drives the socket's pin 2 (`third_party/gblink-firmware`,
+`src/module/gb.cpp`: `PIN_SOUT 2`, an output) and reads pin 3. The carrier's
+netlist had these the other way round until 24 December 2026, which through a
+standard cable would have put the board's output on the GBA's. The mini
+board's wiring (`doc/BOARD-MINI.md`: SI to GPIO 6, SO to GPIO 7, against a
+breakout labelled from the socket's side) was already right.
+
 Per line, on the carrier: 100 Ω series resistors on everything the board
 drives (SC, SD, SO), against ringing on a long cable. Leave the link port's
 VCC pin unconnected, as Nintendo's cables do. Each GBA powers itself.
@@ -480,23 +492,56 @@ the bottom.
 - The screen plugs into a 1x14 at the left and a 1x4 at the right, 11 mm above
   the carrier (8.5 mm sockets + its headers' 2.5 mm spacer). M3 holes at its
   four holes take standoffs between the two boards.
-- **The Supermini is soldered flat at the top-left, under the screen,** right
-  of the top-left hole, USB-C on the top edge (its shell 0.3 mm past it), its
-  antenna end pointing down over a cut-out in the carrier's ground (only the
-  pour is kept out: the module's own pins cross it). Case `stacked` (queued)
-  models this board: 86 x 50 mm, the module 10.6 mm from the left edge, the
-  same cut-out, the screen's PCB as a metal sheet 11 mm up with its LCD frame,
-  and its 1x14's pins between the boards beside the antenna (pin 2 joining the
-  grounds).
+- **The Supermini is soldered flat on the carrier's back, top-left seen from
+  the front** (asked for 24 December 2026), turned over about its long axis:
+  its parts face out into recesses in the case, its underside lies on the
+  carrier's back, its USB-C on the top edge, its antenna end pointing down
+  over a cut-out in the carrier's ground. Seen from the front its rows swap
+  sides (the 5V row on the left, by the screen's 1x14). Its castellations
+  solder to plated holes; its twenty underside pads to plated holes under
+  them, soldered from the front (their places are 9veedz's, approximate until
+  a board is measured); its USB-C's legs pass through clearance holes. The
+  antenna now faces the case, not the screen: case `stacked` (results above)
+  modelled it on the front under the screen, so it is to be rerun, with the
+  case's resin over the antenna.
 - **One GBA link socket** on the carrier itself, its mouth on the bottom edge.
 - The Battle Chip connector (J4 or J5) at the right. Each passive sits beside
   what it serves, under the screen: the link's series resistors (R1-R3) in a
-  row just inside its TVS (D1); the unused SO2/SO3 pull-downs (R4, R5) by the
-  Supermini's right-hand row; J4's decoupling and pull-ups (C2, C1, R6-R8) in a
+  row just inside its TVS (D1); the unused SO2/SO3 pull-downs (R4, R5) on the
+  front in the room the Supermini left there; J4's decoupling and pull-ups (C2, C1, R6-R8) in a
   column level with its pins; the 5V bulk (C3) and LCD_RST's pull-up (R10)
   between the screen's 1x14 and the Supermini, by pins 1 and 4; the backlight
   FET (Q1) and its gate pull-up (R9) just below the antenna's ground cut-out,
   the nearest they can sit to pin 8.
+
+### Routing
+
+`hw/carrier-touch/route_board.py` autoroutes the draft with Freerouting
+through KiCad's Specctra files, then pours ground on both layers:
+
+    python3 hw/carrier-touch/draft_layout.py build/carrier-touch-draft.kicad_pcb
+    python3 hw/carrier-touch/route_board.py export build/carrier-touch-draft.kicad_pcb build/carrier.dsn
+    java -Djava.awt.headless=true -jar freerouting-2.1.0.jar -de build/carrier.dsn \
+        -do build/carrier.ses --router.job_timeout=00:07:00 --gui.enabled=false
+    python3 hw/carrier-touch/route_board.py again build/carrier-touch-draft.kicad_pcb build/carrier.ses build/carrier2.dsn
+    (Freerouting again, on carrier2.dsn, to carrier2.ses)
+    python3 hw/carrier-touch/route_board.py import build/carrier-touch-draft.kicad_pcb build/carrier2.ses build/carrier-touch-routed.kicad_pcb
+
+Rules: 0.25 mm signal tracks, 0.5 mm power (+5V, +3V3, GND), 0.2 mm
+clearance, 0.6/0.3 mm vias (any board house's 2-layer service). Keep-outs:
+no back copper under the Supermini's exposed B+/B- pads; no tracks under its
+antenna nor within 6 mm of it past the module; the rest of the cut-out
+carries tracks but no pour. Tracks and tented vias run under the module's
+body (solder mask on solder mask). Through-hole ground pins join the pours
+solid. Freerouting 2.1.0 is the last release on Java 21 (2.2 and later need
+Java 25); headless it ignores `-mp`, and it can save a less complete board
+than the best it reached, hence the second pass.
+
+The first routing (24 December 2026, on the laptop): 303 tracks, 22 vias,
+1630 mm of track; KiCad's DRC finds no unconnected items and no violations
+but the Supermini's footprint library (it is built by the script). Not for
+fabrication: everything rests on NOMINAL dimensions and the user's working
+figures for the Supermini.
 
 The 3D models (`tools/hw_models.py`, `hw/lib/gbagate/README.md`) are in colour,
 one file per colour. The Supermini's places come from the board's own design
