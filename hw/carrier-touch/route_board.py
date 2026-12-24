@@ -43,6 +43,7 @@ def rules(board):
     power.SetViaDiameter(MM(0.8))
     power.SetViaDrill(MM(0.4))
     ns.SetNetclass('Power', power)
+    ns.ClearNetclassPatternAssignments()      # the project file beside the board keeps old ones
     for n in POWER:
         ns.SetNetclassPatternAssignment(n, 'Power')
     board.SynchronizeNetsAndNetClasses(True)
