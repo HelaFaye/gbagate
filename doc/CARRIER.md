@@ -538,11 +538,18 @@ solid. Freerouting 2.1.0 is the last release on Java 21 (2.2 and later need
 Java 25); headless it ignores `-mp`, and it can save a less complete board
 than the best it reached, hence the second pass.
 
-The first routing (24 December 2026, on the laptop): 303 tracks, 22 vias,
-1630 mm of track; KiCad's DRC finds no unconnected items and no violations
-but the Supermini's footprint library (it is built by the script). Not for
-fabrication: everything rests on NOMINAL dimensions and the user's working
-figures for the Supermini.
+The routing (24 December 2026, on the laptop): 367 tracks, 62 vias (38 of
+them ground stitching), 1601 mm of track; KiCad's DRC finds no unconnected
+items and no violations but the Supermini's footprint library (it is built by
+the script). On the way: the carrier first had no lands under the module's
+castellations (only plated holes at its full holes, which without pins leave
+solder to bridge two holes): each edge contact now has a 1.5 mm land on the
+back running 1.3 mm past the module's edge, where the iron goes. The module's
+corner of ground was fenced off by tracks until ground's own tracks went to
+signal width (the pours carry it); power went to 0.4 mm so the last two
+power connections fit; a 0.5 mm ring along the board edge keeps tracks off
+it. Not for fabrication: everything rests on NOMINAL dimensions and the
+user's working figures for the Supermini.
 
 The 3D models (`tools/hw_models.py`, `hw/lib/gbagate/README.md`) are in colour,
 one file per colour. The Supermini's places come from the board's own design
