@@ -14,6 +14,7 @@ progress on stderr (`6a64ae1`), boards as stops and rounded window corners (`720
 pads (`456f7ff`, unused here), Siraya resins' shrinkage (`d771679`), the calibration print
 (`ed47993`), a module's PCB at the board's edge clearance and measured stop gaps (`f5a77f9`), lip
 joints at the parting planes (`0439f6c`, fixed in `9766335`), snap together with pegs (`eed0766`).
+
 To move the pin: `git -C tools/cradl fetch && git -C tools/cradl checkout <commit>`, review CRADL's
 changes, rebuild the touch carrier's case, commit the new pin with what changed.
 
