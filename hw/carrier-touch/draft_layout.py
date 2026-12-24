@@ -228,7 +228,7 @@ def supermini(board, nets):
         c.SetLayer(pcbnew.F_CrtYd)
         c.SetWidth(MM(0.05))
         fp.Add(c)
-    rect(board, SM_X, y0, SM_X + SM_W, y1, pcbnew.F_Fab)
+    rect(board, SM_X, y0, SM_X + SM_W, y1, pcbnew.B_Fab)
     rect(board, SM_X + 1, y1 - SM_ANT, SM_X + SM_W - 1, y1, pcbnew.Cmts_User, 0.1)
     text(board, 'ANTENNA', cx, y1 - SM_ANT / 2, pcbnew.Cmts_User, 0.8)
     text(board, 'U1 NOMINAL', cx, y0 + SM_L / 2, pcbnew.F_Fab, 1.0)
@@ -238,6 +238,10 @@ def supermini(board, nets):
     # it is turned 180 degrees about its first hole on the right-hand row (the left row's, turned)
     add_models(fp, 'ESP32-S3_SuperMini_Flat_NOMINAL',
               (cx + SM_ROW_DX / 2, -(SM_Y + SM_FIRST_PIN), 0), (0, 0, 180))
+    # on the back (asked for 24 December 2026): turned over about its long axis, its parts facing
+    # out into the case's recesses, its underside on the carrier's back; seen from the front its
+    # rows swap sides (the 5V row on the left) and everything above is mirrored with it
+    fp.Flip(pcbnew.VECTOR2I(MM(cx), MM(cy)), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
     return fp
 
 
@@ -263,17 +267,18 @@ def rule_area(board, name, layers, box, tracks=True, vias=True, fill=True):
 
 
 def keepouts(board):
-    """For routing: no top-layer copper under the Supermini but its pads (its underside pads and
-    vias sit on it), no vias under it at all; no tracks in the antenna's cut-out beyond the
-    module, nor under the antenna itself (tools/hw_models.py SM['antenna'], with 0.75 mm round)."""
+    """For routing: no back-layer copper under the Supermini but its pads (it sits on the back:
+    its underside pads lie on it), no vias under it at all; no tracks in the antenna's cut-out
+    beyond the module, nor under the antenna itself (tools/hw_models.py SM['antenna'], with
+    0.75 mm round; seen from the front, mirrored: towards +x)."""
     cx, cy = SM_X + SM_W / 2, SM_Y + SM_L / 2
-    rule_area(board, 'no top copper under the Supermini', (pcbnew.F_Cu,), (SM_X, SM_X + SM_W, 0.0, SM_Y + SM_L))
+    rule_area(board, 'no back copper under the Supermini', (pcbnew.B_Cu,), (SM_X, SM_X + SM_W, 0.0, SM_Y + SM_L))
     rule_area(board, 'no vias under the Supermini', (pcbnew.F_Cu, pcbnew.B_Cu),
               (SM_X, SM_X + SM_W, 0.0, SM_Y + SM_L), tracks=False, fill=False)
     rule_area(board, 'no tracks in the antenna cut-out past the module', (pcbnew.F_Cu, pcbnew.B_Cu),
               (CUT[0], CUT[1], SM_Y + SM_L, CUT[3]))
     rule_area(board, 'no tracks under the antenna', (pcbnew.F_Cu, pcbnew.B_Cu),
-              (cx - 5.75 - 0.75, cx + 1.0 + 0.75, cy + 9.53 - 0.75, SM_Y + SM_L))
+              (cx - 1.0 - 0.75, cx + 5.75 + 0.75, cy + 9.53 - 0.75, SM_Y + SM_L))
 
 
 def ground_cut(board):
@@ -367,9 +372,10 @@ def main(argv):
     for k, ref in enumerate(('R1', 'R2', 'R3')):
         place(fps, ref, LINK_X + 3.0 * (k - 1), LINK_Y0 - 8.0, 90)
         ref_at(fps, ref, 0.0, -2.3)
-    # the unused SO2/SO3 lines' pull-downs beside the Supermini's right-hand row, above the cut-out
+    # the unused SO2/SO3 lines' pull-downs on the front, in the room the Supermini left there
+    # (it is on the back), between its USB-C's legs and its underside pads
     for k, ref in enumerate(('R4', 'R5')):
-        place(fps, ref, SM_X + SM_W + 3.0, 9.0 + 2.54 * k)
+        place(fps, ref, SM_X + SM_W / 2, SM_Y + 3.8 + 2.4 * k)
         ref_at(fps, ref, 3.3, 0.0)
     # at the screen's 1x14, between it and the Supermini: the 5V bulk (C3) by pin 1, LCD_RST's
     # pull-up (R10) by pin 4; the backlight FET (Q1) and its gate pull-up (R9) just below the
@@ -402,11 +408,9 @@ def main(argv):
         checks.append(('%s clear of the Supermini, the link socket and the 1x14' % ref, clear, ''))
     checks.append(("the Supermini clear of the 1x14 socket (%.2f mm)" % (SM_X - (HDR_X + SOCKET_CRT)),
                    SM_X - (HDR_X + SOCKET_CRT) >= 0.5, ''))
-    under_slot = SOCKET_H + SPACER - SCREEN_SLOT[3]
-    checks.append(("the Supermini's USB-C (%.2f mm) under the screen's card slot (%.2f mm), if they overlap"
-                   % (SM_USB_H, under_slot), SM_USB_H < under_slot - 1.0 or SM_X + SM_W <= SCREEN_SLOT[0], ''))
-    checks.append(("the Supermini's USB-C (%.2f mm) under the screen (%.1f mm)" % (SM_USB_H, SOCKET_H + SPACER),
-                   SM_USB_H < SOCKET_H + SPACER - 1.0, ''))
+    u1 = [f for f in board.GetFootprints() if f.GetReference() == 'U1'][0]
+    checks.append(("the Supermini on the back, its 5V row on the left seen from the front",
+                   u1.IsFlipped() and pcbnew.ToMM(u1.FindPadByNumber('5V').GetPosition().x) < SM_X + SM_W / 2, ''))
     pads_in_cut = []
     for fp in board.GetFootprints():
         for p in fp.Pads():

@@ -171,11 +171,11 @@ def supermini(spacer=None):
     x, y = sm_xy(dx, dy)
     gold.append(cyl(x, y, zt, zt + 0.035, dd))
     black, metal, white, tan, red = [], [], [], [], []
-    # the headers (socketed) or the pins alone (flat)
-    for x, y in holes:
-        gold.append(box(x - s['pin'] / 2, x + s['pin'] / 2, y - s['pin'] / 2, y + s['pin'] / 2,
-                        -s['pin_below'], zt + s['pin_above']))
+    # the headers when socketed; soldered flat, no pins: its castellations solder to the carrier
     if zb > 0:
+        for x, y in holes:
+            gold.append(box(x - s['pin'] / 2, x + s['pin'] / 2, y - s['pin'] / 2, y + s['pin'] / 2,
+                            -s['pin_below'], zt + s['pin_above']))
         for fx in (s['rows'][0], -s['rows'][0]):
             x, ya = sm_xy(fx, -4 * s['pitch'])
             black.append(box(x - 1.27, x + 1.27, ya - 1.27, ya - 1.27 + 9 * s['pitch'], 0, zb))
