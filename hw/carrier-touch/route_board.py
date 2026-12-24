@@ -149,6 +149,33 @@ def stitch(board, gnd, pitch=5.0, r=0.4):
                 n += 1
             y += pitch
         x += pitch
+    # then every piece of either pour still without a via gets one, at the first point on a 1 mm
+    # grid where both pours have room (the grid misses the small pieces tracks cut off)
+    placed = [v.GetPosition() for v in board.GetTracks() if v.Type() == pcbnew.PCB_VIA_T and v.GetNetname() == 'GND']
+    for f in fills:
+        for i in range(f.OutlineCount()):
+            piece = pcbnew.SHAPE_POLY_SET(f.Outline(i))
+            if any(piece.Contains(p) for p in placed):
+                continue
+            bb = f.Outline(i).BBox()
+            done = False
+            yy = pcbnew.ToMM(bb.GetTop()) + 0.5
+            while yy < pcbnew.ToMM(bb.GetBottom()) and not done:
+                xx = pcbnew.ToMM(bb.GetLeft()) + 0.5
+                while xx < pcbnew.ToMM(bb.GetRight()) and not done:
+                    pts = [pcbnew.VECTOR2I(MM(xx + dx), MM(yy + dy)) for dx, dy in ring + [(0, 0)]]
+                    if all(piece.Contains(p) for p in pts) and all(g.Contains(p) for g in fills for p in pts):
+                        v = pcbnew.PCB_VIA(board)
+                        v.SetPosition(pts[-1])
+                        v.SetWidth(MM(2 * r))
+                        v.SetDrill(MM(0.3))
+                        v.SetNet(gnd)
+                        board.Add(v)
+                        placed.append(pts[-1])
+                        n += 1
+                        done = True
+                    xx += 1.0
+                yy += 1.0
     return n
 
 
