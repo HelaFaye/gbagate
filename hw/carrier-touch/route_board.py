@@ -14,7 +14,7 @@ also save an earlier, less complete board than the best it reached; again re-exp
 with its wiring so a second run finishes what the first left (on 24 December 2026 the first run
 left 11 connections, the second 1, which the ground pour joined).
 
-export sets the design rules (tracks 0.25 mm, +5V and +3V3 0.5 mm (GND at signal width: the
+export sets the design rules (tracks 0.25 mm, +5V and +3V3 0.4 mm (GND at signal width: the
 pours carry it, and a 0.5 mm ground track could not reach the module's corner), 0.2 mm clearance, vias 0.6/0.3 mm:
 any board house's 2-layer service) and writes the DSN. import reads the routes back, pours GND
 on both layers (the rule areas from draft_layout.py keep it out of the antenna's cut-out),
@@ -38,7 +38,7 @@ def rules(board):
     default.SetViaDiameter(MM(0.6))
     default.SetViaDrill(MM(0.3))
     power = pcbnew.NETCLASS('Power')
-    power.SetTrackWidth(MM(0.5))
+    power.SetTrackWidth(MM(0.4))          # over 1 A on outer copper; 0.5 mm left two connections unroutable
     power.SetClearance(MM(0.2))
     power.SetViaDiameter(MM(0.8))
     power.SetViaDrill(MM(0.4))

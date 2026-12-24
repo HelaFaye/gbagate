@@ -527,7 +527,8 @@ through KiCad's Specctra files, then pours ground on both layers:
     (Freerouting again, on carrier2.dsn, to carrier2.ses)
     python3 hw/carrier-touch/route_board.py import build/carrier-touch-draft.kicad_pcb build/carrier2.ses build/carrier-touch-routed.kicad_pcb
 
-Rules: 0.25 mm signal tracks, 0.5 mm power (+5V, +3V3, GND), 0.2 mm
+Rules: 0.25 mm signal and ground tracks (the pours carry ground), 0.4 mm
++5V and +3V3, 0.2 mm
 clearance, 0.6/0.3 mm vias (any board house's 2-layer service). Keep-outs:
 no back copper under the Supermini's exposed B+/B- pads; no tracks under its
 antenna nor within 6 mm of it past the module; the rest of the cut-out
