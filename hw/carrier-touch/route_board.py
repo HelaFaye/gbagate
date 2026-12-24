@@ -3,8 +3,16 @@
 DSN/SES files, then pour ground on both layers. With KiCad's pcbnew.
 
     python3 hw/carrier-touch/route_board.py export DRAFT.kicad_pcb OUT.dsn
-    java -jar freerouting-2.6.0.jar -de OUT.dsn -do OUT.ses -mp 40 --gui.enabled=false
+    java -Djava.awt.headless=true -jar freerouting-2.1.0.jar -de OUT.dsn -do OUT.ses \
+        --router.job_timeout=00:07:00 --gui.enabled=false
+    python3 hw/carrier-touch/route_board.py again DRAFT.kicad_pcb OUT.ses OUT2.dsn   (then route OUT2.dsn)
     python3 hw/carrier-touch/route_board.py import DRAFT.kicad_pcb IN.ses ROUTED.kicad_pcb
+
+Freerouting 2.1.0 is the last release that runs on Java 21 (2.2 on need Java 25). In headless mode
+it ignores -mp (only its GUI turns that into a stop pass): --router.job_timeout bounds a run. It can
+also save an earlier, less complete board than the best it reached; again re-exports a session
+with its wiring so a second run finishes what the first left (on 24 December 2026 the first run
+left 11 connections, the second 1, which the ground pour joined).
 
 export sets the design rules (tracks 0.25 mm, power 0.5 mm, 0.2 mm clearance, vias 0.6/0.3 mm:
 any board house's 2-layer service) and writes the DSN. import reads the routes back, pours GND
@@ -39,8 +47,41 @@ def rules(board):
     board.SynchronizeNetsAndNetClasses(True)
 
 
+def trim_stubs(board):
+    """Remove track ends that touch nothing (the router leaves the odd stub), until none is left."""
+    def key(p):
+        return (p.x // 1000, p.y // 1000)
+    while True:
+        touch = {}
+        for t in board.GetTracks():
+            pts = [t.GetStart(), t.GetEnd()] if t.Type() == pcbnew.PCB_TRACE_T else [t.GetPosition()]
+            for p in pts:
+                touch.setdefault((t.GetNetCode(), key(p), t.GetLayer() if t.Type() == pcbnew.PCB_TRACE_T else -1), []).append(t)
+        pads = [(p.GetNetCode(), p.GetPosition(), p) for f in board.GetFootprints() for p in f.Pads()]
+        dead = []
+        for t in board.GetTracks():
+            if t.Type() != pcbnew.PCB_TRACE_T:
+                continue
+            for p in (t.GetStart(), t.GetEnd()):
+                others = [o for (n, k, _), ts in touch.items() if n == t.GetNetCode() and k == key(p)
+                          for o in ts if o is not t]
+                on_pad = any(n == t.GetNetCode() and pad.HitTest(p) for n, _, pad in pads)
+                if not others and not on_pad:
+                    dead.append(t)
+                    break
+        if not dead:
+            return
+        for t in dead:
+            board.Remove(t)
+
+
 def ground(board):
     gnd = board.FindNet('GND')
+    # the through-hole ground pins joined solid: a socket's pin among tracks can't get two spokes
+    for f in board.GetFootprints():
+        for p in f.Pads():
+            if p.GetNetname() == 'GND' and p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH:
+                p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
     edge = board.GetBoardEdgesBoundingBox()
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
         z = pcbnew.ZONE(board)
@@ -69,12 +110,21 @@ def main(argv):
         ok = pcbnew.ExportSpecctraDSN(board, argv[2])
         print('wrote %s' % argv[2] if ok else 'DSN export failed')
         return 0 if ok else 1
+    if argv[:1] == ['again'] and len(argv) == 4:
+        board = pcbnew.LoadBoard(argv[1])
+        if not pcbnew.ImportSpecctraSES(board, argv[2]):
+            print('SES import failed')
+            return 1
+        ok = pcbnew.ExportSpecctraDSN(board, argv[3])
+        print('wrote %s, with the wiring' % argv[3] if ok else 'DSN export failed')
+        return 0 if ok else 1
     if argv[:1] == ['import'] and len(argv) == 4:
         board = pcbnew.LoadBoard(argv[1])
         ok = pcbnew.ImportSpecctraSES(board, argv[2])
         if not ok:
             print('SES import failed')
             return 1
+        trim_stubs(board)
         ground(board)
         pcbnew.SaveBoard(argv[3], board)
         tracks = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
