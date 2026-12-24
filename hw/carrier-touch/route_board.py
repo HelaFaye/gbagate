@@ -83,7 +83,7 @@ def trim_stubs(board):
             for p in (t.GetStart(), t.GetEnd()):
                 others = [o for (n, k, layer), ts in touch.items()
                           if n == t.GetNetCode() and k == key(p) and layer in (t.GetLayer(), -1)
-                          for o in ts if o is not t]
+                          for o in ts if o.m_Uuid.AsString() != t.m_Uuid.AsString()]   # wrappers differ per call
                 on_pad = any(n == t.GetNetCode() and pad.HitTest(p) for n, _, pad in pads)
                 if not others and not on_pad:
                     dead.append(t)
