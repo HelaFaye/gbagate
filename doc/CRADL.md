@@ -9,7 +9,8 @@ tests and resin catalog. gbagate pins it as a git submodule at `tools/cradl`:
     tools/cradl/cradl.sh hw/.../board.kicad_pcb hw/carrier-touch/cradl.json OUTDIR
     python tools/cradl/cradl_strength.py hw/carrier-touch/cradl.json OUTDIR [--all] [--apply]
 
-Pinned: CRADL `b2afede` (24 December 2026), the tools as they were in gbagate at `e71ea66`, moved.
+Pinned: CRADL `6a64ae1` (24 December 2026): the tools as they were in gbagate at `e71ea66`, moved
+(`b2afede`), and progress on stderr from `cradl_strength.py` (no change to any case).
 To move the pin: `git -C tools/cradl fetch && git -C tools/cradl checkout <commit>`, review CRADL's
 changes, rebuild the touch carrier's case, commit the new pin with what changed.
 
