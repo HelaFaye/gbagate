@@ -34,7 +34,42 @@
    "rad_eff_2g44_pct": 83.0,
    "z_2g44_ohm": "about 3+j26",
    "second_peak_GHz": 2.095
+  },
+  {
+   "case": "back_pocket",
+   "resin_eps": 3.6,
+   "pocket": "20.4 x 10 mm over the antenna end, 3.4 mm over the module, 1 mm wall",
+   "f_res_GHz": 2.322,
+   "shift_MHz": -91,
+   "r_peak_ohm": 196.1,
+   "rad_eff_res_pct": 93.9,
+   "rad_eff_2g44_pct": 95.5,
+   "dmax_res_dBi": 8.1,
+   "z_2g44_ohm": "about 22-j14"
+  },
+  {
+   "case": "back_pocket",
+   "resin_eps": 3.0,
+   "f_res_GHz": 2.333,
+   "shift_MHz": -80,
+   "r_peak_ohm": 202.8,
+   "rad_eff_res_pct": 94.0,
+   "rad_eff_2g44_pct": 95.3,
+   "dmax_res_dBi": 8.2,
+   "z_2g44_ohm": "about 24-j18"
+  },
+  {
+   "case": "back_pocket_wide",
+   "resin_eps": 3.6,
+   "pocket": "24.4 x 15.2 mm",
+   "f_res_GHz": 2.34,
+   "shift_MHz": -73,
+   "r_peak_ohm": 223.5,
+   "rad_eff_res_pct": 94.9,
+   "rad_eff_2g44_pct": 96.0,
+   "dmax_res_dBi": 8.1,
+   "z_2g44_ohm": "about 27-j25"
   }
  ],
- "conclusion": "on the back without resin the antenna barely moves (-33 MHz, as the stacked case's -31). Solid resin pressed on it pulls it about 500 MHz down, out of the 2.4 GHz band: at 2.44 GHz its input resistance falls to 3-4 ohm, which no practical match recovers well, and the resin's loss takes about 17% more. Keep the resin off the antenna: an air pocket over it in the case (to be simulated)."
+ "conclusion": "on the back without resin the antenna barely moves (-33 MHz, as the stacked case's -31). Solid resin pressed on it pulls it about 500 MHz down, out of the 2.4 GHz band: at 2.44 GHz its input resistance falls to 3-4 ohm, which no practical match recovers well, and the resin's loss takes about 17% more. Keep the resin off the antenna: an air pocket over it in the case (to be simulated). With an air pocket over the antenna (back_pocket, 20.4 x 10 mm, run alongside a Linux build on the laptop), it comes back to 2.32-2.33 GHz (-80 to -91 MHz) at about 95% efficiency, whichever permittivity; a wider pocket (24.4 x 15.2 mm) gains only 18 MHz more. The case (tools/case_model.py) takes the small one."
 }

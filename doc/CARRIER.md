@@ -729,7 +729,11 @@ not the chip's; read them against each other and against ~100 MHz):
   (Blu Clear V2's figures unpublished: permittivity 3.0 and 3.6, loss tangent
   0.03), its resonance falls about 500 MHz, to 1.91 and 1.86 GHz: at 2.44 GHz
   its input resistance is 3-4 ohm and the resin takes about 17%. **Keep the
-  resin off the antenna**: an air pocket over it in the case, to be simulated.
+  resin off the antenna**: with an air pocket over it (`back_pocket`: 20.4 x
+  10 mm round the module's antenna end, 3.4 mm deep, under a 1 mm wall) it
+  comes back to 2.32-2.33 GHz (-80 to -91 MHz) at about 95% efficiency at
+  either permittivity; a wider pocket (24.4 x 15.2 mm) gains only 18 MHz. The
+  case takes the small pocket.
   The stand-in is the trace IFA; the real ceramic chip is likely less
   sensitive, but not immune.
 - **A chip-shaped stand-in** (23 December 2026,

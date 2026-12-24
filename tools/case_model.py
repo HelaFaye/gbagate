@@ -62,7 +62,8 @@ WALL = 1.6
 BACK_WALL = 1.0                      # resin under the deepest part (the USB-C)
 LEAD = 2.5                           # a through-hole joint's height on the back (lead + solder)
 # The antenna's air pocket (cases back_pocket*, hw/sim/antenna_placement.py), on the board: X and Y
-# spans, and its depth past the module's top; set from the simulations' results
+# spans, and its depth past the module's top: case back_pocket, which brings the antenna back to
+# -80..-91 MHz at about 95% (hw/sim/results/2026-12-24-back.json; a wider pocket gains 18 MHz)
 POCKET = (9.42, 29.82, 16.8, 26.8)
 POCKET_DEPTH = 3.4
 # Openings: the USB-C's plug (its overmold), the SD card under the screen, the GBA link plug, the
