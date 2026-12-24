@@ -90,7 +90,7 @@ def tolerance_pieces(g, tol, up):
     for axis, t in enumerate(tol):
         if t <= 0:
             continue
-        steps = min(4, max(1, int(-(-t // max(size[axis], 0.05)))))
+        steps = min(2, max(1, int(-(-t // max(size[axis], 0.05)))))
         for sign in (1, -1):
             if axis == 2 and (sign > 0) == up:
                 continue
@@ -300,6 +300,8 @@ def main():
     boxed = tolerated = shaped = 0
     for _, s, tol in solids:
         b = s.BoundBox
+        if tol and s.Volume < 0.5:          # a pad or a sliver: its neighbours' room covers it
+            tol = None
         tx, ty, tz = tol or (0.0, 0.0, 0.0)
         tolerated += bool(tol)
         x0, x1, y0, y1 = b.XMin - c - tx, b.XMax + c + tx, b.YMin - c - ty, b.YMax + c + ty
@@ -401,7 +403,7 @@ def main():
         for i in range(nl):                                        # the screw's boss in the front
             if bounds[i + 1] > zf + 1e-6:
                 envs[i].append(cyl(hx, hy, max(bounds[i], zb), bounds[i + 1], cbd + 2 * w if i == nl - 1 else sd + 2 * w))
-    def cut_all(shape, tools, batch=150):     # in batches: one cut of thousands runs out of memory
+    def cut_all(shape, tools, batch=100):     # in batches: one cut of thousands runs out of memory
         for i in range(0, len(tools), batch):
             shape = shape.cut(tools[i:i + batch])
         return shape
