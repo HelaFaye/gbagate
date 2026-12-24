@@ -26,7 +26,7 @@ def main(argv):
     fp = pcbnew.FOOTPRINT(board)
     fp.SetReference('CASE')
     fp.Reference().SetVisible(False)
-    fp.SetValue('case (tools/case_model.py)')
+    fp.SetValue('CRADL case (tools/cradl)')
     fp.Value().SetVisible(False)
     fp.SetPosition(pcbnew.VECTOR2I(0, 0))
     board.Add(fp)

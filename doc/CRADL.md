@@ -1,0 +1,113 @@
+# CRADL: Conformal Relief and Direct Contact Layout
+
+The name (the user's, 24 December 2026) for how the touch carrier and its case
+are made together: the case touches the board directly, its solder mask against
+the resin, and is relieved conformally round everything that stands off the
+board, so the board needs no standoffs on that side and the case holds it flat.
+The board is laid out for it, and the case is generated from the board.
+
+Searched before naming it (24 December 2026): KiCad-to-enclosure tools exist,
+but none found does this. [TurboCase](https://codeberg.org/MartijnBraam/TurboCase)
+([Hackaday](https://hackaday.com/2024/06/03/turbocase-generates-a-pcb-shell-for-you))
+stands a board on posts and cuts openings for connectors flagged with a height;
+[OpenSCAD parametric generators](https://makerworld.com/en/models/3109619) work
+from measured board sizes; a [FreeCAD workflow](https://hackaday.com/2020/07/07/designing-3d-printed-enclosures-for-kicad-pcbs)
+builds an enclosure by hand round KiCad's STEP. RevK's PCBCase (now on Codeberg,
+which refused this session's address) generates cases from KiCad boards and may
+be the nearest; it was not read.
+
+What makes a board CRADL:
+
+- **One side is flat for the case.** Everything that stands off that side
+  (here: the Supermini, soldered flat on the back, and the through-hole joints)
+  gets a recess the shape of its model, a clearance round it (0.25 mm until the
+  resin's shrinkage is known).
+- **What radiates gets air, not resin.** The antenna gets a pocket in the case,
+  sized by simulation (cases `back`, `back_pocket*`).
+- **The board is laid out with the case in mind**: tented vias and tracks may
+  run where the case presses (solder mask on resin), lands for a flat module's
+  castellations run past its edge where an iron can reach, connectors face
+  openings in the walls.
+
+## The tools
+
+For any KiCad board (`tools/cradl/`):
+
+    tools/cradl/cradl.sh BOARD.kicad_pcb CRADL.json OUTDIR
+
+1. `kicad-cli pcb export step --subst-models` exports the populated board: every
+   part where KiCad puts it, the 3D models KiCad already has.
+2. `cradl_board.py` (KiCad's Python) reads what the export does not say: the
+   outline and thickness, the mounting holes, and the CRADL markers drawn on the
+   board (below), into `OUTDIR/board.json`.
+3. `cradl_case.py` (FreeCAD's `freecadcmd`: OpenCASCADE) makes
+   `OUTDIR/back.step` and `OUTDIR/front.step`, in KiCad's 3D model frame (x = the
+   board's X, y = minus its Y, z = 0 at its front), and `OUTDIR/report.json`.
+
+To see it: `hw/carrier-touch/render_case.py` puts the two halves on the board,
+see-through, in place or pulled apart, for `kicad-cli pcb render`.
+
+### The rules
+
+- A box round the board's outline (edge clearance, walls) from below its lowest
+  part to above its tallest, cut in two at the parting plane (`split` mm above
+  the board's front).
+- Every part, the board included, is relieved by its bounding box grown by
+  `clear`, carried to the parting plane so each half lifts straight off. The
+  board is grown by `edge_clear` round its edge and not at all on its back:
+  that face presses on the case.
+- Mounting holes: the screw's clearance and counterbore in the front half, a
+  heat-set insert's hole in the back half under the board.
+- Bounding boxes keep it robust: an oddly shaped part gets a box-shaped recess.
+
+### The markers on the board
+
+- A rule area named `CRADL pocket ...`: air in the case on that side (back if
+  on B.Cu, front if on F.Cu), from the board to the outer wall less its
+  thickness: over an antenna. Size it by simulation (`hw/sim/antenna_placement.py`).
+- A rule area named `CRADL window ...`: a hole through that side's cover (a
+  display's active area).
+- A footprint field `CRADL_OPENING` = `top|bottom|left|right [WxH] [:part]`: a
+  hole through that wall for what the footprint's model has at that edge (a
+  connector's mouth), W x H mm if given, else the part grown by `plug_margin`;
+  `:part` picks the model files whose names contain it (a module whose model
+  has several files). If nothing of the model reaches the edge (a cable leaving
+  a connector inside), the opening runs from the whole model to the wall.
+
+The rule areas restrict nothing (no keep-out, no routing effect); the fields
+are hidden.
+
+### The numbers (`CRADL.json`)
+
+`split` (parting plane above the board's front), `clear` (0.25), `edge_clear`
+(0.3), `wall` (1.6), `back_wall` (1.0), `top_wall` (1.2), `plug_margin` (1.8),
+`screw` ([3.4, 6.2, 2.2]: clearance, counterbore diameter and depth), `insert`
+([4.0, 4.6]: hole, depth). Any left out take these defaults.
+
+### Running it
+
+KiCad 10 (`kicad-cli`, its Python) and FreeCAD (26.3 here). In a sandbox that
+keeps `~/.config` read-only, point `KICAD_CONFIG_HOME`, `KICAD_CACHE_HOME`,
+`FREECAD_USER_HOME` and `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME` at
+writable folders. On the touch carrier the whole run takes about 9 seconds.
+
+### Things KiCad's export does that the tools allow for
+
+- A model of several files is nested one level deeper, and a nested part's own
+  shape is relative to its parent: parts are placed by their global placement.
+- The board's body is a plain shape named `<board>_PCB`, thinner than the board
+  (no copper or mask), not a part; a module of the same outline (the touch
+  carrier's screen) is a part and one of the footprints' models.
+- FreeCAD writes STEP without colour: renders show the case grey.
+
+### Not yet
+
+- Recesses are boxes, not the parts' own shapes.
+- The case is a plain box: no rounded corners, no draft angles, no snap fits.
+- Openings are rectangular, sized by hand where a plug's overmold matters.
+- Spacers between stacked boards are not drawn.
+
+## The touch carrier
+
+The first CRADL board: `doc/CARRIER.md` (its markers, its `cradl.json`, the
+antenna simulations that sized its pocket).
