@@ -286,14 +286,16 @@ def main():
             else:
                 m = cfg['plug_margin']
                 a0, a1, z0, z1 = a0 - m, a1 + m, z0 - m, z1 + m
+            # from 1 mm inside the part's face on that wall (a connector's mouth: the plug stops there)
+            # out through the wall
             if wall == 'top':
-                g = box(a0, a1, min(b.YMin, Y1) - 1.0, ey1 + 1, z0, z1)
+                g = box(a0, a1, min(b.YMax, Y1) - 1.0, ey1 + 1, z0, z1)
             elif wall == 'bottom':
-                g = box(a0, a1, ey0 - 1, max(b.YMax, Y0) + 1.0, z0, z1)
+                g = box(a0, a1, ey0 - 1, max(b.YMin, Y0) + 1.0, z0, z1)
             elif wall == 'left':
-                g = box(ex0 - 1, max(b.XMax, X0) + 1.0, a0, a1, z0, z1)
+                g = box(ex0 - 1, max(b.XMin, X0) + 1.0, a0, a1, z0, z1)
             else:
-                g = box(min(b.XMin, X1) - 1.0, ex1 + 1, a0, a1, z0, z1)
+                g = box(min(b.XMax, X1) - 1.0, ex1 + 1, a0, a1, z0, z1)
             cut_back.append(g)
             cut_front.append(g)
     sd, cbd, cbh = cfg['screw']
