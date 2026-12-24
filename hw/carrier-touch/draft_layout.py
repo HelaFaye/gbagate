@@ -174,6 +174,7 @@ SM_INNER = {14: (5.4, 8.2), 15: (5.5, 6.3), 16: (5.5, 4.5), 17: (5.5, 2.7), 18: 
             39: (-5.8, 8.1), 40: (-5.8, 6.3), 41: (-5.7, 4.5), 42: (-5.7, 2.7), 45: (-5.75, 0.9),
             46: (-5.65, -0.9), 47: (-5.65, -2.7), 48: (-5.7, -4.4)}
 SM_USB_LEGS = ((4.75, -10.7), (-4.75, -10.7), (4.75, -6.5), (-4.75, -6.5))   # the USB-C's legs (tools/hw_models.py)
+SM_LAND_W, SM_LAND_OUT = 1.5, 1.3     # a castellation's land: its width, and how far it runs past the module's edge
 
 
 def ref_at(fps, ref, dx, dy):
@@ -188,9 +189,11 @@ def ref_at(fps, ref, dx, dy):
 
 
 def supermini(board, nets):
-    """The Supermini soldered flat: its edge rows as plated holes, its underside pads as plated holes
-    under them (soldered from the back), clearance holes for the USB-C's legs; pads named and netted
-    as the netlist's U1 (nets: pad name -> NETINFO_ITEM)."""
+    """The Supermini soldered flat: each edge contact a land on the side the module lies on, from
+    under it to past the module's edge (its castellation solders to it), with a plated hole at its
+    full hole for an optional pin; its underside pads as plated holes under them (soldered from the
+    other side); clearance holes for the USB-C's legs. Pads named and netted as the netlist's U1
+    (nets: pad name -> NETINFO_ITEM)."""
     fp = pcbnew.FOOTPRINT(board)
     fp.SetReference('U1')
     fp.SetValue('ESP32-S3 SuperMini (NOMINAL footprint)')
@@ -211,9 +214,26 @@ def supermini(board, nets):
         fp.Add(pad)
         if name in nets:
             pad.SetNet(nets[name])
-    for names, sx in ((SM_EDGE_L, cx - SM_ROW_DX / 2), (SM_EDGE_R, cx + SM_ROW_DX / 2)):
+    for names, sx, out in ((SM_EDGE_L, cx - SM_ROW_DX / 2, -1), (SM_EDGE_R, cx + SM_ROW_DX / 2, 1)):
         for k, name in enumerate(names):
-            hole(name, sx, SM_Y + SM_FIRST_PIN + k * SM_PITCH, 1.7, 1.0)
+            y = SM_Y + SM_FIRST_PIN + k * SM_PITCH
+            hole(name, sx, y, 1.7, 1.0)       # its full hole: takes a header pin, if one is wanted
+            # the land for its castellation: from under its edge pad to 1.3 mm past the module's
+            # edge, on the side the module lies on, so the iron heats it and solder climbs the half-hole
+            land = pcbnew.PAD(fp)
+            land.SetNumber(name)
+            land.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+            land.SetShape(pcbnew.PAD_SHAPE_RECTANGLE)
+            x0, x1 = sorted((sx, cx + out * (SM_W / 2 + SM_LAND_OUT)))
+            land.SetSize(pcbnew.VECTOR2I(MM(x1 - x0), MM(SM_LAND_W)))
+            land.SetPosition(pcbnew.VECTOR2I(MM((x0 + x1) / 2), MM(y)))
+            ls = pcbnew.LSET()
+            for l in (pcbnew.F_Cu, pcbnew.F_Mask, pcbnew.F_Paste):
+                ls.AddLayer(l)
+            land.SetLayerSet(ls)
+            fp.Add(land)
+            if name in nets:
+                land.SetNet(nets[name])
     for n, (fx, fy) in SM_INNER.items():
         hole('GPIO%d' % n, cx + fx, cy + fy, 1.2, 0.6)
     for fx, fy in SM_USB_LEGS:
