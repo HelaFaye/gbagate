@@ -376,7 +376,7 @@ def main(argv):
     # (it is on the back), between its USB-C's legs and its underside pads
     for k, ref in enumerate(('R4', 'R5')):
         place(fps, ref, SM_X + SM_W / 2, SM_Y + 3.8 + 2.4 * k)
-        ref_at(fps, ref, 3.3, 0.0)
+        ref_at(fps, ref, 0.0, 1.7 if k else -1.7)        # clear of the USB-C's leg holes either side
     # at the screen's 1x14, between it and the Supermini: the 5V bulk (C3) by pin 1, LCD_RST's
     # pull-up (R10) by pin 4; the backlight FET (Q1) and its gate pull-up (R9) just below the
     # antenna's ground cut-out, the nearest they can sit to pin 8 (LCD_BL)
