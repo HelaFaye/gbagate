@@ -585,6 +585,59 @@ screen's card slot and height checked on the module bought; routing. The
 `stacked` case ran (below): the screen 11 mm over the antenna costs no
 measurable efficiency.
 
+## CRADL: Conformal Relief and Direct Contact Layout
+
+The name (the user's, 24 December 2026) for how the touch carrier and its case
+are made together: the case touches the board directly, its solder mask against
+the resin, and is relieved conformally round everything that stands off the
+board, so the board needs no standoffs on that side and the case holds it flat.
+The board is laid out for it, and the case is generated from the board.
+
+Searched before naming it (24 December 2026): KiCad-to-enclosure tools exist,
+but none found does this. [TurboCase](https://codeberg.org/MartijnBraam/TurboCase)
+([Hackaday](https://hackaday.com/2024/06/03/turbocase-generates-a-pcb-shell-for-you))
+stands a board on posts and cuts openings for connectors flagged with a height;
+[OpenSCAD parametric generators](https://makerworld.com/en/models/3109619) work
+from measured board sizes; a [FreeCAD workflow](https://hackaday.com/2020/07/07/designing-3d-printed-enclosures-for-kicad-pcbs)
+builds an enclosure by hand round KiCad's STEP. RevK's PCBCase (now on Codeberg,
+which refused this session's address) generates cases from KiCad boards and may
+be the nearest; it was not read.
+
+What makes a board CRADL:
+
+- **One side is flat for the case.** Everything that stands off that side
+  (here: the Supermini, soldered flat on the back, and the through-hole joints)
+  gets a recess the shape of its model, a clearance round it (0.25 mm until the
+  resin's shrinkage is known).
+- **What radiates gets air, not resin.** The antenna gets a pocket in the case,
+  sized by simulation (cases `back`, `back_pocket*`).
+- **The board is laid out with the case in mind**: tented vias and tracks may
+  run where the case presses (solder mask on resin), lands for a flat module's
+  castellations run past its edge where an iron can reach, connectors face
+  openings in the walls.
+
+The tools, in order (all in the repository):
+
+1. `hw/carrier-touch/carrier_touch.py`: the netlist, checked against
+   `port/esp32s3/board.h` (`test/test_carrier_netlist.py`).
+2. `hw/carrier-touch/draft_layout.py`: the board, every part placed, the
+   keep-outs; `tools/hw_models.py` the parts' 3D models.
+3. `hw/carrier-touch/route_board.py` with Freerouting 2.1.0: routes, pours
+   ground, stitches (Routing, above).
+4. `hw/sim/antenna_placement.py`: the antenna in its real surroundings,
+   case resin included.
+5. `tools/case_model.py`: the case, from the board's stack, the module's own
+   model, the through-hole joints and the pocket; every dimension a named
+   parameter at its top.
+6. `hw/carrier-touch/render_case.py`: the case on the routed board for
+   `kicad-cli pcb render`, in place or pulled apart.
+
+For another board: give `case_model.py` its outline and stack, the model and
+place of whatever lies on the flat side, its through-hole joints (read from its
+routed board), its openings and its pocket. The scripts are still written
+round this carrier; making them take a board's file as input is the next step
+of generalising them.
+
 ## Antenna placement (simulation)
 
 `hw/sim/antenna_placement.py` (openEMS FDTD; how to run it in its header and

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""case_model.py -- a two-part case for the touch carrier, made around the board as routed: a back
+"""case_model.py -- a CRADL case (Conformal Relief and Direct Contact Layout: doc/CARRIER.md) for the
+touch carrier, made around the board as routed: a back
 shell whose back presses flat against the carrier with recesses for everything that stands off
 it, and a front bezel over the screen. With CadQuery (the same venv as tools/hw_models.py).
 
