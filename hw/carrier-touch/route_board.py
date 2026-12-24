@@ -61,7 +61,7 @@ def dedupe(board):
             dup.append(t)
         seen.add(k)
     for t in dup:
-        board.Remove(t)
+        board.Delete(t)
     return len(dup)
 
 
@@ -91,7 +91,7 @@ def trim_stubs(board):
         if not dead:
             return
         for t in dead:
-            board.Remove(t)
+            board.Delete(t)
 
 
 def ground(board):
