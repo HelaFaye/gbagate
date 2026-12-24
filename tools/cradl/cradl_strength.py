@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
-"""cradl_strength.py -- check a CRADL case against its material: the loads a case meets, solved by
-finite elements on each printed part, against the resin's allowable stress and the deflection the
-part's clearances allow.
+"""cradl_strength.py -- how thick a CRADL case's walls must be, for its resin and the loads it meets.
 
-    python cradl_strength.py CONFIG.json CRADL_OUT [--resin NAME] [--catalog resins.json] [--size 1.4]
+    python cradl_strength.py CONFIG.json CRADL_OUT [--resin NAME] [--all] [--apply] [--size 1.4]
+
+Each load is solved by finite elements on the printed part it lands on, at the thickness the case
+has now (t0). The walls are thin panels that bend, so stress goes as 1/t^2 and deflection as 1/t^3:
+the thickness the load needs is
+
+    t = t0 * max(sqrt(stress / allowable), cbrt(deflection / limit)),  at least min_wall
+
+for the wall parameter the load governs (back_wall, top_wall or wall). Each parameter takes the
+largest any of its loads needs. The scaling is the plate's, and a wall's ribs, corners and bosses
+make it only approximate, so --apply writes the thicknesses into CONFIG (rounded up to 0.1 mm), and
+cradl.sh then this again confirm them; repeat until they hold (doc/CRADL.md).
 
 CRADL_OUT is cradl.sh's output directory (board.json, report.json, one STEP per piece). The pieces
 are in the board's frame (x = X, y = -Y, z = 0 at the board's front: cradl_case.py moves them so).
@@ -14,7 +23,9 @@ CONFIG is the case's cradl.json, read for:
              the allowable, its modulus gives the deflections
   safety_factor  (3): printed resin is weaker than its coupons (layers, voids, post-cure, creep)
   poisson    (0.38): no sheet gives it; typical of cured acrylates
-  loads      a list of {name, piece, at, push, force, radius, limit}:
+  min_wall   (0.8): the thinnest wall the printer and resin hold to
+  loads      a list of {name, piece, governs, at, push, force, radius, limit}:
+               governs: the config's wall parameter this load sizes (back_wall, top_wall, wall)
                at:     [X, Y] on the board, {"ref": "U1"} (a footprint's position), {"pocket": 0}
                        (a CRADL pocket's centre) or {"edge": "+y"} (the middle of that side of the
                        piece, at mid-height)
@@ -99,6 +110,12 @@ def resins(catalog):
                         'modulus': e, 'modulus_key': ek, 'hdt': hdt,
                         'elongation': lower(m.get('elongation_break_pct', 'nan') or 'nan') if 'elongation_break_pct' in m else None})
     return out
+
+
+def needed(t0, stress, allowable, deflection, limit, min_wall):
+    """the wall a load needs: a bending panel's stress goes as 1/t^2, its deflection as 1/t^3"""
+    ks, kd = (stress / allowable) ** 0.5, (deflection / limit) ** (1 / 3)
+    return max(t0 * max(ks, kd), min_wall), ('stress' if ks >= kd else 'deflection')
 
 
 def mesh_step(path, size):
@@ -242,6 +259,7 @@ def main(argv):
     ap.add_argument('--catalog')
     ap.add_argument('--size', type=float, default=1.4)
     ap.add_argument('--all', action='store_true', help='every resin in the catalog')
+    ap.add_argument('--apply', action='store_true', help="write the chosen resin's thicknesses into CONFIG")
     a = ap.parse_args(argv[1:])
     cfg = json.load(open(a.config))
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -316,37 +334,52 @@ def main(argv):
             ux = u[ib.nodal_dofs]                          # 3 x vertices (E = 1)
             defl1 = np.abs(ux[AXES[ld['push'][1]], nodes]).max()
             k = int(np.argmax(np.where(away, vm, 0)))
-            res = {'load': ld['name'], 'piece': piece, 'force_n': ld['force'], 'patch_mm2': round(float(area), 1),
+            res = {'load': ld['name'], 'piece': piece, 'governs': ld['governs'], 't0_mm': cfg[ld['governs']],
+                   'force_n': ld['force'], 'patch_mm2': round(float(area), 1),
                    'max_von_mises_mpa': round(float(vm[away].max()), 2),
                    'at_mm': [round(float(v), 1) for v in (cen[0, k], -cen[1, k], cen[2, k])],
                    'deflection_e1': float(defl1), 'limit_mm': ld.get('limit', clear),
                    'mesh': {'tets': int(m.t.shape[1]), 'dofs': ndof, 'fixed_faces': nfixed}}
             results.append(res)
+    min_wall = cfg.get('min_wall', 0.8)
     table = []
     for r in (cat if a.all else [chosen]):
         allow = r['strength'] / sf
-        rows = []
+        rows, need = [], {}
         for res in results:
             d = res['deflection_e1'] / r['modulus']
-            rows.append({'load': res['load'], 'stress_mpa': res['max_von_mises_mpa'], 'allowable_mpa': round(allow, 1),
-                         'stress_ok': res['max_von_mises_mpa'] <= allow, 'deflection_mm': round(d, 3),
-                         'limit_mm': res['limit_mm'], 'deflection_ok': d <= res['limit_mm']})
+            t0 = res['t0_mm']
+            t, by = needed(t0, res['max_von_mises_mpa'], allow, d, res['limit_mm'], min_wall)
+            rows.append({'load': res['load'], 'governs': res['governs'], 't0_mm': t0,
+                         'stress_mpa': res['max_von_mises_mpa'], 'allowable_mpa': round(allow, 1),
+                         'deflection_mm': round(d, 3), 'limit_mm': res['limit_mm'],
+                         'set_by': by, 'needs_mm': round(t, 2)})
+            need[res['governs']] = max(need.get(res['governs'], 0), t)
         table.append({'resin': r['name'], 'strength_mpa': r['strength'], 'strength_from': r['strength_key'],
                       'modulus_mpa': r['modulus'], 'hdt_c': r['hdt'], 'rows': rows,
-                      'passes': all(x['stress_ok'] and x['deflection_ok'] for x in rows)})
+                      'walls_mm': {k: round(v, 2) for k, v in need.items()}})
     out = {'material': chosen['name'], 'safety_factor': sf, 'poisson': nu, 'mesh_size_mm': a.size,
            'loads': results, 'resins': table}
     for res in results:
         res.pop('deflection_e1')
     json.dump(out, open(os.path.join(a.out, 'strength.json'), 'w'), indent=1)
     for tb in table:
-        print('%s: %s (allowable %.1f MPa = %s %.0f / %.1f; E %.0f MPa; HDT %s C)'
-              % ('PASS' if tb['passes'] else 'FAIL', tb['resin'], tb['strength_mpa'] / sf, tb['strength_from'],
-                 tb['strength_mpa'], sf, tb['modulus_mpa'], tb['hdt_c']))
-        for x in tb['rows']:
-            print('    %-55s %6.2f MPa %s   %.3f mm of %.2f %s'
-                  % (x['load'][:55], x['stress_mpa'], 'ok ' if x['stress_ok'] else 'OVER', x['deflection_mm'],
-                     x['limit_mm'], 'ok' if x['deflection_ok'] else 'OVER'))
+        print('%s (allowable %.1f MPa = %s %.0f / %.1f; E %.0f MPa; HDT %s C): %s'
+              % (tb['resin'], tb['strength_mpa'] / sf, tb['strength_from'], tb['strength_mpa'], sf, tb['modulus_mpa'],
+                 tb['hdt_c'], ', '.join('%s %.2f mm' % kv for kv in sorted(tb['walls_mm'].items()))))
+        if not a.all or tb['resin'] == chosen['name']:
+            for x in tb['rows']:
+                print('    %-50s %-9s at %.2f: %6.2f MPa (allow %.1f), %.3f mm (limit %.2f) -> %.2f mm, by %s'
+                      % (x['load'][:50], x['governs'], x['t0_mm'], x['stress_mpa'], x['allowable_mpa'],
+                         x['deflection_mm'], x['limit_mm'], x['needs_mm'], x['set_by']))
+    if a.apply:
+        import math
+        mine = next(tb for tb in table if tb['resin'] == chosen['name'])
+        for k, v in mine['walls_mm'].items():
+            cfg[k] = math.ceil(v * 10 - 1e-9) / 10
+        json.dump(cfg, open(a.config, 'w'), indent=1)
+        open(a.config, 'a').write('\n')
+        print('wrote %s: %s' % (a.config, ', '.join('%s %.1f' % (k, cfg[k]) for k in sorted(mine['walls_mm']))))
     for res in results:
         print('  %s: %s, peak at %s (board X, Y, z), %d tets' % (res['piece'], res['load'], res['at_mm'], res['mesh']['tets']))
 
