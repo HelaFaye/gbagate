@@ -62,8 +62,12 @@ def cyl(x, y, z0, z1, d):
 
 
 def leaves(doc):
-    """The 3D export's placed parts: App::Part objects with no App::Part in them, and their
-    model name (the label without FreeCAD's numeric suffix)."""
+    """The 3D export's placed parts: App::Part objects with no App::Part in them, each with its
+    shape where the board has it (its global placement: KiCad nests a model of several files one
+    level deeper, and a nested part's own shape is relative to its parent) and its model's name
+    (the label, without FreeCAD's numeric suffix, of its ancestor just under the export's root)."""
+    def parts_in(o):
+        return [p for p in o.InList if p.TypeId == 'App::Part']
     out = []
     for o in doc.Objects:
         if o.TypeId != 'App::Part':
@@ -72,7 +76,12 @@ def leaves(doc):
             continue
         if o.Shape.isNull() or not o.Shape.Solids:
             continue
-        out.append((re.sub(r'\d{3}$', '', o.Label), o.Shape))
+        named = o
+        while parts_in(named) and parts_in(parts_in(named)[0]):     # up to the child of the root
+            named = parts_in(named)[0]
+        shape = o.Shape.copy()
+        shape.Placement = o.getGlobalPlacement()
+        out.append((re.sub(r'\d{3}$', '', named.Label), shape))
     return out
 
 
