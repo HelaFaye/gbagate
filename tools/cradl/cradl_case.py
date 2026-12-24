@@ -57,7 +57,23 @@ DEFAULTS = {
     #                          material only where it carries); False: a solid block less the reliefs
     'recess': 'shape',       # 'shape': each part's own shape, grown and swept to the parting plane;
     #                          'box': its bounding box (quicker, looser)
+    'ribs': [],              # stiffening ribs (cradl_strength.py --apply sizes and places them):
+    #                          {"piece": "back", "from": [X, Y], "to": [X, Y], "width": mm, "height": mm}
+    #                          on the board's coordinates, standing in from the piece's outer face
+    #                          (or "z": [z0, z1], mm above the board's front); part of the skin before
+    #                          the reliefs are cut, so a rib steps round every part with its clearance
 }
+
+
+def bar(x0, y0, x1, y1, width, z0, z1):
+    """A rib: a bar from (x0, y0) to (x1, y1), width wide, from z0 to z1."""
+    dx, dy = x1 - x0, y1 - y0
+    n = (dx * dx + dy * dy) ** 0.5 or 1.0
+    px, py = -dy / n * width / 2, dx / n * width / 2
+    pts = [App.Vector(x0 + px, y0 + py, z0), App.Vector(x1 + px, y1 + py, z0),
+           App.Vector(x1 - px, y1 - py, z0), App.Vector(x0 - px, y0 - py, z0)]
+    face = Part.Face(Part.makePolygon(pts + [pts[0]]))
+    return face.extrude(App.Vector(0, 0, z1 - z0))
 
 
 def grown(s, d):
@@ -408,6 +424,18 @@ def main():
             shape = shape.cut(tools[i:i + batch])
         return shape
     names = ['back'] + ['middle%d' % i for i in range(1, nl - 1)] + ['front'] if nl > 1 else ['case']
+    # ribs: in from the piece's outer face (the bottom of the lowest piece, the top of the highest),
+    # or over the z given; the skin's reliefs then carve them round the parts
+    for r in cfg.get('ribs', []):
+        i = names.index(r['piece'])
+        if 'z' in r:
+            z0, z1 = zf + r['z'][0], zf + r['z'][1]
+        elif i == nl - 1 and nl > 1:
+            z0, z1 = bounds[i + 1] - r['height'], bounds[i + 1]
+        else:
+            z0, z1 = bounds[i], bounds[i] + r['height']
+        (fx, fy), (tx, ty) = r['from'], r['to']
+        envs[i].append(bar(X(fx), Y(fy), X(tx), Y(ty), r['width'], z0, z1))
     def body_of(i):
         slab = box(ex0, ex1, ey0, ey1, bounds[i], bounds[i + 1])
         if not cfg['skin']:
@@ -433,7 +461,7 @@ def main():
                  '' if shape.isValid() else ', NOT VALID'))
     report.update({'parts': len(parts), 'solids': len(solids), 'files': names, 'cuts': [len(x) for x in cuts],
                    'recess': cfg['recess'], 'boxed_solids': boxed, 'tolerated_solids': tolerated,
-                   'shaped_openings': shaped,
+                   'shaped_openings': shaped, 'ribs': len(cfg.get('ribs', [])),
                    'pockets': len(spec['pockets']), 'windows': len(spec['windows']),
                    'openings': len(spec['openings']), 'holes': len(spec['holes'])})
     json.dump(report, open(os.path.join(out, 'report.json'), 'w'), indent=1)

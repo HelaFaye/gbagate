@@ -146,7 +146,50 @@ batches of 150: one cut of thousands of tools ran out of memory.
 - Openings are rectangular, sized by hand where a plug's overmold matters.
 - The skin is the union of boxes round each part (grown by a wall), so its
   outside steps rather than following curves.
-- It knows nothing yet of the material's strength (Next, below).
+- Its wall thickness and ribs come from the material (Wall thickness from the material, below);
+  heat, bosses, snap fits and fillets do not yet.
+
+## Wall thickness from the material
+
+`tools/cradl/cradl_strength.py` answers how thick a case's walls must be: for its resin (from
+`hw/materials/resins.json`) and the loads it meets, the thinnest wall that carries each, and where
+there is no room for that, a rib in its place.
+
+- **Loads** are listed in the case's config (`loads`): a force (N) pushing on a patch of a piece's
+  outer face, at a point on the board, a footprint, a pocket's centre or the middle of a side; each
+  governs one wall parameter (`back_wall`, `top_wall`, `wall`). The touch carrier's: a thumb (20 N)
+  on the back over the antenna's air pocket and over the Supermini, a finger (20 N) on the front's
+  frame either side of the screen, a grip (30 N) squeezing the front's long side.
+- **Solved** by finite elements (gmsh's mesh of each piece's STEP, quadratic tetrahedra in
+  scikit-fem), the piece held at its screw and insert holes and resting, free to slide, on the board
+  and the other piece.
+- **Allowable**: the sheet's yield stress (else its tensile strength; the lower end of a range, the
+  most-cured column) over a safety factor (3). **Deflection limit**: the clearance the skin keeps
+  (past it, the wall touches what it clears).
+- **Thickness**: a thin wall bends, so its stress goes as 1/t^2 and its deflection as 1/t^3: from one
+  solve at the thickness the case has, each load's wall is t0 x max(sqrt(stress / allowable),
+  cbrt(deflection / limit)), at least `min_wall` (0.8). Checked on a cantilever: twice the
+  thickness, 4.08x less stress and 7.94x less deflection.
+- **Ribs, when space is short**: each wall has a budget (`wall_max`; on the back and front every
+  0.1 mm is 0.1 mm on the case's thickness). Past it the wall stays at its budget and takes a rib,
+  sized by beam theory so a strip of wall (the load's patch wide) with one rib is as stiff and as
+  strong as the thicker wall: as short as it can be, widened where height alone leaves its tip
+  over-stressed. Checked on the cantilever: a 1 mm plate with the 3.8 x 1.2 mm rib it sizes for a
+  2 mm wall carries 5.29 MPa at the root against the 2 mm plate's 5.16, and bends a third as much.
+  Ribs run across a panel through the load's point (along the board's shorter side unless a load
+  says), or stand in from a side wall; `cradl_case.py` builds them into the skin before the reliefs
+  are cut, so a rib steps round every part with its clearance, and never takes the case past its
+  own extent.
+- **One solve serves every resin**: stress does not depend on the modulus and deflection goes as 1/E,
+  so `--all` gives each resin in the catalog its walls.
+- **The loop**: `cradl_strength.py CONFIG OUT --apply` writes the walls (rounded up to 0.1 mm) and
+  ribs into the config; `cradl.sh` builds the case again; `cradl_strength.py` again confirms it.
+  Repeat until nothing changes: the 1/t scaling is a plate's, and corners, bosses and ribs make it
+  approximate.
+
+Needs gmsh, scikit-fem, meshio, scipy, numpy and pyamg (pyamg with the rigid-body modes as its
+near-nullspace; without them it diverges). Not modelled yet: heat (HDT keep-outs), screw bosses'
+hoop stress and inserts suited to a thermoset, snap fits, fillets in internal corners, drops.
 
 ## Next: the material's strength (planned)
 

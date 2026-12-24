@@ -85,5 +85,14 @@
    "governs": "wall"
   }
  ],
- "min_wall": 0.8
+ "min_wall": 0.8,
+ "wall_max": {
+  "back_wall": 1.6,
+  "top_wall": 1.6,
+  "wall": 2.0
+ },
+ "rib": {
+  "max": 3.0
+ },
+ "_walls_note": "the room each wall may take before it takes ribs instead (tools/cradl/cradl_strength.py): every 0.1 mm on back_wall or top_wall is 0.1 mm on the whole case's thickness; a first budget, to be set by how thin the case must be"
 }

@@ -36,6 +36,19 @@ check('Formlabs Grey V5: the most-cured column', grey['strength'] == 62 and grey
 tough = next(v for k, v in cat.items() if 'Tough 2.0' in k)
 check('a range: its lower end', tough['strength'] == 30, str(tough))
 
+# the rules, without a mesh: the thickness a load needs, and a rib in its place
+tn, by = cs.needed(1.0, 4.0, 1.0, 0.1, 1.0, 0.8)
+check('four times the allowable stress: twice the wall, set by stress', abs(tn - 2.0) < 1e-9 and by == 'stress', '%.2f %s' % (tn, by))
+tn, by = cs.needed(1.0, 1.0, 10.0, 8.0, 1.0, 0.8)
+check('eight times the deflection allowed: twice the wall, set by deflection', abs(tn - 2.0) < 1e-9 and by == 'deflection')
+check('never under min_wall', cs.needed(1.0, 0.01, 10.0, 0.001, 1.0, 0.8)[0] == 0.8)
+i0, z0 = cs.tee(1.0, 0.0, 10.0, 1.0)
+check('no rib: the plate itself', abs(i0 - 10 / 12) < 1e-9 and abs(z0 - 10 / 6) < 1e-9, '%.4f %.4f' % (i0, z0))
+i1, z1 = cs.tee(1.0, 2.0, 10.0, 1.0)
+check('a rib 2 x 1 on a 10 x 1 strip: I 5.25, Z 2.333 (centroid 0.75, by hand)', abs(i1 - 5.25) < 1e-9 and abs(z1 - 7 / 3) < 1e-9, '%.4f %.4f' % (i1, z1))
+check('a rib in place of twice the wall: 3.8 x 1.2 mm', cs.rib_height(1.0, 2.0, 10.0, 1.0, 4.0) == (3.8, 1.2))
+check('no rib when it would stand too tall', cs.rib_height(1.0, 3.0, 10.0, 1.0, 2.0) == (None, None))
+
 try:
     import gmsh  # noqa: F401
     import skfem  # noqa: F401
@@ -95,9 +108,31 @@ check('the patch finder finds the tip face', tip is not None and len(tip) == len
 _, _, _, d2, s2 = cantilever(2 * t)
 check('twice as thick: a quarter the stress', abs(s_fe / s2 - 4) < 0.4, '%.2f x' % (s_fe / s2))
 check('twice as thick: an eighth the deflection', abs(defl / d2 - 8) < 0.8, '%.2f x' % (defl / d2))
-tn, by = cs.needed(1.0, s_fe, s_fe / 4, defl, defl, 0.8)
-check('four times the allowable stress: twice the wall, set by stress', abs(tn - 2.0) < 1e-9 and by == 'stress', '%.2f %s' % (tn, by))
-tn, by = cs.needed(1.0, 1.0, 10.0, 8.0, 1.0, 0.8)
-check('eight times the deflection allowed: twice the wall, set by deflection', abs(tn - 2.0) < 1e-9 and by == 'deflection')
-check('never under min_wall', cs.needed(1.0, 0.01, 10.0, 0.001, 1.0, 0.8)[0] == 0.8)
+
+# a rib in place of thickness: the 1 mm plate with the rib rib_height() sizes for a 2 mm wall,
+# under the same load, should bend no more and stress no more than the 2 mm plate
+h, rw = cs.rib_height(1.0, 2.0, b, 1.0, 4.0)
+check('a rib for twice the wall', h is not None and 0 < h <= 4.0, 'h %s mm, width %s' % (h, rw))
+gmsh.initialize(['', '-noenv'])
+gmsh.option.setNumber('General.Terminal', 0)
+plate = gmsh.model.occ.addBox(0, 0, 0, L, b, t)
+rib = gmsh.model.occ.addBox(0, b / 2 - rw / 2, -h, L, rw, h)
+gmsh.model.occ.fuse([(3, plate)], [(3, rib)])
+gmsh.model.occ.synchronize()
+fd, step = tempfile.mkstemp(suffix='.step')
+os.close(fd)
+gmsh.write(step)
+gmsh.finalize()
+m = cs.mesh_step(step, 0.7)
+os.unlink(step)
+bf = m.boundary_facets()
+c, n = cs.facet_geometry(m, bf)
+end = bf[(np.abs(c[0] - L) < 1e-6) & (c[2] > 0)]          # the load on the plate's end, as before
+sols = cs.solve_piece(m, lambda c, n: np.abs(c[0]) < 1e-6, [], [(end, [0, 0, -1], P)], 0.38)[0]
+u, ib, vm, _ = sols[0]
+dr = np.abs(u[ib.nodal_dofs][2, np.unique(m.facets[:, end])]).mean() / E
+cen = m.p[:, m.t].mean(axis=1)
+sr = vm[(cen[0] > 2) & (cen[0] < 6)].max()
+check('ribbed: no more deflection than the thicker wall (10 %)', dr <= d2 * 1.10, '%.3f mm, 2 mm plate %.3f' % (dr, d2))
+check('ribbed: no more stress than the thicker wall (15 %)', sr <= s2 * 1.15, '%.2f MPa, 2 mm plate %.2f' % (sr, s2))
 sys.exit(1 if fails else 0)
