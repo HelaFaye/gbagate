@@ -68,30 +68,25 @@ def grown(s, d):
     return None
 
 
-def tolerance_pieces(g, tol):
-    """A grown solid with its tolerance added: itself and a prism from each face that looks along
-    an axis, run tol[axis] mm that way, both ways on each axis (the corners between two axes come
-    out a little short: a small buffer, not an exact box sum)."""
+def tolerance_pieces(g, tol, up):
+    """A grown solid with its tolerance added, as copies of it moved along each axis by up to
+    tol[axis] both ways (in steps no longer than the solid is thick that way, so they join). The
+    copy moved towards the parting plane (up: +z) is left out: the sweep to the plane covers it.
+    The corners between two axes come out a little short: a small buffer, not an exact box sum."""
     out = [g]
+    b = g.BoundBox
+    size = (b.XLength, b.YLength, b.ZLength)
     for axis, t in enumerate(tol):
         if t <= 0:
             continue
+        steps = min(4, max(1, int(-(-t // max(size[axis], 0.05)))))
         for sign in (1, -1):
-            d = App.Vector(*[sign * t if i == axis else 0 for i in range(3)])
-            for f in g.Faces:
-                try:
-                    u0, u1, v0, v1 = f.ParameterRange
-                    n = f.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
-                except Exception:
-                    continue
-                if (n.x, n.y, n.z)[axis] * sign < 0.02:
-                    continue
-                try:
-                    pr = f.extrude(d)
-                except Exception:
-                    continue
-                if not pr.isNull() and pr.Solids:
-                    out.append(pr)
+            if axis == 2 and (sign > 0) == up:
+                continue
+            for k in range(1, steps + 1):
+                c = g.copy()
+                c.translate(App.Vector(*[sign * t * k / steps if i == axis else 0 for i in range(3)]))
+                out.append(c)
     return out
 
 
@@ -245,10 +240,11 @@ def main():
             if z1 > zs:
                 cut_front.append(box(x0, x1, y0, y1, zs, z1))
             continue
-        for piece in (tolerance_pieces(g, tol) if tol else [g]):
-            if z0 < zs:
+        if z0 < zs:
+            for piece in (tolerance_pieces(g, tol, True) if tol else [g]):
                 cut_back.extend(swept(piece, zs, True))
-            if z1 > zs:
+        if z1 > zs:
+            for piece in (tolerance_pieces(g, tol, False) if tol else [g]):
                 cut_front.extend(swept(piece, zs, False))
     for p in spec['pockets']:
         px0, py0, px1, py1 = p['box']
@@ -307,8 +303,12 @@ def main():
         cut_front.append(cyl(hx, hy, zs - 1, top + 1, sd))
         cut_front.append(cyl(hx, hy, top - cbh, top + 1, cbd))
         cut_back.append(cyl(hx, hy, zb - idep, zb + 0.1, idia))
-    back = back.cut(cut_back)
-    front = front.cut(cut_front)
+    def cut_all(shape, tools, batch=150):     # in batches: one cut of thousands runs out of memory
+        for i in range(0, len(tools), batch):
+            shape = shape.cut(tools[i:i + batch])
+        return shape
+    back = cut_all(back, cut_back)
+    front = cut_all(front, cut_front)
     move = App.Vector(-dx, -dy, -zf)                               # to KiCad's model frame
     report = {}
     for name, shape in (('back', back), ('front', front)):
