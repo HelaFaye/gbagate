@@ -1,5 +1,5 @@
 {
- "_note": "the touch carrier's CRADL numbers (tools/cradl/cradl_case.py, doc/CRADL.md): two printed parts, parted at the carrier's front: the back conformal round the Supermini, the carrier pressed flat on it; the front over the carrier with the screen plugged in, holding the screen (the space under the screen stays open: both boards pass through it as the parts go together); 0.25 mm round every part until Blu Clear V2's shrinkage is known; M3 screws through the front, the screen, 11 mm spacers and the carrier into heat-set inserts",
+ "_note": "the touch carrier's CRADL numbers (tools/cradl, doc/CRADL.md): two printed parts that snap together, no extra parts: pegs on the back through the carrier's and the screen's mounting holes (a collar between the boards in place of the 11 mm spacers), bosses on the front pressing the screen onto them, six snap tongues in the front's walls hooking windows in the back's lip. 'screw' and 'insert' are kept for fasten 'screws' only",
  "splits": [
   0.0
  ],
@@ -109,5 +109,13 @@
  "lip": {
   "height": 1.5,
   "clear": 0.1
- }
+ },
+ "fasten": "snap",
+ "peg": {
+  "clear": 0.2,
+  "collar": 5.6,
+  "tip": 0.8,
+  "boss": 5.6
+ },
+ "_snap_note": "24 December 2026, Blu Clear V2: tongues 7.97 mm long (the hook bends them 0.4 mm over the lip; root strain 1.70 %, 0.6 of the yield strain, so they open again); pegs: a 3.0 mm pin clashed 0.33 mm3 with the screen PCB's hole plating in its nominal model, so the pin is 2.8 mm (clear 0.2). Strength not yet checked with the slits and pegs"
 }
