@@ -97,17 +97,23 @@ def main():
     doc = App.newDocument('cradl')
     Import.insert(step, doc.Name)
     parts = leaves(doc)
-    # the board's own body: the outline's size and the board's thickness, and no footprint's model
-    # (a module of the same outline, as the touch carrier's screen, is one)
+    # the board's own body: KiCad exports it as a plain shape (not a part) named <board>_PCB, the
+    # outline's size, a little thinner than the board (no copper or mask); a module of the same
+    # outline (the touch carrier's screen) is a part, and one of the footprints' models
     models = {m for f in spec['footprints'] for m in f['models']}
-    same = [(name, s) for name, s in parts
-            if abs(s.BoundBox.ZLength - t) < 0.05 and abs(s.BoundBox.XLength - (ox1 - ox0)) < 0.1
-            and abs(s.BoundBox.YLength - (oy1 - oy0)) < 0.1]
-    bodies = [p for p in same if p[0] not in models] or sorted(same, key=lambda p: abs(p[1].BoundBox.ZMin))
+    feats = [(o.Label, o.Shape) for o in doc.Objects
+             if o.TypeId == 'Part::Feature' and not o.Shape.isNull() and o.Shape.Solids
+             and [p for p in o.InList if p.TypeId == 'App::Part']
+             and not [q for p in o.InList if p.TypeId == 'App::Part' for q in p.InList if q.TypeId == 'App::Part']]
+    def outline_sized(s):
+        b = s.BoundBox
+        return abs(b.XLength - (ox1 - ox0)) < 0.1 and abs(b.YLength - (oy1 - oy0)) < 0.1 and 0.5 * t < b.ZLength < 1.1 * t
+    bodies = ([p for p in feats if p[0].endswith('_PCB') and outline_sized(p[1])]
+              or [p for p in feats + parts if outline_sized(p[1]) and p[0] not in models])
     if not bodies:
         raise SystemExit('cradl_case.py: no board body in %s' % step)
     body = bodies[0]
-    parts = [p for p in parts if p is not body]
+    parts = [p for p in parts if p is not body and p[0] != body[0]]
     bb = body[1].BoundBox
     dx, dy, zb = bb.XMin - ox0, bb.YMax + oy0, bb.ZMin           # board -> export: x = X + dx, y = -Y + dy
 
