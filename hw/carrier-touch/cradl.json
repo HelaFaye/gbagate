@@ -130,7 +130,11 @@
     24.15,
     8.97
    ],
-   "name": "RESET"
+   "name": "RESET",
+   "width": [
+    2.6,
+    3.6
+   ]
   },
   {
    "piece": "back",
@@ -142,8 +146,12 @@
     15.19,
     8.97
    ],
-   "name": "BOOT"
+   "name": "BOOT",
+   "width": [
+    2.6,
+    3.6
+   ]
   }
  ],
- "_buttons_note": "the Supermini's RESET and BOOT dome switches (tools/hw_models.py SM switches, at (4.43, -3.08) and (-4.53, -3.08) in its footprint's frame; on the carrier flipped about its centre (19.62, 12.05): (15.19, 8.97) and (24.15, 8.97)): a flexure flap each in the back, long free ends towards each other, a doughnut cup over each switch"
+ "_buttons_note": "the Supermini's RESET and BOOT dome switches (tools/hw_models.py SM switches, at (4.43, -3.08) and (-4.53, -3.08) in its footprint's frame; on the carrier flipped about its centre (19.62, 12.05): (15.19, 8.97) and (24.15, 8.97)): a flexure flap each in the back, long free ends towards each other, a doughnut cup over each switch; flaps 2.6 mm at the hinge, 3.6 at the free end: at 3.0/5.0 their free ends reached over the USB-C's rear (Y 6.58) and sank them to its depth"
 }
