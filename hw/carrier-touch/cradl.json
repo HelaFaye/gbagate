@@ -1,5 +1,5 @@
 {
- "_note": "the touch carrier's CRADL numbers (tools/cradl, doc/CRADL.md): two printed parts that snap together, no extra parts: pegs on the back through the carrier's and the screen's mounting holes (a collar between the boards in place of the 11 mm spacers), bosses on the front pressing the screen onto them, six snap tongues in the front's walls hooking windows in the back's lip. 'screw' and 'insert' are kept for fasten 'screws' only",
+ "_note": "the touch carrier's CRADL numbers (tools/cradl, doc/CRADL.md): two printed parts that snap together, no extra parts. The back solid and flush on the carrier's solder mask, the Supermini in a recess (no platform); locating pins only, no standoffs (the back's through the carrier, the front's down through the screen); the screen's height its headers'; six snap tongues in the front's walls hook windows in the back's lip; a flap over each of the Supermini's two buttons",
  "splits": [
   0.0
  ],
@@ -113,9 +113,40 @@
  "fasten": "snap",
  "peg": {
   "clear": 0.2,
-  "collar": 5.6,
+  "collar": null,
   "tip": 0.8,
   "boss": 5.6
  },
- "_snap_note": "24 December 2026, Blu Clear V2: tongues 7.97 mm long (the hook bends them 0.4 mm over the lip; root strain 1.70 %, 0.6 of the yield strain, so they open again); pegs: a 3.0 mm pin clashed 0.33 mm3 with the screen PCB's hole plating in its nominal model, so the pin is 2.8 mm (clear 0.2). Strength not yet checked with the slits and pegs"
+ "_snap_note": "24 December 2026, Blu Clear V2: tongues 7.97 mm long (the hook bends them 0.4 mm over the lip; root strain 1.70 %, 0.6 of the yield strain, so they open again); the 0.33 mm3 'clash' at each peg was its collar's top on the screen PCB's pad (0.02 mm proud in the model), not the pin; the pin is 2.8 mm (clear 0.2) anyway. Strength not yet checked with the slits and pegs",
+ "skin": {
+  "back": false,
+  "front": true
+ },
+ "buttons": [
+  {
+   "piece": "back",
+   "at": [
+    15.19,
+    8.97
+   ],
+   "free_toward": [
+    24.15,
+    8.97
+   ],
+   "name": "RESET"
+  },
+  {
+   "piece": "back",
+   "at": [
+    24.15,
+    8.97
+   ],
+   "free_toward": [
+    15.19,
+    8.97
+   ],
+   "name": "BOOT"
+  }
+ ],
+ "_buttons_note": "the Supermini's RESET and BOOT dome switches (tools/hw_models.py SM switches, at (4.43, -3.08) and (-4.53, -3.08) in its footprint's frame; on the carrier flipped about its centre (19.62, 12.05): (15.19, 8.97) and (24.15, 8.97)): a flexure flap each in the back, long free ends towards each other, a doughnut cup over each switch"
 }
