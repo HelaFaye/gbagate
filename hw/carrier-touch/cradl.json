@@ -154,7 +154,7 @@
   }
  ],
  "_buttons_note": "the Supermini's RESET and BOOT dome switches (tools/hw_models.py SM switches, at (4.43, -3.08) and (-4.53, -3.08) in its footprint's frame; on the carrier flipped about its centre (19.62, 12.05): (15.19, 8.97) and (24.15, 8.97)): a flexure flap each in the back, long free ends towards each other, a doughnut cup over each switch; flaps 2.6 mm at the hinge, 3.6 at the free end: at 3.0/5.0 their free ends reached over the USB-C's rear (Y 6.58) and sank them to its depth",
- "_strength_note": "28 December 2026, Blu Clear V2, skin back with button flaps and slit snaps (CRADL 00257ed): thumb over the antenna 11.5 MPa, front frame 9.1-10.1 (pass); thumb between the button flaps 21.4 MPa (was 47.8 before the tight tapered dishes and the pad; needs back_wall 1.12); grip on the long side 48.2 MPa, 1.19 mm, peaking at a snap tongue's root: slitting the outer wall weakens it. Next: snap tabs rising inside from the back's lip into blind pockets, the outer walls unbroken",
+ "_strength_note": "28 December 2026, Blu Clear V2, snaps inside (5 tabs, 5.31 mm), back skin 1.2 mm (CRADL b00dde9): grip on the long side 23.0 MPa, 0.32 mm (was 48.2 and 1.19 with slit snaps: the outer wall whole again); thumb between the button flaps 21.6 (21.4 at a 1.0 mm back: a corner, not thickness); antenna 9.3, front frame 9.1-10.2 (pass). Both remaining peaks are sharp inside corners (the lip's rebate corner at (13.5, -1.3, 1.4); the skin's step at the Supermini's edge, (10.3, 14.8)), where a linear FE stress grows with mesh refinement: next, fillet those corners and recheck (and whether 1.2 is needed)",
  "snap": {
   "style": "inside"
  }
