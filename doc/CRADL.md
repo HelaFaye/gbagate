@@ -9,6 +9,8 @@ tests and resin catalog. gbagate pins it as a git submodule at `tools/cradl`:
     tools/cradl/cradl tools                         # the kicad-cli, FreeCAD and FEM Python it finds
     tools/cradl/cradl build hw/.../board.kicad_pcb hw/carrier-touch/cradl.json OUTDIR
     tools/cradl/cradl strength hw/carrier-touch/cradl.json OUTDIR [--all] [--fine 0.6]
+    tools/cradl/cradl render hw/.../board.kicad_pcb OUTDIR case.png --view front|back|exploded
+    tools/cradl/cradl export OUTDIR hw/carrier-touch/cradl.json PRINTDIR   # the files to print
 
 Pinned: CRADL's main as of 29 December 2026 (see `git -C tools/cradl log`): the snap-together
 case (pins, lip joints, snaps inside), button flaps, the strength check with contact, finer meshes
@@ -30,8 +32,8 @@ measure; print it unscaled, oriented and cured as the case will be. With `print_
 `cradl.sh` also writes `back_print.step` and `front_print.step`, the ones to print.
 
 `hw/carrier-touch/cradl.json` holds the touch carrier's numbers; its resin comes from CRADL's
-catalog (`materials/resins.json`, found beside the tools). Rendering a case on the board:
-`hw/carrier-touch/render_case.py`.
+catalog (`materials/resins.json`, found beside the tools). Rendering a case on the board: `cradl render` (gbagate's `hw/carrier-touch/render_case.py`, which
+needs KiCad's Python, does the same).
 
 ## The touch carrier
 
