@@ -6,14 +6,14 @@ its own repository, [HelaFaye/CRADL](https://github.com/HelaFaye/CRADL), with it
 tests and resin catalog. gbagate pins it as a git submodule at `tools/cradl`:
 
     git submodule update --init tools/cradl         # after cloning gbagate
-    tools/cradl/cradl.sh hw/.../board.kicad_pcb hw/carrier-touch/cradl.json OUTDIR
-    python tools/cradl/cradl_strength.py hw/carrier-touch/cradl.json OUTDIR [--all] [--apply]
+    tools/cradl/cradl tools                         # the kicad-cli, FreeCAD and FEM Python it finds
+    tools/cradl/cradl build hw/.../board.kicad_pcb hw/carrier-touch/cradl.json OUTDIR
+    tools/cradl/cradl strength hw/carrier-touch/cradl.json OUTDIR [--all] [--fine 0.6]
 
-Pinned: CRADL `eed0766` (24 December 2026): the tools moved from gbagate at `e71ea66` (`b2afede`),
-progress on stderr (`6a64ae1`), boards as stops and rounded window corners (`7204346`), contact
-pads (`456f7ff`, unused here), Siraya resins' shrinkage (`d771679`), the calibration print
-(`ed47993`), a module's PCB at the board's edge clearance and measured stop gaps (`f5a77f9`), lip
-joints at the parting planes (`0439f6c`, fixed in `9766335`), snap together with pegs (`eed0766`).
+Pinned: CRADL's main as of 29 December 2026 (see `git -C tools/cradl log`): the snap-together
+case (pins, lip joints, snaps inside), button flaps, the strength check with contact, finer meshes
+and pins as supports, the calibration print, and the `cradl` command with a board reader that needs
+no KiCad Python (`cradl build` made the touch carrier's case identical to the old path's).
 
 To move the pin: `git -C tools/cradl fetch && git -C tools/cradl checkout <commit>`, review CRADL's
 changes, rebuild the touch carrier's case, commit the new pin with what changed.
