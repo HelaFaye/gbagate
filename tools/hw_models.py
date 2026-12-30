@@ -231,25 +231,37 @@ def supermini(spacer=None):
 
 
 # ---- the 2.8" MSP2807 (ILI9341, resistive touch, SD slot): parts.json touch_panel_28 -----
-# From LCDWiki's outline drawing (MSP2807_Size.pdf, LCM OUTLINE V1.0) and Akizuki's datasheet
-# photo of the back (msp2807.pdf), in the landscape the carrier uses: the front up, the 14-pin
-# header at the left short edge (VCC at the top), the card slot along the top. X from the left
-# edge, Y down from the top edge, mm.
+# From LCDWiki's outline drawing (MSP2807_Size.pdf, LCM OUTLINE V1.0, drawn 2026-04-03: the PCB,
+# the LCD stack, the visible and active areas, the back with the card slot, measured off it at
+# 15 px/mm), the panel's own specification (QD-TFT2803 v1.1, Fig. 1: the backlight 50.00 x 69.20,
+# the touch panel 49.60 x 68.80, 0.20 in, the active area 2.90 from the end away from the FPC)
+# and a photo of the back; in the landscape the carrier uses: the front up, the 14-pin header at
+# the left short edge (VCC at the top), the card slot along the top. X from the left edge, Y down
+# from the top edge, mm.
 PANEL = dict(
     L=86.0, W=50.0, T=1.6,                    # PCB (drawing: 86.00 x 50.00, 1.60)
     hdr=14, sd=4, pitch=2.54,
     hdr_x=2.0,                                # the 14-pin row from the left edge (drawing: 2.00)
     sd_hdr_x=83.0,                            # the 4-pin card header's row (drawing: 3.00 from that edge)
     holes=((6.92, 3.0), (83.0, 3.0), (6.92, 47.0), (83.0, 47.0)), hole_d=3.2, hole_pad=4.7,   # drawing
-    lcd=(10.4, 79.6, 4.0),                    # the LCD's X span (drawing: 69.20, 6.40 from the card header's
-    #                                           edge) and its height over the PCB (5.60 total - 1.60)
-    active=(19.1, 76.7, 3.4, 46.6),           # the active area, X and Y (drawing: 57.60 x 43.20, 9.30 and
-    #                                           3.40 in from the LCD's edges)
+    lcd=(10.4, 79.6),                         # the LCD's X span (drawing: 69.20, 6.40 from the card header's edge)
+    tape=0.50, lcd_t=2.30, tp_t=1.20,         # its stack over the PCB (drawing: back tape 0.50, LCD 2.30, touch
+    #                                           panel 1.20: 5.60 in all with the PCB's 1.60)
+    tp_inset=0.20,                            # the touch panel within the backlight (spec: 49.60 x 68.80 of 50 x 69.20)
+    visible=(18.10, 77.55, 2.40, 47.60),      # the visible area, X and Y (drawing: 59.45 x 45.20, 8.45 from the
+    #                                           card header's edge, 2.40 in from the long sides): the bezel round it
+    active=(19.1, 76.7, 3.4, 46.6),           # the active area (drawing: 57.60 x 43.20, 9.30 from the card header's
+    #                                           edge, i.e. 2.90 from the LCD's end and 8.70 from its FPC end; 3.40
+    #                                           in from the long sides)
     spacer=2.5, pin_below=6.0,                # its male headers (assumed: a 2.54 mm header's spacer)
-    sd_slot=(33.0, 60.0, 18.0, 2.2),          # the card slot under the PCB: X span, depth from the top edge,
-    #                                           height. ESTIMATED from the datasheet photo (a full-size SD slot,
-    #                                           centred near X 46.7: drawing 39.33 from the card header's
-    #                                           edge); height the drawing's 2.20 max for parts on the back
+    sd_slot=dict(x=(31.7, 58.6), y=(0.93, 19.93), h=2.8, sheet=0.2, base=3.0,
+                 arm=(58.6, 61.1, 0.93, 4.13), contacts=9),
+    #                                           the full-size SD slot under the PCB, its mouth along the top edge:
+    #                                           X span and Y from the mouth to its back (the drawing's back view,
+    #                                           measured: 26.9 x 19.0, the mouth 0.93 in from the edge), its eject
+    #                                           arm's step by the mouth, 9 contacts at the back. Height ESTIMATED
+    #                                           2.8: a full-size card is 2.10 thick and its sockets 2.8-3.0 (the
+    #                                           drawing's 2.20 max for the back's SMD parts cannot hold one)
     ics=((16.0, 12.0, 5.0, 4.4, 1.1), (24.0, 30.0, 6.5, 3.5, 1.6)),   # NOMINAL: XPT2046 (TSSOP-16), regulator
 )
 
@@ -274,12 +286,21 @@ def panel():
         pcb = pcb.cut(cyl(hx, hy, zb - 1, zt + 1, p['hole_d']))
         for z in (zt, zb - 0.035):
             gold.append(cyl(hx, hy, z, z + 0.035, p['hole_pad']).cut(cyl(hx, hy, z - 1, z + 1, p['hole_d'])))
-    lx0, lx1, lh = p['lcd']
-    frame = box(at(lx0, 0)[0], at(lx1, 0)[0], y1 - p['W'], y1, zt, zt + lh)
-    ax0, ax1, ay0, ay1 = p['active']
-    glass = box(at(ax0, 0)[0], at(ax1, 0)[0], at(0, ay1)[1], at(0, ay0)[1], zt + lh - 0.3, zt + lh)
-    frame = frame.cut(glass)                         # the active area in the frame, flush: no overlap
+    lx0, lx1 = p['lcd']
+    z_tape, z_lcd = zt + p['tape'], zt + p['tape'] + p['lcd_t']
+    z_tp = z_lcd + p['tp_t']
     black, metal = [], []
+    # the stack: the back tape, the LCD (backlight and glass), the touch panel 0.20 in, its bezel a
+    # black print on top round the visible area
+    black.append(box(at(lx0, 0)[0], at(lx1, 0)[0], y1 - p['W'], y1, zt, z_tape))
+    frame = box(at(lx0, 0)[0], at(lx1, 0)[0], y1 - p['W'], y1, z_tape, z_lcd)
+    ti = p['tp_inset']
+    tp = box(at(lx0 + ti, 0)[0], at(lx1 - ti, 0)[0], y1 - p['W'] + ti, y1 - ti, z_lcd, z_tp)
+    vx0, vx1, vy0, vy1 = p['visible']
+    visible = box(at(vx0, 0)[0], at(vx1, 0)[0], at(0, vy1)[1], at(0, vy0)[1], z_tp - 0.05, z_tp + 0.01)
+    bezel = box(at(lx0 + ti, 0)[0], at(lx1 - ti, 0)[0], y1 - p['W'] + ti, y1 - ti, z_tp - 0.05, z_tp).cut(visible)
+    black.append(bezel)
+    glass = tp.cut(bezel)                            # the touch panel's glass, the bezel printed into its top
 
     def header(n, X, Ytop):
         hx, hy = at(X, Ytop)
@@ -289,8 +310,29 @@ def panel():
                             -p['pin_below'], zt + 1.0))
     header(p['hdr'], p['hdr_x'], top)
     header(p['sd'], p['sd_hdr_x'], (p['W'] - p['pitch'] * (p['sd'] - 1)) / 2)
-    sx0, sx1, sd, sh = p['sd_slot']
-    metal.append(box(at(sx0, 0)[0], at(sx1, 0)[0], y1 - sd, y1, zb - sh, zb))
+    sl = p['sd_slot']
+    (sx0, sx1), (sy0, sy1), sh, st = sl['x'], sl['y'], sl['h'], sl['sheet']
+    zf_ = zb - sh                                    # the slot's far face (under the PCB: the outside)
+
+    def bx(X0, X1, Y0, Y1, z0, z1):
+        (xa, ya), (xb_, yb) = at(X0, Y0), at(X1, Y1)
+        return box(min(xa, xb_), max(xa, xb_), min(ya, yb), max(ya, yb), z0, z1)
+    # the metal shell: the far sheet over the card and its two sides, open at the mouth for the card; the
+    # eject arm's step beside the mouth
+    metal.append(bx(sx0, sx1, sy0, sy1, zf_, zf_ + st))
+    metal.append(bx(sx0, sx0 + st, sy0, sy1, zf_, zb))
+    metal.append(bx(sx1 - st, sx1, sy0, sy1, zf_, zb))
+    ax0_, ax1_, ay0_, ay1_ = sl['arm']
+    metal.append(bx(ax0_, ax1_, ay0_, ay1_, zf_, zb))
+    # the plastic: its back block and a floor against the PCB, the card's room between floor and sheet
+    black.append(bx(sx0 + st, sx1 - st, sy1 - sl['base'], sy1, zf_ + st, zb))
+    black.append(bx(sx0 + st, sx1 - st, sy0, sy1 - sl['base'], zb - 0.3, zb))
+    # the contacts: tails out of the back onto their pads
+    n = sl['contacts']
+    pitch = (sx1 - sx0 - 4.0) / (n - 1)
+    for k in range(n):
+        cx_ = sx0 + 2.0 + k * pitch
+        gold.append(bx(cx_ - 0.4, cx_ + 0.4, sy1, sy1 + 1.2, zb - 0.15, zb))
     for X, Y, sx, sy, h in p['ics']:
         cx, cy = at(X, Y)
         black.append(box(cx - sx / 2, cx + sx / 2, cy - sy / 2, cy + sy / 2, zb - h, zb))

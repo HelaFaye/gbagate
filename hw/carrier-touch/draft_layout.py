@@ -313,13 +313,17 @@ def keepouts(board):
 def cradl_markers(board, fps):
     """What the case (tools/cradl, doc/CRADL.md) needs that the 3D models do not say: the antenna's
     air pocket (case back_pocket: hw/sim/results/2026-12-24-back.json), the screen's window (its
-    active area), and the openings for the plugs (CRADL_OPENING fields). The rule areas restrict
-    nothing."""
+    visible area: the touch panel's sensitive area lies inside it, so the case's frame round the window
+    never presses where a press is read as a touch), and the openings for the plugs (CRADL_OPENING
+    fields). The rule areas restrict nothing."""
     cx, cy = SM_X + SM_W / 2, SM_Y + SM_L / 2
     # back_pocket, in the board's frame: 20.4 mm across the module's centre, from 16.8 to 26.8 mm
     rule_area(board, 'CRADL pocket (antenna)', (pcbnew.B_Cu,), (cx - 10.2, cx + 10.2, 16.8, 26.8),
               tracks=False, vias=False, fill=False)
-    ax0, ax1, ay0, ay1 = 19.1, 76.7, 3.4, 46.6                     # the MSP2807's active area (drawing)
+    # the MSP2807's visible area (LCDWiki's MSP2807_Size.pdf: 59.45 x 45.20, 8.45 from the card header's
+    # edge, 2.40 in from the long sides); the touch panel's sensitive area (QD-TFT2803 spec: 58.60 x 44.20)
+    # and the LCD's active area (57.60 x 43.20) lie inside it
+    ax0, ax1, ay0, ay1 = 18.10, 77.55, 2.40, 47.60
     rule_area(board, 'CRADL window (screen)', (pcbnew.F_Cu,), (ax0, ax1, ay0, ay1),
               tracks=False, vias=False, fill=False)
     for ref, opening in (('U1', 'top 12.5x7 :metal'),             # its USB-C (a plug's overmold)

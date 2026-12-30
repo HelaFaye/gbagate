@@ -11,9 +11,13 @@ A model in several colours is several files, one colour each
   Its holes, outline and battery pads follow two published footprints (MIT:
   github.com/9veedz/esp32s3supermini, github.com/Olyveon/esp32s3sminiTHT); the
   parts on top are placed nominally.
-- `TouchPanel_2.8in_NOMINAL_*.step`: the MSP2807 (red board, LCD and its active
-  area, headers, card slot, the chips on its back), from LCDWiki's outline
-  drawing and Akizuki's datasheet; its card slot and chips estimated.
+- `TouchPanel_2.8in_NOMINAL_*.step`: the MSP2807 (red board; the LCD stack: back
+  tape 0.50, LCD 2.30, touch panel 1.20 with its bezel round the 59.45 x 45.20
+  visible area; headers; the full-size SD slot with its shell open at the mouth,
+  eject arm, plastic base and 9 contacts; the chips on its back), from LCDWiki's
+  outline drawing (MSP2807_Size.pdf, the back view measured for the slot), the
+  panel's specification (QD-TFT2803 v1.1) and a photo of the back; the slot's
+  height (2.8) and the chips estimated.
 - `GB-BRK-LINK-B_Plugged_NOMINAL_*.step`: GB-BRK-LINK-B on its header, its
   socket the refined GB-Link model below.
 - `gba_linkport_touched_{shell,body,gold}.step`: GB-Link's GBA link port model,
