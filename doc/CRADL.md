@@ -12,10 +12,18 @@ tests and resin catalog. gbagate pins it as a git submodule at `tools/cradl`:
     tools/cradl/cradl render hw/.../board.kicad_pcb OUTDIR case.png --view front|back|exploded
     tools/cradl/cradl export OUTDIR hw/carrier-touch/cradl.json PRINTDIR   # the files to print
 
-Pinned: CRADL's main as of 29 December 2026 (see `git -C tools/cradl log`): the snap-together
+Pinned: CRADL's main as of 30 December 2026 (see `git -C tools/cradl log`): the snap-together
 case (pins, lip joints, snaps inside), button flaps, the strength check with contact, finer meshes
-and pins as supports, the calibration print, and the `cradl` command with a board reader that needs
-no KiCad Python (`cradl build` made the touch carrier's case identical to the old path's).
+and pins as supports, the calibration print, the `cradl` command with a board reader that needs no
+KiCad Python, and the KiCad plugin (task first: suggestions, the selected part, the plan on the
+board, case, loads, strength verdicts, printing; packaged for the Plugin and Content Manager; CI
+against KiCad 9 and 10).
+
+CRADL is tooling for more than gbagate: its working checkout sits beside gbagate, at the root of
+the same volume (`../CRADL` from here), and CRADL is changed there; KiCad's CRADL plugin is linked
+from that checkout's `kicad-plugin/` (or installed as a Plugin and Content Manager package). gbagate
+keeps its own pinned copy in `tools/cradl`, so its case is built with a known CRADL whatever the
+working checkout holds; another project pins CRADL the same way.
 
 To move the pin: `git -C tools/cradl fetch && git -C tools/cradl checkout <commit>`, review CRADL's
 changes, rebuild the touch carrier's case, commit the new pin with what changed.
